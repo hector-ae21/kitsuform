@@ -2,7 +2,7 @@
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { printable, redact } from '../report/format.js';
-import type { ClientOptions, GitLabErrorKind, Query, Reader } from '../types/index.js';
+import type { ClientOptions, GitLabErrorKind, Query, Reader, Writer } from '../types/index.js';
 import { GitLabError } from './errors.js';
 
 /** Requests in flight at once when nothing says otherwise. */
@@ -17,6 +17,8 @@ const PER_PAGE = 100;
 const MAX_PAGES = 10_000;
 const MESSAGE_CAP = 200;
 
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 /** One successful answer. */
 interface Answer {
   readonly body: unknown;
@@ -26,7 +28,7 @@ interface Answer {
 /** What each failure means to the person who reads it. */
 const REASONS: Readonly<Record<GitLabErrorKind, string>> = {
   auth: 'GitLab rejected the token. Check that it is valid, not expired and for this instance',
-  forbidden: 'the token is not allowed to read this. Check its role and scopes',
+  forbidden: 'the token is not allowed to do this. Check its role and scopes',
   'not-found': 'not found, or the token cannot see it. Check the path and the role of the token',
   'rate-limit': 'GitLab is limiting requests. Wait, or lower --concurrency',
   unavailable: 'GitLab could not be reached or failed. Try again later',
@@ -36,17 +38,10 @@ const REASONS: Readonly<Record<GitLabErrorKind, string>> = {
   protocol: 'GitLab answered something unexpected',
 };
 
-/**
- * Create a read-only client. Only GET requests are ever sent; they are retried
- * on network errors, 429 and 5xx, and redirects are not followed.
- */
-export function createClient(options: ClientOptions): Reader {
-  const api = new URL(`${options.address.base}/api/v4`);
-  const sleep = options.sleep ?? delay;
-  const random = options.random ?? Math.random;
-  const limit = limiter(options.concurrency ?? DEFAULT_CONCURRENCY);
-
+/** What a reader and a writer share: one request, and the words for its failure. */
+function transport(options: ClientOptions) {
   const fail = (
+    method: Method,
     kind: GitLabErrorKind,
     path: string,
     detail?: string,
@@ -56,19 +51,66 @@ export function createClient(options: ClientOptions): Reader {
       ? `: ${printable(redact(detail, [options.token])).slice(0, MESSAGE_CAP)}`
       : '';
     const code = status === undefined ? '' : ` (HTTP ${status})`;
-    const message = `GET ${printable(path)}${code}: ${REASONS[kind]}${extra}.`;
+    const message = `${method} ${printable(path)}${code}: ${REASONS[kind]}${extra}.`;
     return new GitLabError(kind, path, message, status);
   };
 
-  const attempt = async (url: URL): Promise<{ response: Response; text: string }> => {
+  const send = async (method: Method, url: URL, body?: unknown) => {
     const response = await fetch(url, {
-      method: 'GET',
-      headers: { 'PRIVATE-TOKEN': options.token, accept: 'application/json' },
+      method,
+      headers: {
+        'PRIVATE-TOKEN': options.token,
+        accept: 'application/json',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       redirect: 'manual',
       signal: AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS),
     });
     return { response, text: await response.text() };
   };
+
+  /** Turn an answer into its body, or throw what it means. */
+  const read = (
+    method: Method,
+    path: string,
+    { response, text }: { response: Response; text: string },
+  ): Answer => {
+    const { status, headers } = response;
+    if (status >= 300 && status < 400) throw fail(method, 'moved', path, undefined, status);
+    if (!response.ok) throw fail(method, kindOf(status), path, messageOf(text), status);
+    if (status === 204) return { body: undefined, headers };
+    try {
+      return { body: JSON.parse(text) as unknown, headers };
+    } catch {
+      throw fail(method, 'protocol', path, 'the body is not JSON', status);
+    }
+  };
+
+  /**
+   * The URL of a path below a root. A path that would resolve to another one,
+   * such as one with a `..` segment, is refused before anything is sent.
+   */
+  const locate = (method: Method, root: string, path: string): URL => {
+    const url = new URL(`${root}${path}`);
+    if (url.pathname === `${new URL(root).pathname}${path}`) return url;
+    const why = 'the request would reach another address. A name cannot be "." or ".."';
+    throw fail(method, 'invalid', path, why);
+  };
+
+  return { fail, send, read, locate };
+}
+
+/**
+ * Create a read-only client. Only GET requests are ever sent; they are retried
+ * on network errors, 429 and 5xx, and redirects are not followed.
+ */
+export function createClient(options: ClientOptions): Reader {
+  const api = new URL(`${options.address.base}/api/v4`);
+  const { fail, send, read, locate } = transport(options);
+  const sleep = options.sleep ?? delay;
+  const random = options.random ?? Math.random;
+  const limit = limiter(options.concurrency ?? DEFAULT_CONCURRENCY);
 
   const backoff = (tries: number): number =>
     FIRST_BACKOFF_MS * 2 ** (tries - 1) * (0.5 + random() / 2);
@@ -78,30 +120,23 @@ export function createClient(options: ClientOptions): Reader {
     for (let tries = 1; ; tries += 1) {
       let answer: { response: Response; text: string };
       try {
-        answer = await attempt(url);
+        answer = await send('GET', url);
       } catch (error) {
-        if (tries >= ATTEMPTS) throw fail('unavailable', path, causeOf(error));
+        if (tries >= ATTEMPTS) throw fail('GET', 'unavailable', path, causeOf(error));
         await sleep(backoff(tries));
         continue;
       }
-      const { response, text } = answer;
-      const { status, headers } = response;
+      const { status, headers } = answer.response;
       if (RETRIED.has(status) && tries < ATTEMPTS) {
         await sleep(retryAfter(headers) ?? backoff(tries));
         continue;
       }
-      if (status >= 300 && status < 400) throw fail('moved', path, undefined, status);
-      if (!response.ok) throw fail(kindOf(status), path, messageOf(text), status);
-      try {
-        return { body: JSON.parse(text) as unknown, headers };
-      } catch {
-        throw fail('protocol', path, 'the body is not JSON', status);
-      }
+      return read('GET', path, answer);
     }
   };
 
   const urlOf = (path: string, query: Query = {}): URL => {
-    const url = new URL(`${api.href}${path}`);
+    const url = locate('GET', api.href, path);
     for (const [name, value] of Object.entries(query)) url.searchParams.set(name, String(value));
     return url;
   };
@@ -114,6 +149,7 @@ export function createClient(options: ClientOptions): Reader {
       const next = new URL(target ?? '', current);
       if (next.origin === api.origin && next.pathname.startsWith(`${api.pathname}/`)) return next;
       throw fail(
+        'GET',
         'protocol',
         path,
         'the next page is outside the API of this instance. Check the external URL of GitLab',
@@ -129,12 +165,12 @@ export function createClient(options: ClientOptions): Reader {
     let url: URL | undefined = first;
     while (url) {
       if (seen.has(url.href) || seen.size >= MAX_PAGES) {
-        throw fail('protocol', path, 'the pages do not end');
+        throw fail('GET', 'protocol', path, 'the pages do not end');
       }
       seen.add(url.href);
       const page: URL = url;
       const { body, headers } = await limit(() => request(page));
-      if (!Array.isArray(body)) throw fail('protocol', path, 'the answer is not a list');
+      if (!Array.isArray(body)) throw fail('GET', 'protocol', path, 'the answer is not a list');
       items.push(...(body as unknown[]));
       const written = headers.get('x-total');
       if (written) total = Number(written);
@@ -153,8 +189,58 @@ export function createClient(options: ClientOptions): Reader {
         const { items, complete } = await readPages(first, path);
         if (complete) return items;
       }
-      throw fail('protocol', path, 'the list changed while it was read. Run again');
+      throw fail('GET', 'protocol', path, 'the list changed while it was read. Run again');
     },
+  };
+}
+
+/**
+ * Create the client that changes things. Every request is sent once: after a
+ * network error or a 5xx nobody knows whether it was applied.
+ */
+export function createWriter(options: ClientOptions): Writer {
+  const { base } = options.address;
+  const { fail, send, read, locate } = transport(options);
+
+  const write = async (
+    method: Method,
+    path: string,
+    root: string,
+    below: string,
+    body?: unknown,
+  ) => {
+    const url = locate(method, root, below);
+    let answer: { response: Response; text: string };
+    try {
+      answer = await send(method, url, body);
+    } catch (error) {
+      throw fail(method, 'unavailable', path, causeOf(error));
+    }
+    return read(method, path, answer).body;
+  };
+  const rest = (method: Method, path: string, body?: unknown) =>
+    write(method, path, `${base}/api/v4`, path, body);
+
+  const graphql = async (query: string, variables: Record<string, unknown>) => {
+    const path = '/api/graphql';
+    const answer = await write('POST', path, `${base}${path}`, '', { query, variables });
+    const { data, errors } = (answer ?? {}) as { data?: unknown; errors?: { message?: unknown }[] };
+    if (errors?.length) {
+      const detail = errors.map((error) => String(error.message)).join('; ');
+      throw fail('POST', 'invalid', path, detail);
+    }
+    return data;
+  };
+
+  return {
+    post: (path, body) => rest('POST', path, body),
+    put: (path, body) => rest('PUT', path, body),
+    patch: (path, body) => rest('PATCH', path, body),
+    delete: async (path) => {
+      await rest('DELETE', path);
+    },
+    query: graphql,
+    mutate: graphql,
   };
 }
 

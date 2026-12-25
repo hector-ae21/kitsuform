@@ -83,7 +83,9 @@
                         "id",
                         "group",
                         "project",
+                        "projectId",
                         "key",
+                        "action",
                         "from",
                         "to",
                         "risk"
@@ -98,15 +100,26 @@
                         "project": {
                           "type": "string"
                         },
+                        "projectId": {
+                          "type": "integer"
+                        },
                         "key": {
                           "type": "string"
+                        },
+                        "action": {
+                          "enum": [
+                            "create",
+                            "update",
+                            "delete"
+                          ]
                         },
                         "from": {},
                         "to": {},
                         "risk": {
                           "enum": [
                             "normal",
-                            "sensitive"
+                            "sensitive",
+                            "destructive"
                           ]
                         }
                       }
@@ -143,8 +156,120 @@
                         "code": {
                           "enum": [
                             "unavailable.setting",
-                            "conflict.visibility"
+                            "conflict.visibility",
+                            "conflict.access-levels",
+                            "conflict.inherited",
+                            "incomplete.rule",
+                            "unknown.deploy-key"
                           ]
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "errors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "project",
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "project": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "skipped": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "project",
+                        "reason"
+                      ],
+                      "properties": {
+                        "project": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "enum": [
+                            "archived",
+                            "pending-deletion",
+                            "unmanaged"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "scanned": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "excluded": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "outcomes",
+                  "errors",
+                  "skipped",
+                  "scanned",
+                  "excluded"
+                ],
+                "properties": {
+                  "outcomes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "group",
+                        "project",
+                        "key",
+                        "status"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "string"
+                        },
+                        "project": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "applied",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
+                        "code": {
+                          "type": "string"
                         },
                         "reason": {
                           "type": "string"

@@ -1,6 +1,13 @@
 /** Which settings apply to one project. */
 
-import type { GroupConfig, PolicyLayer, ResolvedPolicy, SettingValue } from '../types/index.js';
+import type {
+  GroupConfig,
+  PolicyLayer,
+  ResolvedPolicy,
+  ResourceLists,
+  SettingValue,
+} from '../types/index.js';
+import { LISTS } from './shape.js';
 
 /**
  * Combine `defaults`, the type and the entry of a project, key by key. A later
@@ -18,15 +25,26 @@ export function resolvePolicy(group: GroupConfig, path: string): ResolvedPolicy 
     declared?.policy,
   ];
   const settings = new Map<string, SettingValue>();
+  const lists = new Map<string, unknown>();
   for (const layer of layers) {
-    for (const [section, values] of Object.entries(layer ?? {})) {
-      for (const [name, value] of Object.entries(values)) {
-        if (value === null) settings.delete(`${section}.${name}`);
-        else settings.set(`${section}.${name}`, value);
+    for (const [key, held] of Object.entries(layer ?? {})) {
+      if (Object.hasOwn(LISTS, key)) {
+        if (held === null) lists.delete(key);
+        else lists.set(key, held);
+        continue;
+      }
+      for (const [name, value] of Object.entries(held as Record<string, SettingValue | null>)) {
+        if (value === null) settings.delete(`${key}.${name}`);
+        else settings.set(`${key}.${name}`, value);
       }
     }
   }
-  return { ...(type === undefined ? {} : { type }), manage: declared?.manage ?? true, settings };
+  return {
+    ...(Object.fromEntries(lists) as ResourceLists),
+    ...(type === undefined ? {} : { type }),
+    manage: declared?.manage ?? true,
+    settings,
+  };
 }
 
 /**

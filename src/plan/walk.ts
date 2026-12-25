@@ -55,6 +55,8 @@ export interface Visit<Item> {
 export interface Walked<Item> extends Coverage {
   readonly items: readonly Item[];
   readonly exitCode: ExitCode;
+  /** Id of the group. */
+  readonly id: number;
 }
 
 /** A project of a group that the file declares but GitLab does not list. */
@@ -91,7 +93,7 @@ async function walkGroup<Item>(
   visit: (target: Target) => Promise<Visit<Item>>,
   matched: () => void,
 ): Promise<Walked<Item>> {
-  const projects = await discoverProjects(reader, group.path);
+  const { id, projects } = await discoverProjects(reader, group.path);
   checkDeclared(group, projects);
 
   const wanted = selectors.project?.toLowerCase();
@@ -126,6 +128,7 @@ async function walkGroup<Item>(
   );
   const errors = visits.flatMap((entry) => ('error' in entry ? [entry.error] : []));
   return {
+    id,
     items: visits.flatMap((entry) => ('items' in entry ? entry.items : [])),
     exitCode: worstExit(visits.map((entry) => entry.exitCode)),
     errors,
@@ -147,7 +150,7 @@ export async function walkGroups<Item, Result>(
   config: Config,
   selectors: Selectors,
   visit: (group: GroupConfig, target: Target) => Promise<Visit<Item>>,
-  finish: (walked: Walked<Item>) => Result,
+  finish: (walked: Walked<Item>, group: GroupConfig) => Result,
 ): Promise<GroupOutcome<Result>[]> {
   const outcomes: GroupOutcome<Result>[] = [];
   let matched = false;
@@ -163,7 +166,11 @@ export async function walkGroups<Item, Result>(
         (target) => visit(group, target),
         match,
       );
-      outcomes.push({ group: group.path, exitCode: walked.exitCode, result: finish(walked) });
+      outcomes.push({
+        group: group.path,
+        exitCode: walked.exitCode,
+        result: finish(walked, group),
+      });
     } catch (error) {
       const { failure, exitCode } = failureOf(error);
       outcomes.push({ group: group.path, exitCode, error: failure });

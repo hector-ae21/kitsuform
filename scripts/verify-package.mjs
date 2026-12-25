@@ -32,6 +32,7 @@ try {
     'package.json',
     'schema/config.schema.json',
     'schema/output.schema.json',
+    'schema/plan.schema.json',
   ];
   for (const path of required) {
     if (!packagedPaths.includes(path)) throw new Error(`Packed package is missing ${path}`);

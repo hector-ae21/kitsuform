@@ -17,6 +17,11 @@ const allowedDirectives = new Set();
  */
 const reservedNames = [
   {
+    in: /^src[/](?!gitlab[/]client[.]ts$|apply[/])/,
+    names: new Set(['createWriter']),
+    why: 'only the code that applies gets a client that can write',
+  },
+  {
     in: /^src[/](?!gitlab[/]client[.]ts$)/,
     names: new Set(['fetch']),
     why: 'only src/gitlab/client.ts sends requests',
@@ -84,7 +89,7 @@ async function verifyComments(path) {
     source,
   );
 
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+  for (const token of tokens(scanner)) {
     if (
       token !== ts.SyntaxKind.SingleLineCommentTrivia &&
       token !== ts.SyntaxKind.MultiLineCommentTrivia
@@ -100,6 +105,25 @@ async function verifyComments(path) {
     for (const message of parser.parseString(comment).log.messages) {
       violations.push(`${name(path)}:${location}: ${message.text}`);
     }
+  }
+}
+
+/**
+ * The tokens of a source. A closing brace that ends a substitution is read
+ * again as part of its template, so that text such as `://` inside one is not
+ * taken for a comment.
+ */
+function* tokens(scanner) {
+  const templates = [];
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    const open = templates.length - 1;
+    if (token === ts.SyntaxKind.TemplateHead) templates.push(0);
+    else if (token === ts.SyntaxKind.OpenBraceToken && open >= 0) templates[open] += 1;
+    else if (token === ts.SyntaxKind.CloseBraceToken && open >= 0) {
+      if (templates[open] > 0) templates[open] -= 1;
+      else if (scanner.reScanTemplateToken(false) === ts.SyntaxKind.TemplateTail) templates.pop();
+    }
+    yield token;
   }
 }
 

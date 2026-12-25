@@ -1,9 +1,22 @@
 /** The options of the command line, by name. */
 export type OptionName =
-  'config' | 'host' | 'group' | 'project' | 'type' | 'concurrency' | 'format' | 'help' | 'version';
+  | 'config'
+  | 'host'
+  | 'group'
+  | 'project'
+  | 'type'
+  | 'concurrency'
+  | 'format'
+  | 'out'
+  | 'expires-in'
+  | 'plan'
+  | 'yes'
+  | 'allow-destructive'
+  | 'help'
+  | 'version';
 
 /** The commands, as typed. */
-export type CommandName = 'plan' | 'audit' | 'config validate' | 'inspect instance';
+export type CommandName = 'plan' | 'apply' | 'audit' | 'config validate' | 'inspect instance';
 
 /** A parsed command line. */
 export interface CliArguments {
@@ -17,6 +30,14 @@ export interface CliArguments {
   readonly type?: string;
   readonly concurrency?: number;
   readonly format: 'text' | 'json';
+  /** Where `plan` saves the plan. */
+  readonly out?: string;
+  /** Minutes a saved plan stays valid. */
+  readonly expiresIn?: number;
+  /** The saved plan `apply` carries out. */
+  readonly plan?: string;
+  readonly yes: boolean;
+  readonly allowDestructive: boolean;
 }
 
 /** Where a run reads its environment and writes its output. */
@@ -24,6 +45,8 @@ export interface Runtime {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
+  /** Ask the person at the terminal. Absent when there is none. */
+  readonly ask?: (question: string) => Promise<string>;
   /** Milliseconds since the epoch. */
   readonly now?: () => number;
 }

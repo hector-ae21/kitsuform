@@ -1,14 +1,16 @@
 /** Parse, run one command, print its result and return the exit code. */
 
-import { readFileSync } from 'node:fs';
 import { COMMANDS, asksForJson, helpText, parseArguments, typedCommand } from './cli/arguments.js';
+import { createGate } from './cli/confirm.js';
+import { terminalAsk } from './cli/terminal.js';
+import { runApply } from './commands/apply.js';
 import { runAudit } from './commands/audit.js';
 import { runConfigValidate } from './commands/config.js';
 import { runInspectInstance } from './commands/inspect.js';
 import { runPlan } from './commands/plan.js';
 import { failureOf } from './exit.js';
 import { TOKEN_VARIABLES } from './plan/session.js';
-import { printableLines, redact } from './report/format.js';
+import { escapeJson, printableLines, redact } from './report/format.js';
 import { groupLines, instanceLines } from './report/text.js';
 import type {
   CliArguments,
@@ -17,10 +19,12 @@ import type {
   ReportDocument,
   Runtime,
 } from './types/index.js';
+import { version } from './version.js';
 
-const RUNNERS: Readonly<
-  Record<CommandName, (args: CliArguments, runtime: Runtime) => Promise<CommandResult>>
-> = {
+type Runner = (args: CliArguments, runtime: Runtime) => Promise<CommandResult>;
+
+/** The commands that change nothing. */
+const RUNNERS: Readonly<Record<Exclude<CommandName, 'apply'>, Runner>> = {
   plan: runPlan,
   audit: runAudit,
   'config validate': runConfigValidate,
@@ -31,12 +35,8 @@ const PROCESS: Runtime = {
   env: process.env,
   stdout: (text) => void process.stdout.write(`${text}\n`),
   stderr: (text) => void process.stderr.write(`${text}\n`),
+  ...terminalAsk(),
 };
-
-function version(): string {
-  const manifest = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
-  return (JSON.parse(manifest) as { version: string }).version;
-}
 
 /**
  * Run the command line. The token is removed from everything written.
@@ -65,7 +65,11 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
     }
     json = args.format === 'json';
     command = Object.keys(COMMANDS).find((name) => name === args.command) ?? command;
-    result = await RUNNERS[args.command as CommandName](args, runtime);
+    const name = args.command as CommandName;
+    /** With JSON, standard output holds the one document, so the plan goes to the other. */
+    const gate = createGate(args, runtime, { show: json ? err : out, note: err });
+    result =
+      name === 'apply' ? await runApply(args, runtime, gate) : await RUNNERS[name](args, runtime);
   } catch (error) {
     const { failure, exitCode } = failureOf(error);
     result = { host: null, exitCode, groups: [], notes: [], error: failure };
@@ -80,7 +84,7 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
       command,
       ...rest,
     };
-    out(JSON.stringify(document, null, 2));
+    out(escapeJson(JSON.stringify(document, null, 2)));
   } else if (result.error) {
     err(printableLines(result.error.message));
   } else if (result.instance) {

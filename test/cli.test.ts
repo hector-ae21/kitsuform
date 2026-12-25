@@ -363,8 +363,9 @@ groups:
 test('usage errors are exit 2, also as JSON', async () => {
   const cases: [string[], RegExp][] = [
     [[], /No command given/],
-    [['apply'], /Unknown command "apply"/],
-    [['plan', '--yes'], /Unknown option "--yes"/],
+    [['destroy'], /Unknown command "destroy"/],
+    [['plan', '--force'], /Unknown option "--force"/],
+    [['plan', '--yes'], /does not use --yes/],
     [['plan', '--config'], /--config needs a value/],
     [['plan', '--config', '--host'], /--config needs a value/],
     [['plan', '--help=1'], /takes no value/],
@@ -390,7 +391,7 @@ test('help, version and the default policy file', async () => {
   const help = await run(['-h']);
   assert.match(help.stdout, /kitsuform inspect instance/);
   assert.match(help.stdout, /--concurrency <n>/);
-  assert.equal((await run(['plan', '--version'])).stdout, '0.1.0');
+  assert.equal((await run(['plan', '--version'])).stdout, '0.2.0');
   const previous = process.cwd();
   process.chdir(directory({ 'kitsuform.yml': 'version: 1\ngroups: {g: {}}\n' }));
   try {

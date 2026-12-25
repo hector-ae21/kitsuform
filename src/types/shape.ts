@@ -9,11 +9,24 @@ export type Shape = ValueShape & {
 /** What a value of the policy file may be. */
 export type ValueShape =
   | { readonly kind: 'const'; readonly value: number }
-  | { readonly kind: 'text'; readonly minLength?: number; readonly maxLength?: number }
+  | {
+      readonly kind: 'text';
+      readonly minLength?: number;
+      readonly maxLength?: number;
+      /** A further rule the text must meet. */
+      readonly format?: 'name' | 'label' | 'color';
+    }
   | { readonly kind: 'boolean' }
   | { readonly kind: 'integer'; readonly minimum: number; readonly maximum: number }
   | { readonly kind: 'choice'; readonly values: readonly string[] }
   | { readonly kind: 'texts' }
+  | {
+      /** A list of named entries, such as protected branches. */
+      readonly kind: 'list';
+      readonly fields: Readonly<Record<string, Shape>>;
+      /** Keys every entry needs, unless it is `state: absent`. */
+      readonly needs: readonly string[];
+    }
   | { readonly kind: 'object'; readonly fields: Readonly<Record<string, Shape>> }
   | {
       readonly kind: 'map';

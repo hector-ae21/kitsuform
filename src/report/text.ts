@@ -1,10 +1,13 @@
 /** The report for people. Everything from GitLab or the file is escaped. */
 
 import type {
+  ApplyResult,
   AuditResult,
+  Change,
   Coverage,
   GroupOutcome,
   InstanceReport,
+  Outcome,
   PlanResult,
   ValidationResult,
 } from '../types/index.js';
@@ -49,21 +52,43 @@ function totals(result: Coverage, counted: string): string {
   return `  ${counted}, ${result.errors.length} not read, ${result.skipped.length} skipped, ${result.excluded} excluded; ${result.scanned} projects compared.`;
 }
 
+function changeLine({ key, from, to, risk }: Change): string {
+  const mark = risk === 'normal' ? '' : `  [${risk}]`;
+  return `${printable(key)}: ${shown(from)} -> ${shown(to)}${mark}`;
+}
+
 function planLines(result: PlanResult): string[] {
   const entries = [
-    ...result.changes.map((change) => ({
-      project: change.project,
-      line: `${change.key}: ${shown(change.from)} -> ${shown(change.to)}${change.risk === 'sensitive' ? '  [sensitive]' : ''}`,
-    })),
+    ...result.changes.map((change) => ({ project: change.project, line: changeLine(change) })),
     ...result.blocked.map((entry) => ({
       project: entry.project,
-      line: `${entry.key}: ${shown(entry.to)}  [blocked ${entry.code}] ${printable(entry.reason)}`,
+      line: `${printable(entry.key)}: ${shown(entry.to)}  [blocked ${entry.code}] ${printable(entry.reason)}`,
     })),
   ];
   return [
     ...byProject(entries),
     ...coverage(result),
     totals(result, `${result.changes.length} changes, ${result.blocked.length} blocked`),
+  ];
+}
+
+function outcomeLine({ key, status, code, reason }: Outcome): string {
+  const why = code === undefined ? '' : `  [${printable(code)}] ${printable(reason ?? '')}`;
+  return `${printable(key)}: ${status}${why}`;
+}
+
+function applyLines(result: ApplyResult): string[] {
+  const count = (status: Outcome['status']): string =>
+    `${result.outcomes.filter((outcome) => outcome.status === status).length} ${status}`;
+  return [
+    ...byProject(
+      result.outcomes.map((outcome) => ({
+        project: outcome.project,
+        line: outcomeLine(outcome),
+      })),
+    ),
+    ...coverage(result),
+    totals(result, `${count('applied')}, ${count('failed')}, ${count('blocked')}`),
   ];
 }
 
@@ -80,8 +105,9 @@ function auditLines(result: AuditResult): string[] {
   ];
 }
 
-function resultLines(result: PlanResult | AuditResult | ValidationResult): string[] {
+function resultLines(result: PlanResult | ApplyResult | AuditResult | ValidationResult): string[] {
   if ('changes' in result) return planLines(result);
+  if ('outcomes' in result) return applyLines(result);
   if ('findings' in result) return auditLines(result);
   return [`  Valid: ${result.types.length} types, ${result.projects.length} declared projects.`];
 }

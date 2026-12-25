@@ -1,16 +1,10 @@
 /** Reading a policy and everything it imports. */
 
-import {
-  closeSync,
-  constants,
-  fstatSync,
-  openSync,
-  readSync,
-  realpathSync,
-  statSync,
-} from 'node:fs';
+import { createHash } from 'node:crypto';
+import { realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { KitsuformError } from '../errors.js';
+import { readCapped } from '../files.js';
 import { parseAddress } from '../gitlab/address.js';
 import { printable, quote } from '../report/format.js';
 import type { Config, GroupConfig, PolicyLayer, ProjectDeclaration } from '../types/index.js';
@@ -28,6 +22,9 @@ const MAX_FILES = 100;
 interface Source {
   readonly name: string;
   readonly yaml: YamlFile;
+  /** Path relative to the root, and the digest of the content. */
+  readonly file: string;
+  readonly sha256: string;
 }
 
 /** What is collected while the files are read. */
@@ -76,7 +73,8 @@ export function loadConfig(path: string): Config {
     ([name, group]) => groupOf(name, group as Record<string, unknown>),
   );
   refuseIfAny(crossProblems(groups, loading.sources, path));
-  return { version: 1, path, hosts, groups };
+  const sources = loading.sources.map(({ file, sha256 }) => ({ file, sha256 }));
+  return { version: 1, path, hosts, groups, sources };
 }
 
 function refuseIfAny(problems: readonly string[]): void {
@@ -86,31 +84,6 @@ function refuseIfAny(problems: readonly string[]): void {
     `The policy has ${problems.length} problem(s):\n${listed}`,
     'config.invalid',
   );
-}
-
-/**
- * Read a regular file of at most 1 MB. The checks and the read use one
- * descriptor, and no more than one byte over the cap is ever read, so a file
- * that is replaced or grows meanwhile is still refused.
- */
-function readCapped(path: string): { text: string } | { refusal: string } {
-  const descriptor = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
-  try {
-    const stats = fstatSync(descriptor);
-    if (!stats.isFile()) return { refusal: 'is not a file' };
-    const tooLarge = { refusal: 'is larger than 1 MB. Split it with "imports"' };
-    if (stats.size > MAX_BYTES) return tooLarge;
-    const buffer = Buffer.alloc(MAX_BYTES + 1);
-    let length = 0;
-    let read: number;
-    do {
-      read = readSync(descriptor, buffer, length, buffer.length - length, null);
-      length += read;
-    } while (read > 0 && length < buffer.length);
-    return length > MAX_BYTES ? tooLarge : { text: buffer.toString('utf8', 0, length) };
-  } finally {
-    closeSync(descriptor);
-  }
 }
 
 /** Read one file and, first, what it imports. */
@@ -128,8 +101,10 @@ function read(loading: Loading, file: string, name: string, chain: readonly stri
   let raw: string;
   try {
     real = realpathSync(file);
-    const content = readCapped(real);
-    if ('refusal' in content) return refuse(content.refusal);
+    const content = readCapped(real, MAX_BYTES);
+    if ('refusal' in content) {
+      return refuse(`${content.refusal}. Split it with "imports"`);
+    }
     raw = content.text;
   } catch {
     return refuse('cannot be read. Check that it exists');
@@ -172,7 +147,12 @@ function read(loading: Loading, file: string, name: string, chain: readonly stri
       read(loading, target, item, [...chain, real]);
     }
   }
-  loading.sources.push({ name: shown, yaml });
+  loading.sources.push({
+    name: shown,
+    yaml,
+    file: relative(loading.root, real).replaceAll('\\', '/'),
+    sha256: createHash('sha256').update(raw).digest('hex'),
+  });
 }
 
 /** Where a path leads once links are followed, as far as it exists. */

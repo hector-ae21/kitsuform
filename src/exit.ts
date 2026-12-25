@@ -2,7 +2,7 @@
 
 import { KitsuformError } from './errors.js';
 import { GitLabError } from './gitlab/errors.js';
-import type { ExitCode, Failure, GitLabErrorKind } from './types/index.js';
+import type { ExitCode, Failure, GitLabErrorKind, Outcome } from './types/index.js';
 
 /** From the worst to the mildest. */
 const PRECEDENCE: readonly ExitCode[] = [5, 3, 2, 4, 1, 0];
@@ -22,6 +22,13 @@ const OF_KIND: Readonly<Record<GitLabErrorKind, ExitCode>> = {
 /** The code that describes all of the given ones. */
 export function worstExit(codes: readonly ExitCode[]): ExitCode {
   return PRECEDENCE.find((code) => codes.includes(code)) ?? 0;
+}
+
+/** What one outcome of `apply` means for the run. */
+export function outcomeExit({ status, code }: Outcome): ExitCode {
+  if (status === 'applied') return 0;
+  if (status === 'blocked') return code === 'declined' ? 1 : 4;
+  return code === 'gitlab.auth' || code === 'gitlab.forbidden' ? 3 : 5;
 }
 
 /** Describe any thrown value as a failure with its exit code. */

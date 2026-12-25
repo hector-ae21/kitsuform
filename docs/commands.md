@@ -1,10 +1,11 @@
 # Commands
 
-No command of this version changes anything in GitLab.
+Only `apply` changes anything in GitLab.
 
 | Command | What it does |
 | --- | --- |
-| `kitsuform plan` | Shows the settings that differ from the policy. |
+| `kitsuform plan` | Shows what differs from the policy. |
+| `kitsuform apply` | Plans, asks, changes GitLab and reads it back. |
 | `kitsuform audit` | Reports projects that miss the `audit` rules of their group. |
 | `kitsuform config validate` | Checks the policy. Needs no token and contacts nothing. |
 | `kitsuform inspect instance` | Shows the version and edition of GitLab and the facts of the token. |
@@ -13,36 +14,56 @@ No command of this version changes anything in GitLab.
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
-| `--config <file>` | `plan`, `audit`, `config validate` | Policy file. Default `kitsuform.yml`. |
-| `--host <url>` | `plan`, `audit`, `inspect instance` | Instance address. |
-| `--group <path>` | `plan`, `audit` | Only this declared group. May be repeated. |
-| `--project <path>` | `plan`, `audit` | Only this project, by path below its group or full path. |
-| `--type <name>` | `plan`, `audit` | Only the projects declared with this type. |
-| `--concurrency <n>` | `plan`, `audit` | Requests at once, 1 to 16. Default 4. |
+| `--config <file>` | `plan`, `apply`, `audit`, `config validate` | Policy file. Default `kitsuform.yml`. |
+| `--host <url>` | `plan`, `apply`, `audit`, `inspect instance` | Instance address. |
+| `--group <path>` | `plan`, `apply`, `audit` | Only this declared group. May be repeated. |
+| `--project <path>` | `plan`, `apply`, `audit` | Only this project, by path below its group or full path. |
+| `--type <name>` | `plan`, `apply`, `audit` | Only the projects declared with this type. |
+| `--concurrency <n>` | `plan`, `apply`, `audit` | Requests at once, 1 to 16. Default 4. |
 | `--format text\|json` | all | Output format. Default `text`. |
+| `--out <file>` | `plan` | Save the plan to a file. |
+| `--expires-in <minutes>` | `plan` | With `--out`: how long it is valid, 1 to 10080. Default 60. |
+| `--plan <file>` | `apply` | Apply a saved plan. Not with `--group`, `--project` or `--type`. |
+| `--yes` | `apply` | Do not ask. |
+| `--allow-destructive` | `apply` | Also apply destructive changes. |
 
 The token is read from `KITSUFORM_TOKEN`, or else `GITLAB_TOKEN`. A warning is written to
 standard error when it expires within 14 days.
 
 ## What a plan says
 
-- **Change**: a setting whose value differs. Changes that widen visibility, touch forks,
-  access requests or public jobs, or stop requiring a successful pipeline or resolved
-  threads are marked `sensitive`.
+- **Change**: something to create, update or delete. Changes that widen visibility, touch
+  forks, access requests or public jobs, stop requiring a successful pipeline or resolved
+  threads, let more people or keys push, merge or create tags, or remove a protection are
+  marked `sensitive`. So are a new branch protection that allows force push, and a new branch or
+  tag rule that lets through more than an existing one that may match the same names, when
+  either has a wildcard. Deleting a label is `destructive`: GitLab also removes it from issues
+  and merge requests, and does not keep it. So is `ci.keep_latest_artifact: false`: the latest
+  artifacts then expire like the others and GitLab deletes them.
 - **Blocked**: a difference that cannot be applied. `unavailable.setting` means GitLab did
   not return the setting. Most often the role of the token is too low (use `Maintainer`);
   otherwise the edition, tier or version of GitLab lacks it. `conflict.visibility` means the
-  project would be wider than its group.
+  project would be wider than its group. `conflict.access-levels` means a rule allows users,
+  groups or roles that cannot be sent back. `conflict.inherited` means a group owns the rule or
+  label. `incomplete.rule` means a new branch protection lacks `push` or `merge`.
+  `unknown.deploy-key` means a title that does not name exactly one deploy key with write
+  access. A rule that holds users or groups on a side the policy declares is a
+  `conflict.access-levels` too.
 - **Not read**: a project that could not be read.
 - **Skipped**: a project that is archived, marked for deletion or has `manage: false`.
 - **Excluded**: projects left out by `exclude`. Only their number is shown.
+
+## What `apply` says
+
+Every change ends in one outcome: `applied`, `failed` or `blocked`, with a `code` and a
+`reason` for the last two. See [how changes are applied](how-changes-are-applied.md).
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Nothing to do. |
-| 1 | There are pending changes or audit findings. |
+| 0 | Nothing to do, or `apply` made every change. |
+| 1 | There are pending changes or audit findings, or the changes were not confirmed. |
 | 2 | Wrong usage or policy, or a project or group has moved. |
 | 3 | Authentication or permission: no token, a rejected one, or a group it cannot see. |
 | 4 | Something is blocked or could not be read, and nothing worse happened. |
@@ -59,7 +80,7 @@ standard error.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "0.1.0",
+  "kitsuformVersion": "0.2.0",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,
@@ -73,7 +94,9 @@ standard error.
             "id": "my-company/api#merge.method",
             "group": "my-company",
             "project": "my-company/api",
+            "projectId": 42,
             "key": "merge.method",
+            "action": "update",
             "from": "merge",
             "to": "ff",
             "risk": "normal"
@@ -90,7 +113,8 @@ standard error.
 }
 ```
 
-- `result` depends on the command: a plan, an audit (`findings` instead of `changes` and
+- `result` depends on the command: a plan, an apply (`outcomes` instead of `changes` and
+  `blocked`), an audit (`findings` instead of `changes` and
   `blocked`) or a validation (`types` and `projects`).
 - A group that failed has `error`, with `code` and `message`, instead of `result`. A
   failure of the whole run has `error` at the top and no groups.
