@@ -30,8 +30,9 @@ standard error when it expires within 14 days.
   access requests or public jobs, or stop requiring a successful pipeline or resolved
   threads are marked `sensitive`.
 - **Blocked**: a difference that cannot be applied. `unavailable.setting` means GitLab did
-  not return the setting, because of its edition or tier, its version or the role of the
-  token. `conflict.visibility` means the project would be wider than its group.
+  not return the setting. Most often the role of the token is too low (use `Maintainer`);
+  otherwise the edition, tier or version of GitLab lacks it. `conflict.visibility` means the
+  project would be wider than its group.
 - **Not read**: a project that could not be read.
 - **Skipped**: a project that is archived, marked for deletion or has `manage: false`.
 - **Excluded**: projects left out by `exclude`. Only their number is shown.

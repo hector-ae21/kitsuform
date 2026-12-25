@@ -8,5 +8,14 @@
 Older versions of GitLab have not been tried. A setting that an instance does not return is
 reported as blocked (`unavailable.setting`), not guessed.
 
+## The role of the token
+
+Use a group access token with the `Maintainer` role and only the `read_api` scope. Measured
+with group tokens of that scope: a Guest, Reporter or Developer token does not get the CI
+settings, so everything under `ci` is reported as blocked, and a Guest gets even less. A
+Maintainer token gets every setting.
+
+## Editions
+
 On Community Edition, `merge.merged_results_pipelines` and `merge.merge_trains` are not
 available.

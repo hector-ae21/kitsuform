@@ -57,10 +57,10 @@ address is taken from `CI_SERVER_URL`.
 
 ## The token
 
-Use a project or group access token with the `read_api` scope, which is all this version
-needs. A group token covers the group and its subgroups. The role of the token decides
-which settings GitLab returns: a setting it does not return is reported as blocked, never
-as unchanged.
+Use a group access token with the `Maintainer` role and only the `read_api` scope. It covers
+the group and its subgroups. With a lower role GitLab does not return every setting: those
+under `ci` are reported as blocked, and more of them for a Guest. A setting GitLab does not
+return is never reported as unchanged.
 
 Do not write the token in the policy file or on the command line. Kitsuform reads it only
 from the environment and never prints it.

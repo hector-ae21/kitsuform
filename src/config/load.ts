@@ -1,6 +1,14 @@
 /** Reading a policy and everything it imports. */
 
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { KitsuformError } from '../errors.js';
 import { parseAddress } from '../gitlab/address.js';
@@ -80,6 +88,31 @@ function refuseIfAny(problems: readonly string[]): void {
   );
 }
 
+/**
+ * Read a regular file of at most 1 MB. The checks and the read use one
+ * descriptor, and no more than one byte over the cap is ever read, so a file
+ * that is replaced or grows meanwhile is still refused.
+ */
+function readCapped(path: string): { text: string } | { refusal: string } {
+  const descriptor = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  try {
+    const stats = fstatSync(descriptor);
+    if (!stats.isFile()) return { refusal: 'is not a file' };
+    const tooLarge = { refusal: 'is larger than 1 MB. Split it with "imports"' };
+    if (stats.size > MAX_BYTES) return tooLarge;
+    const buffer = Buffer.alloc(MAX_BYTES + 1);
+    let length = 0;
+    let read: number;
+    do {
+      read = readSync(descriptor, buffer, length, buffer.length - length, null);
+      length += read;
+    } while (read > 0 && length < buffer.length);
+    return length > MAX_BYTES ? tooLarge : { text: buffer.toString('utf8', 0, length) };
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
 /** Read one file and, first, what it imports. */
 function read(loading: Loading, file: string, name: string, chain: readonly string[]): void {
   const shown = printable(name);
@@ -95,10 +128,9 @@ function read(loading: Loading, file: string, name: string, chain: readonly stri
   let raw: string;
   try {
     real = realpathSync(file);
-    const stats = statSync(real);
-    if (!stats.isFile()) return refuse('is not a file');
-    if (stats.size > MAX_BYTES) return refuse('is larger than 1 MB. Split it with "imports"');
-    raw = readFileSync(real, 'utf8');
+    const content = readCapped(real);
+    if ('refusal' in content) return refuse(content.refusal);
+    raw = content.text;
   } catch {
     return refuse('cannot be read. Check that it exists');
   }

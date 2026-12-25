@@ -70,7 +70,7 @@ export function settingsAdapter(): ResourceAdapter<SettingsState> {
           blocked.push({
             ...entry,
             code: 'unavailable.setting',
-            reason: `${editionOf(instance)} did not return "${shape.attribute}". It may need another edition or tier, a newer version or a higher role for the token.`,
+            reason: `${editionOf(instance)} did not return "${shape.attribute}". The role of the token may be too low (use Maintainer), or it may need another edition or tier or a newer version.`,
           });
           continue;
         }
