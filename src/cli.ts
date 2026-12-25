@@ -10,7 +10,7 @@ import { runInspectInstance } from './commands/inspect.js';
 import { runPlan } from './commands/plan.js';
 import { failureOf } from './exit.js';
 import { TOKEN_VARIABLES } from './plan/session.js';
-import { printableLines, redact } from './report/format.js';
+import { escapeJson, printableLines, redact } from './report/format.js';
 import { groupLines, instanceLines } from './report/text.js';
 import type {
   CliArguments,
@@ -84,7 +84,7 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
       command,
       ...rest,
     };
-    out(JSON.stringify(document, null, 2));
+    out(escapeJson(JSON.stringify(document, null, 2)));
   } else if (result.error) {
     err(printableLines(result.error.message));
   } else if (result.instance) {

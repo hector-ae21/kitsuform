@@ -87,7 +87,8 @@
         "required": [
           "path",
           "id",
-          "changes"
+          "changes",
+          "blocked"
         ],
         "properties": {
           "path": {
@@ -143,6 +144,50 @@
                     "sensitive",
                     "destructive"
                   ]
+                }
+              }
+            }
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "group",
+                "project",
+                "key",
+                "to",
+                "code",
+                "reason"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "to": {},
+                "code": {
+                  "enum": [
+                    "unavailable.setting",
+                    "conflict.visibility",
+                    "conflict.access-levels",
+                    "conflict.inherited",
+                    "incomplete.rule",
+                    "unknown.deploy-key"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
                 }
               }
             }

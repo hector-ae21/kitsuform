@@ -32,3 +32,23 @@ export const change: Schema = object({
   to: {},
   risk: { enum: ['normal', 'sensitive', 'destructive'] },
 });
+
+/** What identifies a difference. */
+export const address = { id: text, group: text, project: text, key: text };
+
+/** One difference that is not applied, in a report and in a saved plan. */
+export const blocked: Schema = object({
+  ...address,
+  to: {},
+  code: {
+    enum: [
+      'unavailable.setting',
+      'conflict.visibility',
+      'conflict.access-levels',
+      'conflict.inherited',
+      'incomplete.rule',
+      'unknown.deploy-key',
+    ],
+  },
+  reason: text,
+});

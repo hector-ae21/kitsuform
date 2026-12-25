@@ -13,8 +13,10 @@ It can now change GitLab.
 
 ### Added
 
-- `apply` shows the plan, asks, writes and reads back every value. Destructive changes also
-  need `--allow-destructive` or the path of their group typed.
+- `apply` shows the plan, asks, reads each family again, writes and reads back every value.
+  What changed since the plan was shown is not written. Destructive changes (deleting a label,
+  no longer keeping the latest artifacts) also need `--allow-destructive` or the path of their
+  group typed.
 - Saved plans: `plan --out` writes one, with an expiry, and `apply --plan` applies it only if
   GitLab still gives the same plan. Its format is published in `schema/plan.schema.json`.
 - Protected branches, protected tags and labels in the policy, for every layer.
@@ -27,6 +29,8 @@ It can now change GitLab.
 
 - Every change in a plan has an `action` (`create`, `update` or `delete`) and a `projectId`, and
   its `risk` can also be `destructive`.
+- `--format json` writes control, bidirectional and invisible characters as `\uXXXX`.
+- The names `.` and `..` are refused.
 - `apply` needs a token with the `api` scope. The other commands work with `read_api`.
 
 ## [0.1.0] - 2026-12-25

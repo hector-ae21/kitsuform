@@ -1,11 +1,10 @@
 /** The JSON schema of the document that `--format json` prints. */
 
-import { change, integer, list, object, text } from './schema-parts.js';
+import { address, blocked, change, integer, list, object, text } from './schema-parts.js';
 import type { Schema } from './schema-parts.js';
 
 const count: Schema = { type: 'integer', minimum: 0 };
 const exitCode: Schema = { enum: [0, 1, 2, 3, 4, 5] };
-const address = { id: text, group: text, project: text, key: text };
 
 function results(): Schema[] {
   const coverage = {
@@ -16,21 +15,6 @@ function results(): Schema[] {
     scanned: count,
     excluded: count,
   };
-  const blocked = object({
-    ...address,
-    to: {},
-    code: {
-      enum: [
-        'unavailable.setting',
-        'conflict.visibility',
-        'conflict.access-levels',
-        'conflict.inherited',
-        'incomplete.rule',
-        'unknown.deploy-key',
-      ],
-    },
-    reason: text,
-  });
   const plan = object({ changes: list(change), blocked: list(blocked), ...coverage });
   const outcome = object(
     { ...address, status: { enum: ['applied', 'failed', 'blocked'] }, code: text, reason: text },
@@ -98,7 +82,9 @@ export function planSchema(): Schema {
     configDigest: digest,
     sources: list(object({ file: text, sha256: digest })),
     selectors: object({ groups: list(text), project: text, type: text }, ['project', 'type']),
-    groups: list(object({ path: text, id: integer, changes: list(change) })),
+    groups: list(
+      object({ path: text, id: integer, changes: list(change), blocked: list(blocked) }),
+    ),
   };
   return {
     $schema: 'http://json-schema.org/draft-07/schema#',

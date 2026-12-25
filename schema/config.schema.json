@@ -779,7 +779,13 @@
                       "properties": {
                         "name": {
                           "description": "Name; `*` is a wildcard.",
-                          "type": "string"
+                          "type": "string",
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
                         },
                         "push": {
                           "description": "Who may push. Needed to protect a new branch.",
@@ -840,7 +846,13 @@
                       "properties": {
                         "name": {
                           "description": "Name; `*` is a wildcard.",
-                          "type": "string"
+                          "type": "string",
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
                         },
                         "create": {
                           "description": "Who may create a matching tag.",
@@ -880,7 +892,13 @@
                       "properties": {
                         "name": {
                           "description": "Name, without commas.",
-                          "type": "string"
+                          "type": "string",
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
                         },
                         "color": {
                           "description": "`#RGB`, `#RRGGBB` or a CSS color name.",
@@ -893,7 +911,13 @@
                         },
                         "renamed_from": {
                           "description": "The former name, to rename that label instead of creating one.",
-                          "type": "string"
+                          "type": "string",
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
                         },
                         "state": {
                           "description": "`absent` removes it. Default `present`.",
@@ -1632,7 +1656,13 @@
                         "properties": {
                           "name": {
                             "description": "Name; `*` is a wildcard.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "push": {
                             "description": "Who may push. Needed to protect a new branch.",
@@ -1693,7 +1723,13 @@
                         "properties": {
                           "name": {
                             "description": "Name; `*` is a wildcard.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "create": {
                             "description": "Who may create a matching tag.",
@@ -1733,7 +1769,13 @@
                         "properties": {
                           "name": {
                             "description": "Name, without commas.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "color": {
                             "description": "`#RGB`, `#RRGGBB` or a CSS color name.",
@@ -1746,7 +1788,13 @@
                           },
                           "renamed_from": {
                             "description": "The former name, to rename that label instead of creating one.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "state": {
                             "description": "`absent` removes it. Default `present`.",
@@ -2495,7 +2543,13 @@
                         "properties": {
                           "name": {
                             "description": "Name; `*` is a wildcard.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "push": {
                             "description": "Who may push. Needed to protect a new branch.",
@@ -2556,7 +2610,13 @@
                         "properties": {
                           "name": {
                             "description": "Name; `*` is a wildcard.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "create": {
                             "description": "Who may create a matching tag.",
@@ -2596,7 +2656,13 @@
                         "properties": {
                           "name": {
                             "description": "Name, without commas.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "color": {
                             "description": "`#RGB`, `#RRGGBB` or a CSS color name.",
@@ -2609,7 +2675,13 @@
                           },
                           "renamed_from": {
                             "description": "The former name, to rename that label instead of creating one.",
-                            "type": "string"
+                            "type": "string",
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
                           },
                           "state": {
                             "description": "`absent` removes it. Default `present`.",

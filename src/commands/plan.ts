@@ -21,7 +21,7 @@ export async function runPlan(args: CliArguments, runtime: Runtime): Promise<Com
   if (args.out !== undefined && isComplete(plan)) {
     const minutes = args.expiresIn ?? DEFAULT_EXPIRY_MINUTES;
     const saved = savedPlanOf(plan, minutes, (runtime.now ?? Date.now)());
-    writeSavedPlan(args.out, saved);
+    writeSavedPlan(args.out, saved, session.client.token);
     notes.push(`Plan saved to ${quote(args.out)}, valid until ${saved.expiresAt}.`);
   } else if (args.out !== undefined) {
     notes.push('The plan was not saved: something could not be read.');

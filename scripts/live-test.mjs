@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { main } from '../dist/cli.js';
 import { ALL_SETTINGS } from '../dist/config/shape.js';
 
 const DEPLOY_KEY = 'live deploy';
@@ -285,6 +286,41 @@ async function interrupted([first, second], file) {
   emptyPlan('the plan after the interruption is empty', file);
 }
 
+/**
+ * Change a tag rule while the question of `apply` is open. There is no terminal
+ * here, so the CLI runs in this process with its own answer.
+ */
+async function changedWhileAsking(project, path, updated) {
+  const file = policy('asked.yml', path, {
+    ...updated,
+    merge: { ...updated.merge, method: 'merge' },
+    protected_tags: [{ name: 'v*', create: 'maintainers' }],
+  });
+  const output = [];
+  const code = await main(['apply', '--config', file, '--format', 'json'], {
+    env: { KITSUFORM_HOST: host, KITSUFORM_TOKEN: token },
+    stdout: (text) => output.push(text),
+    stderr: () => {},
+    ask: async () => {
+      await api('DELETE', `/projects/${project}/protected_tags/${encodeURIComponent('v*')}`);
+      await api('POST', `/projects/${project}/protected_tags`, {
+        name: 'v*',
+        create_access_level: 0,
+      });
+      return 'y';
+    },
+  });
+  const [{ result }] = JSON.parse(output.join('\n')).groups;
+  const changed = result.outcomes.filter((outcome) => outcome.code === 'conflict.changed');
+  check(
+    'what changed while the question was open is not written',
+    code === 4 && changed.length === 1 && changed[0].key === 'protected_tags.v*',
+    output.join('\n'),
+  );
+  const [tag] = await api('GET', `/projects/${project}/protected_tags`);
+  check('the changed tag rule is left as it was', tag.create_access_levels[0].access_level === 0);
+}
+
 /** Run every check. What this GitLab does not return cannot be set, so it is left out. */
 async function test({ id: groupId, full_path: path }) {
   const sub = await api('POST', '/groups', {
@@ -329,7 +365,9 @@ async function test({ id: groupId, full_path: path }) {
   };
   const initial = policy('initial.yml', path, complete);
 
-  const applied = applies('a first apply makes every key of every family', initial);
+  const applied = applies('a first apply makes every key of every family', initial, [
+    '--allow-destructive',
+  ]);
   const keys = new Set(applied.result?.outcomes.map((outcome) => outcome.key));
   const equal = ALL_SETTINGS.map((setting) => setting.key).filter(
     (key) => !unavailable.includes(key) && !keys.has(key),
@@ -401,6 +439,8 @@ async function test({ id: groupId, full_path: path }) {
   check('the refused plan changed nothing', (await snapshot(ids)) === before);
   applies('the policy is applied again', revised);
   await interrupted(ids, revised);
+  await changedWhileAsking(first, path, updated);
+  applies('the policy is applied once more', revised);
 
   const removal = policy('removal.yml', path, {
     ...updated,

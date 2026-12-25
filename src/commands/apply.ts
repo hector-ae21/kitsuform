@@ -30,7 +30,10 @@ export async function runApply(
   const plan = await buildPlan(session, config, saved?.selectors ?? args);
   if (saved) compareSaved(saved, plan);
 
-  const decision = await gate(plan.groups.map((group) => group.outcome));
+  const decision = await gate(
+    plan.groups.map((group) => group.outcome),
+    session.host,
+  );
   const groups = await executePlan(plan, decision);
   return {
     host: session.host,

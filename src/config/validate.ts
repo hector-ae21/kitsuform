@@ -91,14 +91,18 @@ export function validate(shape: Shape, value: unknown, path: readonly string[] =
   }
 }
 
+/** Whether a name can be part of the address of a resource. */
+const addressable = (text: string): boolean => text !== '.' && text !== '..';
+
 const FORMATS = {
   name: {
-    holds: (text: string) => text !== '' && text.trim() === text,
-    what: 'a name without spaces at either end',
+    holds: (text: string) => text !== '' && text.trim() === text && addressable(text),
+    what: 'a name without spaces at either end, and not "." or ".."',
   },
   label: {
-    holds: (text: string) => text !== '' && text.trim() === text && !text.includes(','),
-    what: 'a name without commas or spaces at either end',
+    holds: (text: string) =>
+      text !== '' && text.trim() === text && !text.includes(',') && addressable(text),
+    what: 'a name without commas or spaces at either end, and not "." or ".."',
   },
   color: {
     holds: (text: string) => normalizeColor(text) !== undefined,

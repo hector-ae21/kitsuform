@@ -1,7 +1,8 @@
 # How changes are applied
 
 `apply` builds the same plan as `plan`, shows it and asks. The default answer is no. Without a
-terminal to ask at, nothing is written unless you pass `--yes`.
+terminal to ask at, nothing is written unless you pass `--yes`. When you are asked, the plan is
+written to standard error, where the question is, and the question names the instance.
 
 `--yes` does not cover destructive changes. A group that has one is applied only with
 `--allow-destructive`, or, when you are asked, after you type its path. Otherwise none of the
@@ -9,7 +10,12 @@ changes of that group is made.
 
 ## Order
 
-Projects are changed one after another. In each project:
+Projects are changed one after another. Just before writing each family of a project, Kitsuform
+reads it and plans it again. A change that is no longer the same, or no longer needed, is not
+written: it is `blocked` with `conflict.changed`, and the others go on. If the family cannot be
+read, its changes are `blocked` with the reason.
+
+In each project:
 
 1. The settings, in one request. A visibility that becomes wider waits until the end.
 2. The default branch, in its own request.
@@ -18,6 +24,10 @@ Projects are changed one after another. In each project:
 5. Labels.
 6. A wider visibility, only when everything else in the project was applied. Otherwise it is
    reported as `blocked.prerequisite`.
+
+Among protected branches, and among protected tags, rules are created and updated first. A rule
+is removed only when every other change of that family in the project was applied and read back;
+otherwise the removal is `blocked.prerequisite`.
 
 When GitLab refuses the request with the settings, every setting in it fails with the same
 message.
@@ -59,8 +69,9 @@ The temporary name always has two or more stars in a row. The last `*` of the na
 covers other tags starting with `v1` while it exists. When the temporary name is taken,
 another `*` is added.
 
-If it stops half way, what is left is stricter than what you asked for, and the next `plan`
-and `apply` finish the work. A rule named in that form for a name of your policy, that lets
+If it stops half way, no tag is ever open to more than the old rule or the new one allows, and
+the next `plan` and `apply` finish the work. When GitLab does not say whether it removed the old
+rule, the temporary one is left in place. A rule named in that form for a name of your policy, that lets
 no one create and that your policy does not declare, is taken for a temporary rule of
 Kitsuform, whoever made it: `plan` shows its removal as `sensitive`. To keep such a rule,
 declare it. A rule in any other form, such as `v1*` beside `v1`, is never touched.
@@ -84,10 +95,13 @@ kitsuform apply --plan plan.json
 ```
 
 The file holds the version of Kitsuform, the address, the user of the token, a digest of the
-policy, the selectors and each change with its values before and after. It holds no token and
-no secret, is readable only by its owner and follows
+policy, the selectors, each change with its values before and after, and each blocked
+difference. It never holds the token: a plan whose texts contain it is not saved. The values and
+messages come from the policy and from GitLab, and Kitsuform cannot know whether somebody wrote
+another secret in them, such as in a description. On Linux and macOS only its owner can read the
+file; Windows ignores that, so keep it in a folder only you can read. It follows
 [`schema/plan.schema.json`](../schema/plan.schema.json). It is valid for 60 minutes unless
 `--expires-in` says otherwise. A plan that could not read every project is not saved.
 
-`apply --plan` checks all of that, reads GitLab again and plans again. If anything differs,
-nothing is applied and the exit code is 2. It still asks before writing.
+`apply --plan` checks all of that, reads GitLab again and plans again. If a change or a blocked
+difference differs, nothing is applied and the exit code is 2. It still asks before writing.

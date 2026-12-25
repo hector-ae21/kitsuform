@@ -6,7 +6,9 @@ import type { CliArguments, Gate, Runtime } from '../types/index.js';
 
 /** Where the gate writes. */
 export interface GateOutput {
+  /** Where the plan goes when no question follows it. */
   readonly show: (text: string) => void;
+  /** Where the questions are asked, and what is said about them. */
   readonly note: (text: string) => void;
 }
 
@@ -24,20 +26,24 @@ async function answer(runtime: Runtime, question: string): Promise<string> {
  * changes also need `--allow-destructive` or the path of their group typed.
  */
 export function createGate(args: CliArguments, runtime: Runtime, { show, note }: GateOutput): Gate {
-  return async (groups) => {
+  return async (groups, host) => {
     const changes = groups.flatMap((group) =>
       group.result ? group.result.changes.map((change) => ({ group: group.group, change })) : [],
     );
     const refused = new Set<string>();
     if (changes.length === 0) return { proceed: true, refused };
-    show(groupLines(groups).join('\n'));
+    const asks = !args.yes && runtime.ask !== undefined;
+    (asks ? note : show)(groupLines(groups).join('\n'));
 
     if (!args.yes) {
       if (!runtime.ask) {
         note('There is no terminal to confirm at, so nothing was applied. Pass --yes to apply.');
         return { proceed: false, refused };
       }
-      const reply = await answer(runtime, `Apply ${changes.length} change(s)? [y/N] `);
+      const reply = await answer(
+        runtime,
+        `Apply ${changes.length} change(s) to ${printable(host)}? [y/N] `,
+      );
       if (!/^y(es)?$/i.test(reply)) {
         note('Declined. Nothing was applied.');
         return { proceed: false, refused };

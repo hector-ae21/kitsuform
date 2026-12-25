@@ -35,8 +35,11 @@ standard error when it expires within 14 days.
 - **Change**: something to create, update or delete. Changes that widen visibility, touch
   forks, access requests or public jobs, stop requiring a successful pipeline or resolved
   threads, let more people or keys push, merge or create tags, or remove a protection are
-  marked `sensitive`. Deleting a label is `destructive`: GitLab also removes it from issues
-  and merge requests, and does not keep it.
+  marked `sensitive`. So are a new branch protection that allows force push, and a new branch or
+  tag rule that lets through more than an existing one that may match the same names, when
+  either has a wildcard. Deleting a label is `destructive`: GitLab also removes it from issues
+  and merge requests, and does not keep it. So is `ci.keep_latest_artifact: false`: the latest
+  artifacts then expire like the others and GitLab deletes them.
 - **Blocked**: a difference that cannot be applied. `unavailable.setting` means GitLab did
   not return the setting. Most often the role of the token is too low (use `Maintainer`);
   otherwise the edition, tier or version of GitLab lacks it. `conflict.visibility` means the
@@ -44,7 +47,8 @@ standard error when it expires within 14 days.
   groups or roles that cannot be sent back. `conflict.inherited` means a group owns the rule or
   label. `incomplete.rule` means a new branch protection lacks `push` or `merge`.
   `unknown.deploy-key` means a title that does not name exactly one deploy key with write
-  access.
+  access. A rule that holds users or groups on a side the policy declares is a
+  `conflict.access-levels` too.
 - **Not read**: a project that could not be read.
 - **Skipped**: a project that is archived, marked for deletion or has `manage: false`.
 - **Excluded**: projects left out by `exclude`. Only their number is shown.

@@ -2,9 +2,10 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { canonical } from '../canonical.js';
 import { KitsuformError } from '../errors.js';
 import { readCapped } from '../files.js';
-import { quote } from '../report/format.js';
+import { escapeJson, quote, redact } from '../report/format.js';
 import { planSchema } from '../report/schema.js';
 import type { BuiltPlan, Config, SavedPlan, Session } from '../types/index.js';
 import { version } from '../version.js';
@@ -24,6 +25,7 @@ function groupsOf(plan: BuiltPlan): SavedPlan['groups'] {
     path: outcome.group,
     id: id ?? 0,
     changes: outcome.result?.changes ?? [],
+    blocked: outcome.result?.blocked ?? [],
   }));
 }
 
@@ -58,16 +60,19 @@ export function savedPlanOf(plan: BuiltPlan, minutes: number, now: number): Save
 }
 
 /**
- * Write a plan readable only by its owner. An existing path is only replaced
- * when it is a regular file.
+ * Write a plan with mode `0600`. An existing path is only replaced when it is a
+ * regular file, and a plan whose texts hold the token is not written.
  *
  * @throws KitsuformError when it cannot be written.
  */
-export function writeSavedPlan(path: string, plan: SavedPlan): void {
+export function writeSavedPlan(path: string, plan: SavedPlan, token: string): void {
   const refuse = (why: string): never => {
     throw new KitsuformError(`Cannot save the plan to ${quote(path)}: ${why}.`, 'plan.unwritable');
   };
-  const content = `${JSON.stringify(plan, null, 2)}\n`;
+  const content = escapeJson(`${JSON.stringify(plan, null, 2)}\n`);
+  if (redact(content, [token]) !== content) {
+    refuse('a text that GitLab or the policy holds contains the token. Remove it from there');
+  }
   if (Buffer.byteLength(content) > MAX_BYTES) refuse('it is larger than 5 MB. Select fewer groups');
   if (lstatSync(path, { throwIfNoEntry: false })?.isFile() === false) {
     refuse('it exists and is not a regular file');
@@ -125,18 +130,9 @@ export function checkSavedSession(saved: SavedPlan, session: Session): void {
   if (saved.userId !== session.token.userId) throw stale('was made by another user.');
 }
 
-/** A text that two equal values share, whatever the order of their keys. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, held: unknown) =>
-    typeof held === 'object' && held !== null && !Array.isArray(held)
-      ? Object.fromEntries(Object.entries(held).sort(([left], [right]) => (left < right ? -1 : 1)))
-      : held,
-  );
-}
-
 /**
  * Refuse the whole file when planning again does not give exactly the saved
- * changes.
+ * changes and blocked differences.
  */
 export function compareSaved(saved: SavedPlan, fresh: BuiltPlan): void {
   if (!isComplete(fresh) || canonical(saved.groups) !== canonical(groupsOf(fresh))) {

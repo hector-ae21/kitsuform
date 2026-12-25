@@ -113,6 +113,26 @@ function formOf(rule: Rule, keys: readonly DeployKey[]): Record<string, unknown>
   };
 }
 
+/**
+ * The risk of a new rule. Several rules can match one name, so beside a
+ * wildcard a rule that lets through more than another may widen access.
+ */
+function creationRisk(after: Rule, rules: readonly Rule[]): Risk {
+  const widens = rules.some(
+    (rule) =>
+      rule.name !== after.name &&
+      (rule.name.includes('*') || after.name.includes('*')) &&
+      riskOf(rule, after) === 'sensitive',
+  );
+  return after.force || widens ? 'sensitive' : 'normal';
+}
+
+/** Whether a side the policy declares holds what cannot be compared nor sent back. */
+function declaresOther(declared: BranchRule, current: Rule): boolean {
+  const push = declared.push !== undefined || declared.deploy_keys !== undefined;
+  return (push && current.push.other) || (declared.merge !== undefined && current.merge.other);
+}
+
 /** Whether a change lets more people or more things through. */
 function riskOf(before: Rule, after: Rule): Risk {
   const loosens =
@@ -250,7 +270,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
         }
         if (absent && current) {
           const change = changeOf(target, key, 'delete', formOf(current, keys), null, 'sensitive');
-          planned.push({ change, data: { name } });
+          planned.push({ change, data: { name }, removal: true, identity: current });
           continue;
         }
         const resolved = declared.deploy_keys && keyIds(declared.deploy_keys, keys);
@@ -263,7 +283,8 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
           continue;
         }
         const after = wanted(declared, current, resolved?.ids);
-        if (current && same(current, after)) continue;
+        const unchanged = current !== undefined && same(current, after);
+        if (unchanged && !declaresOther(declared, current)) continue;
         if (current && (current.push.other || current.merge.other)) {
           stop(
             'conflict.access-levels',
@@ -280,9 +301,10 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
               formOf(after, keys),
               riskOf(current, after),
             )
-          : changeOf(target, key, 'create', null, formOf(after, keys));
+          : changeOf(target, key, 'create', null, formOf(after, keys), creationRisk(after, rules));
         planned.push({ change, data: { name, after } });
       }
+      planned.sort((left, right) => Number(!!left.removal) - Number(!!right.removal));
       return { planned, blocked };
     },
 
@@ -331,7 +353,8 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
       const mismatches = new Map<string, string>();
       for (const { change, data } of planned) {
         const held = rules.find((rule) => rule.name === data.name);
-        if (data.after ? held && same(held, data.after) : !held) continue;
+        const asked = held && !held.push.other && !held.merge.other;
+        if (data.after ? asked && same(held, data.after) : !held) continue;
         const form = held ? printable(JSON.stringify(formOf(held, []))) : 'no rule';
         mismatches.set(change.id, `GitLab holds ${form}.`);
       }

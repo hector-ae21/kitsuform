@@ -14,6 +14,7 @@ import type {
   Planned,
   Reader,
   ResourceAdapter,
+  Risk,
   Target,
   WriteFailure,
   Writer,
@@ -86,6 +87,18 @@ function leftovers(
   );
 }
 
+/**
+ * The risk of a new rule. Several rules can match one tag, so beside a wildcard
+ * a rule that lets more create than another may widen access.
+ */
+function creationRisk(name: string, level: number, rules: readonly TagRecord[]): Risk {
+  const widens = rules.some(
+    (rule) =>
+      (rule.name.includes('*') || name.includes('*')) && width([level]) > width(rule.create.roles),
+  );
+  return widens ? 'sensitive' : 'normal';
+}
+
 const formOf = (rule: TagRecord) => ({ create: levelName(rule.create.roles) });
 
 interface Steps {
@@ -141,7 +154,8 @@ async function bridge(
   if (removed) {
     const kept = previous && singleLevel(previous);
     const intact = kept !== undefined && (await holds(name, kept).catch(() => false));
-    if (intact && !left && !(await remove(temporary))) return removed;
+    const refused = removed.uncertain === false;
+    if (intact && refused && !left && !(await remove(temporary))) return removed;
     return { code: removed.code, message: `${removed.message} ${still}` };
   }
 
@@ -177,6 +191,17 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
           ? Rest
           : never
       ) => planned.push({ change: changeOf(target, `${family}.${name}`, ...change), data });
+      const remove = (rule: TagRecord, data: TagWrite) => {
+        const change = changeOf(
+          target,
+          `${family}.${rule.name}`,
+          'delete',
+          formOf(rule),
+          null,
+          'sensitive',
+        );
+        planned.push({ change, data, removal: true, identity: rule.create });
+      };
 
       const names = declared.map((rule) => rule.name);
       /** Each leftover to remove, with the rules that claim it, or none if one is blocked. */
@@ -191,7 +216,7 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
       for (const { name, create, state } of declared) {
         const current = rules.find((rule) => rule.name === name);
         if (state === 'absent') {
-          if (current) add(name, { name }, 'delete', formOf(current), null, 'sensitive');
+          if (current) remove(current, { name });
           continue;
         }
         const level = LEVELS[create as Level];
@@ -200,7 +225,8 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
         const unsafe = current !== undefined && held === undefined;
         claim(name, level, !unsafe);
         if (!current) {
-          add(name, { name, level }, 'create', null, to);
+          const risk = creationRisk(name, level, rules);
+          add(name, { name, level }, 'create', null, to, risk);
           continue;
         }
         if (held === level) continue;
@@ -217,8 +243,9 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
       }
       for (const [left, after] of stale) {
         if (!after) continue;
-        add(left.name, { name: left.name, after }, 'delete', formOf(left), null, 'sensitive');
+        remove(left, { name: left.name, after });
       }
+      planned.sort((left, right) => Number(!!left.removal) - Number(!!right.removal));
       return { planned, blocked };
     },
 

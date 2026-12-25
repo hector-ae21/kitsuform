@@ -28,7 +28,7 @@ export async function executePlan(
   plan: BuiltPlan,
   decision: Decision,
 ): Promise<GroupOutcome<ApplyResult>[]> {
-  const { reader, client } = plan.session;
+  const { reader, client, instance } = plan.session;
   const writer = createWriter(client);
 
   const execute = async ({ outcome, projects }: BuiltGroup): Promise<GroupOutcome<ApplyResult>> => {
@@ -46,7 +46,7 @@ export async function executePlan(
     const outcomes: Outcome[] = [];
     for (const project of projects) {
       outcomes.push(
-        ...(why ? untouched(project, why) : await applyProject(reader, writer, project)),
+        ...(why ? untouched(project, why) : await applyProject(reader, writer, instance, project)),
       );
     }
     const { errors, skipped, scanned, excluded } = result;

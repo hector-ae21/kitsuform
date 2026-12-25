@@ -96,7 +96,7 @@ test('a family that fails half way settles by reading again', async () => {
   fake.force = ({ method, path }) => {
     if (method !== 'GET' || !path.endsWith('/protected_tags')) return undefined;
     reads += 1;
-    return reads === 2 ? { status: 403 } : undefined;
+    return reads === 3 ? { status: 403 } : undefined;
   };
   const result = await apply(fake, defaults('protected_tags: [{name: "v*", create: developers}]'));
   assert.deepEqual(endings(result.outcomes), ['protected_tags.v* failed gitlab.forbidden']);

@@ -87,7 +87,18 @@ function transport(options: ClientOptions) {
     }
   };
 
-  return { fail, send, read };
+  /**
+   * The URL of a path below a root. A path that would resolve to another one,
+   * such as one with a `..` segment, is refused before anything is sent.
+   */
+  const locate = (method: Method, root: string, path: string): URL => {
+    const url = new URL(`${root}${path}`);
+    if (url.pathname === `${new URL(root).pathname}${path}`) return url;
+    const why = 'the request would reach another address. A name cannot be "." or ".."';
+    throw fail(method, 'invalid', path, why);
+  };
+
+  return { fail, send, read, locate };
 }
 
 /**
@@ -96,7 +107,7 @@ function transport(options: ClientOptions) {
  */
 export function createClient(options: ClientOptions): Reader {
   const api = new URL(`${options.address.base}/api/v4`);
-  const { fail, send, read } = transport(options);
+  const { fail, send, read, locate } = transport(options);
   const sleep = options.sleep ?? delay;
   const random = options.random ?? Math.random;
   const limit = limiter(options.concurrency ?? DEFAULT_CONCURRENCY);
@@ -125,7 +136,7 @@ export function createClient(options: ClientOptions): Reader {
   };
 
   const urlOf = (path: string, query: Query = {}): URL => {
-    const url = new URL(`${api.href}${path}`);
+    const url = locate('GET', api.href, path);
     for (const [name, value] of Object.entries(query)) url.searchParams.set(name, String(value));
     return url;
   };
@@ -189,9 +200,16 @@ export function createClient(options: ClientOptions): Reader {
  */
 export function createWriter(options: ClientOptions): Writer {
   const { base } = options.address;
-  const { fail, send, read } = transport(options);
+  const { fail, send, read, locate } = transport(options);
 
-  const write = async (method: Method, path: string, url: URL, body?: unknown) => {
+  const write = async (
+    method: Method,
+    path: string,
+    root: string,
+    below: string,
+    body?: unknown,
+  ) => {
+    const url = locate(method, root, below);
     let answer: { response: Response; text: string };
     try {
       answer = await send(method, url, body);
@@ -201,11 +219,11 @@ export function createWriter(options: ClientOptions): Writer {
     return read(method, path, answer).body;
   };
   const rest = (method: Method, path: string, body?: unknown) =>
-    write(method, path, new URL(`${base}/api/v4${path}`), body);
+    write(method, path, `${base}/api/v4`, path, body);
 
   const graphql = async (query: string, variables: Record<string, unknown>) => {
     const path = '/api/graphql';
-    const answer = await write('POST', path, new URL(`${base}${path}`), { query, variables });
+    const answer = await write('POST', path, `${base}${path}`, '', { query, variables });
     const { data, errors } = (answer ?? {}) as { data?: unknown; errors?: { message?: unknown }[] };
     if (errors?.length) {
       const detail = errors.map((error) => String(error.message)).join('; ');

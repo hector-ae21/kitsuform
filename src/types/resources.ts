@@ -25,6 +25,16 @@ export interface Planned<Data = unknown> {
   readonly data: Data;
   /** Applied after everything else of the project, and only if all of it succeeded. */
   readonly last?: boolean;
+  /**
+   * A removal that is made only when every other change of its family in the
+   * project was applied.
+   */
+  readonly removal?: boolean;
+  /**
+   * What must still be the same when it is written, besides `from` and `to`:
+   * which object is changed, or parts of it those do not show.
+   */
+  readonly identity?: unknown;
 }
 
 /** What an adapter proposes for one project. */

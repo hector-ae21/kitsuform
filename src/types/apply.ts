@@ -51,6 +51,7 @@ export interface SavedPlan {
     readonly path: string;
     readonly id: number;
     readonly changes: readonly Change[];
+    readonly blocked: readonly Blocked[];
   }[];
 }
 
@@ -63,4 +64,4 @@ export interface Decision {
 }
 
 /** Shows a plan and asks whether to apply it. */
-export type Gate = (groups: readonly GroupOutcome<PlanResult>[]) => Promise<Decision>;
+export type Gate = (groups: readonly GroupOutcome<PlanResult>[], host: string) => Promise<Decision>;

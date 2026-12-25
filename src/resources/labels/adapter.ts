@@ -135,7 +135,7 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
           if (current && !current.own) inherited(rule, current.name);
           else if (current) {
             const change = changeOf(target, key, 'delete', formOf(current), null, 'destructive');
-            planned.push({ change, data: { id: current.id } });
+            planned.push({ change, data: { id: current.id }, identity: current.id });
           }
           continue;
         }
@@ -158,7 +158,7 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
         if (matches(existing, after)) continue;
         const to = { description: existing.description, ...after };
         const change = changeOf(target, key, 'update', formOf(existing), to);
-        planned.push({ change, data: { id: existing.id, after } });
+        planned.push({ change, data: { id: existing.id, after }, identity: existing.id });
       }
       return { planned, blocked };
     },
