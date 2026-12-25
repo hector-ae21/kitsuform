@@ -10,9 +10,22 @@ changes of that group is made.
 
 ## Order
 
+For each declared group:
+
+1. The group and then its subgroups, from the top down: settings, members and shares, and then
+   a wider visibility, only when all of that was applied.
+2. The projects.
+3. Visibility that becomes narrower, from the bottom up.
+
+A change that needs one of these to happen first is `blocked.prerequisite` when it does not.
+Members and shares follow the same rule as other lists: additions and updates first, removals
+only when all of them were applied. See [groups, members and sharing](groups-and-members.md).
+
 Projects are changed one after another. Just before writing each family of a project, Kitsuform
 reads it and plans it again. A change that is no longer the same, or no longer needed, is not
-written: it is `blocked` with `conflict.changed`, and the others go on. If the family cannot be
+written: it is `blocked` with `conflict.changed`, and the others go on. So is every change of a
+group or project that no longer has the path it was planned with. A change that an earlier one
+already made, such as a lock that GitLab copies to subgroups, is `applied`. If the family cannot be
 read, its changes are `blocked` with the reason.
 
 In each project:
@@ -22,7 +35,9 @@ In each project:
 3. Protected branches.
 4. Protected tags.
 5. Labels.
-6. A wider visibility, only when everything else in the project was applied. Otherwise it is
+6. Members.
+7. Shared groups.
+8. A wider visibility, only when everything else in the project was applied. Otherwise it is
    reported as `blocked.prerequisite`.
 
 Among protected branches, and among protected tags, rules are created and updated first. A rule
@@ -38,7 +53,8 @@ After writing, Kitsuform reads the resource again and compares each value. GitLa
 success to some things it does not do, such as enabling Service Desk on an instance without
 incoming email. A value GitLab does not hold is reported as `failed` with `verify.mismatch`.
 
-No write is sent twice. After a network error or a server error nobody knows whether the write
+A write is sent again only when GitLab answers 429, which means it did not carry it out, up to
+four attempts in all. Each waits the time GitLab asks for, but never more than 60 seconds. After a network error or a server error nobody knows whether the write
 happened, so Kitsuform reads: if GitLab holds the wanted value, the change is `applied`, and
 otherwise `failed`.
 

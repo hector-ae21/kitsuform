@@ -105,9 +105,10 @@
               "required": [
                 "id",
                 "group",
-                "project",
-                "projectId",
+                "kind",
+                "path",
                 "key",
+                "targetId",
                 "action",
                 "from",
                 "to",
@@ -120,14 +121,23 @@
                 "group": {
                   "type": "string"
                 },
-                "project": {
-                  "type": "string"
+                "kind": {
+                  "enum": [
+                    "group",
+                    "project"
+                  ]
                 },
-                "projectId": {
-                  "type": "integer"
+                "path": {
+                  "type": "string"
                 },
                 "key": {
                   "type": "string"
+                },
+                "targetId": {
+                  "type": "integer"
+                },
+                "subjectId": {
+                  "type": "integer"
                 },
                 "action": {
                   "enum": [
@@ -144,6 +154,9 @@
                     "sensitive",
                     "destructive"
                   ]
+                },
+                "note": {
+                  "type": "string"
                 }
               }
             }
@@ -156,7 +169,8 @@
               "required": [
                 "id",
                 "group",
-                "project",
+                "kind",
+                "path",
                 "key",
                 "to",
                 "code",
@@ -169,7 +183,13 @@
                 "group": {
                   "type": "string"
                 },
-                "project": {
+                "kind": {
+                  "enum": [
+                    "group",
+                    "project"
+                  ]
+                },
+                "path": {
                   "type": "string"
                 },
                 "key": {
@@ -182,8 +202,14 @@
                     "conflict.visibility",
                     "conflict.access-levels",
                     "conflict.inherited",
+                    "conflict.self",
+                    "conflict.last-owner",
+                    "conflict.own-group",
+                    "conflict.sharing-locked",
                     "incomplete.rule",
-                    "unknown.deploy-key"
+                    "unknown.deploy-key",
+                    "unknown.user",
+                    "unknown.group"
                   ]
                 },
                 "reason": {

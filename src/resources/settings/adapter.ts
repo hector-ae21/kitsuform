@@ -65,7 +65,7 @@ export function settingsAdapter(): ResourceAdapter<SettingsState, SettingWrite> 
   return {
     family: 'settings',
 
-    async read(reader, { project, policy }) {
+    async read(reader, { resource: project, policy }) {
       if (policy.settings.size === 0) return { attributes: {} };
       const attributes = await attributesOf(reader, project.id);
       const desired = policy.settings.get('general.visibility');
@@ -91,8 +91,9 @@ export function settingsAdapter(): ResourceAdapter<SettingsState, SettingWrite> 
         }
         if (sameValue(shape, observed.value, desired)) continue;
         const widens = key === 'general.visibility' && rank(to) > rank(observed.value);
-        if (widens && namespace && rank(to) > rank(namespace.visibility)) {
-          const reason = `The group ${quote(namespace.fullPath)} is ${printable(namespace.visibility)}, and a project cannot be wider than its group.`;
+        const ceiling = target.bounds?.ceiling ?? namespace?.visibility;
+        if (widens && namespace && rank(to) > rank(ceiling)) {
+          const reason = `The group ${quote(namespace.fullPath)} is ${printable(String(ceiling))}, and a project cannot be wider than its group.`;
           blocked.push(blockedOf(target, key, to, 'conflict.visibility', reason));
           continue;
         }
@@ -101,6 +102,8 @@ export function settingsAdapter(): ResourceAdapter<SettingsState, SettingWrite> 
           change: changeOf(target, key, 'update', observed.value, to, risk),
           data: { shape, desired, send: encoded(shape, to) },
           ...(widens ? { last: true } : {}),
+          /** A group that turns instance runners off does so for its projects too. */
+          ...(key === 'ci.shared_runners' && to === false ? { settles: true } : {}),
         });
       }
       return { planned, blocked };
@@ -114,13 +117,13 @@ export function settingsAdapter(): ResourceAdapter<SettingsState, SettingWrite> 
       for (const batch of [planned.filter((item) => !isBranch(item)), planned.filter(isBranch)]) {
         if (batch.length === 0) continue;
         const body = Object.fromEntries(batch.map(({ data }) => [data.shape.attribute, data.send]));
-        const failure = await attempt(() => writer.put(`/projects/${target.project.id}`, body));
+        const failure = await attempt(() => writer.put(`/projects/${target.resource.id}`, body));
         if (failure) for (const { change } of batch) failures.set(change.id, failure);
       }
       return failures;
     },
 
-    async verify(reader, { project }, planned) {
+    async verify(reader, { resource: project }, planned) {
       const attributes = await attributesOf(reader, project.id);
       const mismatches = new Map<string, string>();
       for (const { change, data } of planned) {

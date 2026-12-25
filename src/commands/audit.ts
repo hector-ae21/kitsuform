@@ -11,8 +11,8 @@ import type {
   CommandResult,
   Finding,
   GroupConfig,
+  ProjectTarget,
   Runtime,
-  Target,
 } from '../types/index.js';
 
 /** `audit`: which projects do not meet the rules of their group. */
@@ -26,7 +26,7 @@ export async function runAudit(args: CliArguments, runtime: Runtime): Promise<Co
     reader,
     config,
     args,
-    async (group, target) => {
+    async (group) => async (target) => {
       const items = findings(group, target);
       return { items, exitCode: items.length > 0 ? 1 : 0 };
     },
@@ -55,7 +55,7 @@ export async function runAudit(args: CliArguments, runtime: Runtime): Promise<Co
  *
  * @throws KitsuformError when an attribute a rule needs was not returned.
  */
-function findings(group: GroupConfig, { project, policy }: Target): Finding[] {
+function findings(group: GroupConfig, { resource: project, policy }: ProjectTarget): Finding[] {
   const rules = group.audit;
   const found: Finding[] = [];
   const add = (rule: Finding['rule'], message: string): void => {

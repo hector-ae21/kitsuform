@@ -17,7 +17,10 @@ export const OPTIONS: Readonly<
     value: '<url>',
     help: 'Instance address (default: KITSUFORM_HOST, CI_SERVER_URL or https://gitlab.com)',
   },
-  group: { value: '<path>', help: 'Only this declared group; may be repeated' },
+  group: {
+    value: '<path>',
+    help: 'Only this declared group, and may be repeated; the group of "init" and "inspect config"',
+  },
   project: { value: '<path>', help: 'Only this project, by path below its group or full path' },
   type: { value: '<name>', help: 'Only the projects declared with this type' },
   concurrency: {
@@ -25,7 +28,7 @@ export const OPTIONS: Readonly<
     help: `Requests at once, 1 to ${MAX_CONCURRENCY} (default: ${DEFAULT_CONCURRENCY})`,
   },
   format: { value: 'text|json', help: 'Output format (default: text)' },
-  out: { value: '<file>', help: 'Save the plan to a file, to apply it later' },
+  out: { value: '<file>', help: 'The file "plan" saves the plan to, or "init" writes' },
   'expires-in': {
     value: '<minutes>',
     help: `How long the saved plan is valid, 1 to ${MAX_EXPIRY_MINUTES} (default: 60)`,
@@ -64,6 +67,14 @@ export const COMMANDS: Readonly<
     help: 'Check the policy file, without contacting GitLab',
     options: ['config', 'format'],
   },
+  'inspect config': {
+    help: 'Show what applies to a group or project, and where it is written',
+    options: ['config', 'group', 'project', 'format'],
+  },
+  init: {
+    help: 'Write a policy from what a group has now',
+    options: ['host', 'group', 'out', 'concurrency'],
+  },
   'inspect instance': {
     help: 'Show the version of GitLab and the facts of the token',
     options: ['host', 'format'],
@@ -76,7 +87,7 @@ export function helpText(): string {
   return [
     'Usage: kitsuform <command> [options]',
     '',
-    'Keep GitLab projects the way a YAML policy says. Only "apply" changes anything.',
+    'Keep GitLab groups and projects the way a YAML policy says. Only "apply" changes anything.',
     '',
     'Commands:',
     ...Object.entries(COMMANDS).map(([name, { help }]) => row(`kitsuform ${name}`, help)),
@@ -174,6 +185,15 @@ export function parseArguments(argv: readonly string[]): CliArguments {
   }
   if (values.has('expires-in') && !values.has('out')) {
     throw usage('--expires-in is only used with --out.', 'unused-option');
+  }
+
+  if (command === 'init' && values.get('group')?.length !== 1 && !help) {
+    throw usage('"init" needs one --group.', 'missing-value');
+  }
+  if (command === 'inspect config' && !help) {
+    const chosen = (values.get('group')?.length ?? 0) + (values.get('project')?.length ?? 0);
+    if (chosen !== 1)
+      throw usage('"inspect config" needs one --group or --project.', 'missing-value');
   }
 
   const format = one('format') ?? 'text';

@@ -39,6 +39,21 @@ function schemaOf(shape: Shape): Record<string, unknown> {
       return nullable({ enum: shape.values });
     case 'texts':
       return nullable({ type: 'array', items: { type: 'string', minLength: 1 } });
+    case 'grant':
+      return nullable({
+        anyOf: [
+          { enum: shape.levels },
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['level'],
+            properties: {
+              level: { enum: shape.levels },
+              expires: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+            },
+          },
+        ],
+      });
     case 'list':
       return nullable({
         type: 'array',

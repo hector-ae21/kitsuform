@@ -55,7 +55,7 @@ test('plan lists changes, blocked, skipped and excluded', async () => {
     ],
   );
   assert.deepEqual(
-    result.blocked.map(({ project, code: reason }) => [project, reason]),
+    result.blocked.map(({ path, code: reason }) => [path, reason]),
     [
       ['lab/team/api', 'conflict.visibility'],
       ['lab/team/web', 'conflict.visibility'],
@@ -391,7 +391,7 @@ test('help, version and the default policy file', async () => {
   const help = await run(['-h']);
   assert.match(help.stdout, /kitsuform inspect instance/);
   assert.match(help.stdout, /--concurrency <n>/);
-  assert.equal((await run(['plan', '--version'])).stdout, '0.2.0');
+  assert.equal((await run(['plan', '--version'])).stdout, '0.3.0');
   const previous = process.cwd();
   process.chdir(directory({ 'kitsuform.yml': 'version: 1\ngroups: {g: {}}\n' }));
   try {

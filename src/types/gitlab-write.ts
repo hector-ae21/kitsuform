@@ -1,3 +1,5 @@
+import type { Query } from './gitlab.js';
+
 /** A GraphQL document that only reads. */
 export type GraphQLQuery = `query${string}`;
 
@@ -15,7 +17,7 @@ export interface Writer {
   post(path: string, body: unknown): Promise<unknown>;
   put(path: string, body: unknown): Promise<unknown>;
   patch(path: string, body: unknown): Promise<unknown>;
-  delete(path: string): Promise<void>;
+  delete(path: string, query?: Query): Promise<void>;
   /** The `data` of a GraphQL query. */
   query(document: GraphQLQuery, variables: Record<string, unknown>): Promise<unknown>;
   /** The `data` of a GraphQL mutation. */

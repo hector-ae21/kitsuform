@@ -72,6 +72,8 @@ export interface Group {
   readonly id: number;
   readonly fullPath: string;
   readonly visibility: string;
+  /** Id of the group it is in, `0` for a top-level group. */
+  readonly parentId: number;
 }
 
 /** A project of a group listing. */

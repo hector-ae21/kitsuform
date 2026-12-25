@@ -20,21 +20,25 @@ export function list(items: Schema): Schema {
   return { type: 'array', items };
 }
 
-/** One change, in a report and in a saved plan. */
-export const change: Schema = object({
-  id: text,
-  group: text,
-  project: text,
-  projectId: integer,
-  key: text,
-  action: { enum: ['create', 'update', 'delete'] },
-  from: {},
-  to: {},
-  risk: { enum: ['normal', 'sensitive', 'destructive'] },
-});
+export const targetKind: Schema = { enum: ['group', 'project'] };
 
 /** What identifies a difference. */
-export const address = { id: text, group: text, project: text, key: text };
+export const address = { id: text, group: text, kind: targetKind, path: text, key: text };
+
+/** One change, in a report and in a saved plan. */
+export const change: Schema = object(
+  {
+    ...address,
+    targetId: integer,
+    subjectId: integer,
+    action: { enum: ['create', 'update', 'delete'] },
+    from: {},
+    to: {},
+    risk: { enum: ['normal', 'sensitive', 'destructive'] },
+    note: text,
+  },
+  ['note', 'subjectId'],
+);
 
 /** One difference that is not applied, in a report and in a saved plan. */
 export const blocked: Schema = object({
@@ -46,8 +50,14 @@ export const blocked: Schema = object({
       'conflict.visibility',
       'conflict.access-levels',
       'conflict.inherited',
+      'conflict.self',
+      'conflict.last-owner',
+      'conflict.own-group',
+      'conflict.sharing-locked',
       'incomplete.rule',
       'unknown.deploy-key',
+      'unknown.user',
+      'unknown.group',
     ],
   },
   reason: text,

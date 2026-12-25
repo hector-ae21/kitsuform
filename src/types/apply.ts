@@ -9,11 +9,12 @@ export interface PlannedPart {
   readonly planned: readonly Planned[];
 }
 
-/** The plan of one project, with what is needed to carry it out. */
-export interface ProjectPlan {
+/** The plan of one group or project, with what is needed to carry it out. */
+export interface TargetPlan {
   readonly target: Target;
   readonly parts: readonly PlannedPart[];
   readonly blocked: readonly Blocked[];
+  readonly ignored: readonly number[];
 }
 
 /** One group of a built plan. */
@@ -21,7 +22,9 @@ export interface BuiltGroup {
   readonly outcome: GroupOutcome<PlanResult>;
   /** Absent when the group failed. */
   readonly id?: number;
-  readonly projects: readonly ProjectPlan[];
+  /** The declared group and subgroups that are managed, from the top down. */
+  readonly groups: readonly TargetPlan[];
+  readonly projects: readonly TargetPlan[];
 }
 
 /** A plan of the selected groups. */
