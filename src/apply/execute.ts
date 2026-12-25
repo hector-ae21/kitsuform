@@ -12,7 +12,7 @@ import type {
   Outcome,
   PlanResult,
 } from '../types/index.js';
-import { applyProject, untouched } from './project.js';
+import { applyGroup, untouched } from './group.js';
 
 /** The exit code that the projects that could not be read give. */
 function unreadExit(exitCode: ExitCode, result: PlanResult): ExitCode {
@@ -31,8 +31,8 @@ export async function executePlan(
   const { reader, client, instance } = plan.session;
   const writer = createWriter(client);
 
-  const execute = async ({ outcome, projects }: BuiltGroup): Promise<GroupOutcome<ApplyResult>> => {
-    const { group, result, error, exitCode } = outcome;
+  const execute = async (built: BuiltGroup): Promise<GroupOutcome<ApplyResult>> => {
+    const { group, result, error, exitCode } = built.outcome;
     if (!result) return { group, exitCode, ...(error ? { error } : {}) };
     const why = !decision.proceed
       ? { code: 'declined', message: 'It was not confirmed.' }
@@ -43,17 +43,14 @@ export async function executePlan(
               'The group has destructive changes, so none of it was applied. Pass --allow-destructive.',
           }
         : undefined;
-    const outcomes: Outcome[] = [];
-    for (const project of projects) {
-      outcomes.push(
-        ...(why ? untouched(project, why) : await applyProject(reader, writer, instance, project)),
-      );
-    }
-    const { errors, skipped, scanned, excluded } = result;
+    const outcomes: Outcome[] = why
+      ? untouched(built, why)
+      : await applyGroup(reader, writer, instance, built);
+    const { errors, skipped, scanned, excluded, ignored } = result;
     return {
       group,
       exitCode: worstExit([unreadExit(exitCode, result), ...outcomes.map(outcomeExit)]),
-      result: { outcomes, errors, skipped, scanned, excluded },
+      result: { outcomes, errors, skipped, scanned, excluded, ignored },
     };
   };
 

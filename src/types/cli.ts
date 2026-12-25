@@ -16,7 +16,8 @@ export type OptionName =
   | 'version';
 
 /** The commands, as typed. */
-export type CommandName = 'plan' | 'apply' | 'audit' | 'config validate' | 'inspect instance';
+export type CommandName =
+  'plan' | 'apply' | 'audit' | 'config validate' | 'inspect config' | 'inspect instance' | 'init';
 
 /** A parsed command line. */
 export interface CliArguments {
@@ -30,7 +31,7 @@ export interface CliArguments {
   readonly type?: string;
   readonly concurrency?: number;
   readonly format: 'text' | 'json';
-  /** Where `plan` saves the plan. */
+  /** Where `plan` saves the plan, or where `init` writes the policy. */
   readonly out?: string;
   /** Minutes a saved plan stays valid. */
   readonly expiresIn?: number;

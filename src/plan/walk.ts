@@ -9,15 +9,16 @@ import type {
   Config,
   Coverage,
   ExitCode,
+  Group,
   GroupConfig,
   GroupOutcome,
-  ProjectError,
   ProjectRef,
+  ProjectTarget,
   Reader,
   Selectors,
   Skipped,
   SkipReason,
-  Target,
+  TargetError,
 } from '../types/index.js';
 
 /** The declared groups a run is about, with the selectors checked against the file. */
@@ -59,6 +60,12 @@ export interface Walked<Item> extends Coverage {
   readonly id: number;
 }
 
+/** A declared group as GitLab lists it. */
+export interface Discovered {
+  readonly group: Group;
+  readonly projects: readonly ProjectRef[];
+}
+
 /** A project of a group that the file declares but GitLab does not list. */
 function checkDeclared(group: GroupConfig, projects: readonly ProjectRef[]): void {
   const found = new Set(projects.map((project) => project.path.toLowerCase()));
@@ -90,15 +97,17 @@ async function walkGroup<Item>(
   reader: Reader,
   group: GroupConfig,
   selectors: Selectors,
-  visit: (target: Target) => Promise<Visit<Item>>,
+  prepare: (discovered: Discovered) => Promise<(target: ProjectTarget) => Promise<Visit<Item>>>,
   matched: () => void,
 ): Promise<Walked<Item>> {
-  const { id, projects } = await discoverProjects(reader, group.path);
+  const discovered = await discoverProjects(reader, group.path);
+  const { projects } = discovered;
   checkDeclared(group, projects);
+  const visit = await prepare(discovered);
 
   const wanted = selectors.project?.toLowerCase();
   const skipped: Skipped[] = [];
-  const targets: Target[] = [];
+  const targets: ProjectTarget[] = [];
   let excluded = 0;
   for (const project of projects) {
     const names = [project.path.toLowerCase(), project.fullPath.toLowerCase()];
@@ -112,23 +121,24 @@ async function walkGroup<Item>(
     }
     const reason = skipReason(project, policy.manage);
     if (reason) skipped.push({ project: project.fullPath, reason });
-    else targets.push({ group: group.path, project, policy });
+    else targets.push({ group: group.path, kind: 'project', resource: project, policy });
   }
 
-  type Failed = { readonly error: ProjectError; readonly exitCode: ExitCode };
+  type Failed = { readonly error: TargetError; readonly exitCode: ExitCode };
   const visits = await Promise.all(
     targets.map(async (target): Promise<Visit<Item> | Failed> => {
       try {
         return await visit(target);
       } catch (error) {
         const { failure, exitCode } = projectFailureOf(error);
-        return { error: { project: target.project.fullPath, ...failure }, exitCode };
+        const path = target.resource.fullPath;
+        return { error: { kind: 'project', path, ...failure }, exitCode };
       }
     }),
   );
   const errors = visits.flatMap((entry) => ('error' in entry ? [entry.error] : []));
   return {
-    id,
+    id: discovered.group.id,
     items: visits.flatMap((entry) => ('items' in entry ? entry.items : [])),
     exitCode: worstExit(visits.map((entry) => entry.exitCode)),
     errors,
@@ -142,6 +152,8 @@ async function walkGroup<Item>(
  * Walk the selected groups one after another. A group that fails does not stop
  * the others.
  *
+ * @param prepare - Run for each group once its projects are listed; gives what
+ * visits them.
  * @param finish - Turn what was walked into the result of the group.
  * @throws KitsuformError when a selector matches nothing.
  */
@@ -149,7 +161,10 @@ export async function walkGroups<Item, Result>(
   reader: Reader,
   config: Config,
   selectors: Selectors,
-  visit: (group: GroupConfig, target: Target) => Promise<Visit<Item>>,
+  prepare: (
+    group: GroupConfig,
+    discovered: Discovered,
+  ) => Promise<(target: ProjectTarget) => Promise<Visit<Item>>>,
   finish: (walked: Walked<Item>, group: GroupConfig) => Result,
 ): Promise<GroupOutcome<Result>[]> {
   const outcomes: GroupOutcome<Result>[] = [];
@@ -163,7 +178,7 @@ export async function walkGroups<Item, Result>(
         reader,
         group,
         selectors,
-        (target) => visit(group, target),
+        (discovered) => prepare(group, discovered),
         match,
       );
       outcomes.push({

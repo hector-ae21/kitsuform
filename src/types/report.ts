@@ -18,21 +18,33 @@ export type Risk = 'normal' | 'sensitive' | 'destructive';
 /** What a change does to the resource. */
 export type Action = 'create' | 'update' | 'delete';
 
-/** One difference from the policy that can be applied. */
-export interface Change {
-  /** `<project full path>#<key>`. */
+/** What a change is made to. */
+export type TargetKind = 'group' | 'project';
+
+/** Where a difference is. */
+export interface Place {
+  /** `<full path>#<key>`. */
   readonly id: string;
+  /** The declared group it was found through. */
   readonly group: string;
-  readonly project: string;
-  readonly projectId: number;
-  /** `section.setting`, or `family.name` for an entry of a list. */
+  readonly kind: TargetKind;
+  /** Full path of the group or project. */
+  readonly path: string;
+  /** `section.setting`, or `family.name` for an entry of a list or a map. */
   readonly key: string;
+}
+
+/** One difference from the policy that can be applied. */
+export interface Change extends Place {
+  readonly targetId: number;
   readonly action: Action;
   /** What GitLab holds, `null` when the resource does not exist. */
   readonly from: unknown;
   /** What it should hold, `null` when it should not exist. */
   readonly to: unknown;
   readonly risk: Risk;
+  /** What else the change does, for the person who approves it. */
+  readonly note?: string;
 }
 
 /** Why a difference cannot be applied. */
@@ -41,35 +53,34 @@ export type BlockedCode =
   | 'conflict.visibility'
   | 'conflict.access-levels'
   | 'conflict.inherited'
+  | 'conflict.self'
+  | 'conflict.last-owner'
+  | 'conflict.own-group'
+  | 'conflict.sharing-locked'
   | 'incomplete.rule'
-  | 'unknown.deploy-key';
+  | 'unknown.deploy-key'
+  | 'unknown.user'
+  | 'unknown.group';
 
 /** A difference that cannot be applied, and why. */
-export interface Blocked {
-  readonly id: string;
-  readonly group: string;
-  readonly project: string;
-  readonly key: string;
+export interface Blocked extends Place {
   readonly to: unknown;
   readonly code: BlockedCode;
   readonly reason: string;
 }
 
 /** How one planned change ended. */
-export interface Outcome {
-  readonly id: string;
-  readonly group: string;
-  readonly project: string;
-  readonly key: string;
+export interface Outcome extends Place {
   readonly status: 'applied' | 'failed' | 'blocked';
   /** Present unless it was applied. */
   readonly code?: string;
   readonly reason?: string;
 }
 
-/** A project that could not be read. */
-export interface ProjectError extends Failure {
-  readonly project: string;
+/** A group or project that could not be read. */
+export interface TargetError extends Failure {
+  readonly kind: TargetKind;
+  readonly path: string;
 }
 
 /** Why a project was left alone. */
@@ -83,7 +94,7 @@ export interface Skipped {
 
 /** What every walk over the projects of a group reports. */
 export interface Coverage {
-  readonly errors: readonly ProjectError[];
+  readonly errors: readonly TargetError[];
   readonly skipped: readonly Skipped[];
   /** Projects that were compared or checked. */
   readonly scanned: number;
@@ -95,10 +106,13 @@ export interface Coverage {
 export interface PlanResult extends Coverage {
   readonly changes: readonly Change[];
   readonly blocked: readonly Blocked[];
+  /** Bot members, which are never touched. */
+  readonly ignored: number;
 }
 
 /** What was done to one group. */
 export interface ApplyResult extends Coverage {
+  readonly ignored: number;
   readonly outcomes: readonly Outcome[];
 }
 
@@ -120,6 +134,27 @@ export interface ValidationResult {
   readonly projects: readonly string[];
 }
 
+/** One key of a resolved policy, and where it was written. */
+export interface PolicyEntry {
+  readonly key: string;
+  readonly value: unknown;
+  /** `defaults`, `types.<name>`, `projects.<path>`, the group or the subgroup. */
+  readonly layer: string;
+  /** `file:line`. */
+  readonly at: string;
+}
+
+/** The answer of `inspect config`. */
+export interface PolicyReport {
+  readonly kind: TargetKind;
+  readonly path: string;
+  readonly group: string;
+  readonly type?: string;
+  /** `false` when the project is excluded or has `manage: false`. */
+  readonly managed: boolean;
+  readonly entries: readonly PolicyEntry[];
+}
+
 /** One declared group, with its result or the failure that replaced it. */
 export interface GroupOutcome<Result = PlanResult | ApplyResult | AuditResult | ValidationResult> {
   readonly group: string;
@@ -134,13 +169,16 @@ export interface CommandResult {
   readonly exitCode: ExitCode;
   readonly groups: readonly GroupOutcome[];
   readonly instance?: InstanceReport;
+  readonly policy?: PolicyReport;
+  /** A document to print as it is, such as the file `init` writes. */
+  readonly text?: string;
   readonly error?: Failure;
   /** Warnings for standard error. */
   readonly notes: readonly string[];
 }
 
 /** The JSON document of a run. */
-export interface ReportDocument extends Omit<CommandResult, 'notes'> {
+export interface ReportDocument extends Omit<CommandResult, 'notes' | 'text'> {
   readonly schemaVersion: 1;
   readonly kitsuformVersion: string;
   readonly command: string;

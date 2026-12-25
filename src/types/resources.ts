@@ -1,13 +1,32 @@
 import type { ResolvedPolicy } from './config.js';
 import type { Writer } from './gitlab-write.js';
-import type { Instance, ProjectRef, Reader } from './gitlab.js';
-import type { Blocked, Change, Failure } from './report.js';
+import type { Instance, Reader } from './gitlab.js';
+import type { Blocked, Change, Failure, TargetKind } from './report.js';
 
-/** The project an adapter works on. */
+/** The group or project an adapter works on. */
+export interface Resource {
+  readonly id: number;
+  readonly fullPath: string;
+  /** Id of the group it is in, `0` for a top-level group. */
+  readonly namespaceId: number;
+}
+
+/** What the plan of the groups above and below allows a visibility to become. */
+export interface Bounds {
+  /** What the group above will have, when the policy manages it. */
+  readonly ceiling?: string;
+  /** The widest thing that will be left inside a group. */
+  readonly floor?: { readonly path: string; readonly visibility: string };
+}
+
+/** A group or project, with what the policy asks of it. */
 export interface Target {
+  /** The declared group. */
   readonly group: string;
-  readonly project: ProjectRef;
+  readonly kind: TargetKind;
+  readonly resource: Resource;
   readonly policy: ResolvedPolicy;
+  readonly bounds?: Bounds;
 }
 
 /** What was observed about one attribute. None of these means "no value". */
@@ -35,12 +54,20 @@ export interface Planned<Data = unknown> {
    * which object is changed, or parts of it those do not show.
    */
   readonly identity?: unknown;
+  /** A change of the visibility of a group: widening goes first, narrowing last. */
+  readonly phase?: 'widen' | 'narrow';
+  /** Ids of changes that must have been applied before this one. */
+  readonly needs?: readonly string[];
+  /** A change that an earlier one of the run may already have made. */
+  readonly settles?: boolean;
 }
 
 /** What an adapter proposes for one project. */
 export interface AdapterPlan<Data = unknown> {
   readonly planned: readonly Planned<Data>[];
   readonly blocked: readonly Blocked[];
+  /** Ids of the bot users that are left alone. */
+  readonly ignored?: readonly number[];
 }
 
 /** Why a change was not made. */
@@ -59,8 +86,7 @@ export interface ApplyContext<Subject = Target> {
 }
 
 /**
- * One family of resources. The subject is a project; families that belong to a
- * group can use another.
+ * One family of resources of a group or a project.
  */
 export interface ResourceAdapter<State, Data = unknown, Subject = Target> {
   readonly family: string;

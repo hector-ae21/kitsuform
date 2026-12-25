@@ -58,8 +58,8 @@ test('every key is compared when equal, different and absent', async () => {
   const result = groups[0]?.result;
   assert.ok(result, groups[0]?.error?.message);
 
-  const keys = (project: string, entries: readonly { project: string; key: string }[]) =>
-    entries.filter((entry) => entry.project === project).map((entry) => entry.key);
+  const keys = (path: string, entries: readonly { path: string; key: string }[]) =>
+    entries.filter((entry) => entry.path === path).map((entry) => entry.key);
   const all = ALL_SETTINGS.map(({ key }) => key);
 
   assert.deepEqual(keys('g/equal', [...result.changes, ...result.blocked]), []);

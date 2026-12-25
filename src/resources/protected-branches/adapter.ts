@@ -20,7 +20,7 @@ import type { Side } from '../levels.js';
 import { attempt } from '../write.js';
 
 /** A protected branch as GitLab holds it, or as it should be. */
-interface Rule {
+export interface Rule {
   readonly name: string;
   readonly push: Side;
   readonly merge: Side;
@@ -29,7 +29,8 @@ interface Rule {
   readonly inherited: boolean;
 }
 
-interface DeployKey {
+/** A deploy key of a project. */
+export interface DeployKey {
   readonly id: number;
   readonly title: string;
   readonly canPush: boolean;
@@ -63,7 +64,8 @@ const RULE_IDS = `query($path: ID!, $after: String) {
 
 const ruleFamily = 'protected_branches';
 
-async function listRules(reader: Reader, id: number): Promise<Rule[]> {
+/** The protected branches of a project. */
+export async function listRules(reader: Reader, id: number): Promise<Rule[]> {
   const path = `/projects/${id}/protected_branches`;
   return (await reader.getAll(path)).map((item) => {
     const body = record(item, path);
@@ -77,7 +79,8 @@ async function listRules(reader: Reader, id: number): Promise<Rule[]> {
   });
 }
 
-async function listKeys(reader: Reader, id: number): Promise<DeployKey[]> {
+/** The deploy keys of a project. */
+export async function listKeys(reader: Reader, id: number): Promise<DeployKey[]> {
   const path = `/projects/${id}/deploy_keys`;
   return (await reader.getAll(path)).map((item) => {
     const body = record(item, path);
@@ -241,7 +244,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
   return {
     family: ruleFamily,
 
-    async read(reader, { project, policy }) {
+    async read(reader, { resource: project, policy }) {
       const declared = policy.protected_branches ?? [];
       if (declared.length === 0) return { rules: [], keys: [] };
       const rules = await listRules(reader, project.id);
@@ -310,7 +313,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
 
     async apply({ writer, target }, planned) {
       const failures = new Map<string, WriteFailure>();
-      const base = `/projects/${target.project.id}/protected_branches`;
+      const base = `/projects/${target.resource.id}/protected_branches`;
       let ids: Map<string, string> | WriteFailure | undefined;
       for (const { change, data } of planned) {
         const { name, after } = data;
@@ -330,7 +333,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
             }),
           );
         } else if (after) {
-          ids ??= await ruleIds(writer, target.project.fullPath).catch((error: unknown) => {
+          ids ??= await ruleIds(writer, target.resource.fullPath).catch((error: unknown) => {
             if (!(error instanceof GitLabError)) throw error;
             return {
               code: 'unavailable.graphql',
@@ -348,7 +351,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
       return failures;
     },
 
-    async verify(reader, { project }, planned) {
+    async verify(reader, { resource: project }, planned) {
       const rules = await listRules(reader, project.id);
       const mismatches = new Map<string, string>();
       for (const { change, data } of planned) {

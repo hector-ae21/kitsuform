@@ -1,6 +1,15 @@
 /** The JSON schema of the document that `--format json` prints. */
 
-import { address, blocked, change, integer, list, object, text } from './schema-parts.js';
+import {
+  address,
+  blocked,
+  change,
+  integer,
+  list,
+  object,
+  targetKind,
+  text,
+} from './schema-parts.js';
 import type { Schema } from './schema-parts.js';
 
 const count: Schema = { type: 'integer', minimum: 0 };
@@ -8,19 +17,24 @@ const exitCode: Schema = { enum: [0, 1, 2, 3, 4, 5] };
 
 function results(): Schema[] {
   const coverage = {
-    errors: list(object({ project: text, code: text, message: text })),
+    errors: list(object({ kind: targetKind, path: text, code: text, message: text })),
     skipped: list(
       object({ project: text, reason: { enum: ['archived', 'pending-deletion', 'unmanaged'] } }),
     ),
     scanned: count,
     excluded: count,
   };
-  const plan = object({ changes: list(change), blocked: list(blocked), ...coverage });
+  const plan = object({
+    changes: list(change),
+    blocked: list(blocked),
+    ignored: count,
+    ...coverage,
+  });
   const outcome = object(
     { ...address, status: { enum: ['applied', 'failed', 'blocked'] }, code: text, reason: text },
     ['code', 'reason'],
   );
-  const applied = object({ outcomes: list(outcome), ...coverage });
+  const applied = object({ outcomes: list(outcome), ignored: count, ...coverage });
   const finding = object({
     project: text,
     rule: { enum: ['require_description', 'require_topics', 'require_type', 'max_topics'] },
@@ -48,6 +62,17 @@ export function outputSchema(): Schema {
     },
     ['tier'],
   );
+  const policy = object(
+    {
+      kind: targetKind,
+      path: text,
+      group: text,
+      type: text,
+      managed: { type: 'boolean' },
+      entries: list(object({ key: text, value: {}, layer: text, at: text })),
+    },
+    ['type'],
+  );
   const group = object({ group: text, exitCode, result: { anyOf: results() }, error: failure }, [
     'result',
     'error',
@@ -60,12 +85,13 @@ export function outputSchema(): Schema {
     exitCode,
     groups: list(group),
     instance,
+    policy,
     error: failure,
   };
   return {
     $schema: 'http://json-schema.org/draft-07/schema#',
     title: 'Kitsuform report',
-    ...object(document, ['instance', 'error']),
+    ...object(document, ['instance', 'policy', 'error']),
   };
 }
 

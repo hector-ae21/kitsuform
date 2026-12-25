@@ -14,7 +14,9 @@ Use a group access token with the `Maintainer` role. The `read_api` scope is eno
 `apply` needs `api`. Measured
 with group tokens of the `read_api` scope: a Guest, Reporter or Developer token does not get the CI
 settings, so everything under `ci` is reported as blocked, and a Guest gets even less. A
-Maintainer token gets every setting.
+Maintainer token gets every setting of a project.
+
+Changing the settings, members or shares of a group needs the `Owner` role.
 
 ## Editions
 

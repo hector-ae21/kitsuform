@@ -35,6 +35,27 @@ export interface LabelRule {
   readonly state?: State;
 }
 
+/** The levels of a member or of a shared group. */
+export type MemberLevel = 'guest' | 'planner' | 'reporter' | 'developer' | 'maintainer' | 'owner';
+
+/** Access for one user or group. Without `expires` it does not expire. */
+export interface Grant {
+  /** Username, or full path of the group. Compared without case. */
+  readonly name: string;
+  readonly level: MemberLevel;
+  /** `YYYY-MM-DD`. */
+  readonly expires?: string;
+}
+
+/** `exact` also removes direct access the file does not name. */
+export type GrantMode = 'additive' | 'exact';
+
+/** The members or shared groups a policy manages. */
+export interface Grants {
+  readonly mode: GrantMode;
+  readonly entries: readonly Grant[];
+}
+
 /** The lists a policy may declare. */
 export interface ResourceLists {
   readonly protected_branches?: readonly BranchRule[];
@@ -47,6 +68,13 @@ export interface ResourceLists {
  * removes an inherited value.
  */
 export type PolicyLayer = Readonly<Record<string, unknown>>;
+
+/** What the file says about one subgroup. */
+export interface SubgroupDeclaration {
+  /** Path below the group, as written. */
+  readonly path: string;
+  readonly policy: PolicyLayer;
+}
 
 /** The checks `audit` runs on every project of a group. */
 export interface AuditRules {
@@ -70,6 +98,10 @@ export interface GroupConfig {
   /** Full path of the group, as written. */
   readonly path: string;
   readonly audit: AuditRules;
+  /** What applies to the group itself: `settings`, `members` and `shared_with`. */
+  readonly own: PolicyLayer;
+  /** Keyed by the lowercase path below the group. */
+  readonly subgroups: ReadonlyMap<string, SubgroupDeclaration>;
   readonly exclude: readonly string[];
   readonly defaults: PolicyLayer;
   readonly types: ReadonlyMap<string, PolicyLayer>;
@@ -94,10 +126,16 @@ export interface Config {
   readonly groups: readonly GroupConfig[];
   /** In merge order. */
   readonly sources: readonly ConfigSource[];
+  /** `file:line` of the last file that writes a path of keys. */
+  readonly where: (path: readonly string[]) => string;
 }
 
-/** The policy that applies to one project once its layers are combined. */
+/** The policy that applies to one group or project once its layers are combined. */
 export interface ResolvedPolicy extends ResourceLists {
+  readonly members?: Grants;
+  readonly shared_with?: Grants;
+  /** For each managed key, the path of keys below the group that wrote it. */
+  readonly origins: ReadonlyMap<string, readonly string[]>;
   readonly type?: string;
   readonly manage: boolean;
   /** Managed settings only, keyed by `section.name`. */

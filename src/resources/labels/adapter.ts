@@ -16,7 +16,8 @@ import { blockedOf, changeOf } from '../change.js';
 import { attempt } from '../write.js';
 import { normalizeColor } from './colors.js';
 
-interface Label {
+/** A label as GitLab holds it. */
+export interface Label {
   readonly id: number;
   readonly name: string;
   readonly color: string;
@@ -40,7 +41,8 @@ export interface LabelWrite {
 
 const family = 'labels';
 
-async function listLabels(reader: Reader, id: number): Promise<Label[]> {
+/** The labels of a project, inherited ones included. */
+export async function listLabels(reader: Reader, id: number): Promise<Label[]> {
   const path = `/projects/${id}/labels`;
   return (await reader.getAll(path)).map((item) => {
     const body = record(item, path);
@@ -105,7 +107,7 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
   return {
     family,
 
-    async read(reader, { project, policy }) {
+    async read(reader, { resource: project, policy }) {
       const owners = new Map<string, string>();
       if (!policy.labels?.length) return { labels: [], owners };
       const labels = await listLabels(reader, project.id);
@@ -165,7 +167,7 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
 
     async apply({ writer, target }, planned) {
       const failures = new Map<string, WriteFailure>();
-      const base = `/projects/${target.project.id}/labels`;
+      const base = `/projects/${target.resource.id}/labels`;
       for (const { change, data } of planned) {
         const { id, after } = data;
         const failure = await attempt(() => {
@@ -180,7 +182,7 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
       return failures;
     },
 
-    async verify(reader, { project }, planned) {
+    async verify(reader, { resource: project }, planned) {
       const labels = await listLabels(reader, project.id);
       const mismatches = new Map<string, string>();
       for (const { change, data } of planned) {

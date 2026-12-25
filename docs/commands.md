@@ -8,20 +8,25 @@ Only `apply` changes anything in GitLab.
 | `kitsuform apply` | Plans, asks, changes GitLab and reads it back. |
 | `kitsuform audit` | Reports projects that miss the `audit` rules of their group. |
 | `kitsuform config validate` | Checks the policy. Needs no token and contacts nothing. |
+| `kitsuform inspect config` | Shows what applies to one group or project. Contacts nothing. |
+| `kitsuform init` | Writes a policy from what a group has now. |
 | `kitsuform inspect instance` | Shows the version and edition of GitLab and the facts of the token. |
 
 `--help` and `--version` work everywhere. An option that a command does not use is an error.
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
-| `--config <file>` | `plan`, `apply`, `audit`, `config validate` | Policy file. Default `kitsuform.yml`. |
-| `--host <url>` | `plan`, `apply`, `audit`, `inspect instance` | Instance address. |
+| `--config <file>` | `plan`, `apply`, `audit`, `config validate`, `inspect config` | Policy file. Default `kitsuform.yml`. |
+| `--host <url>` | `plan`, `apply`, `audit`, `inspect instance`, `init` | Instance address. |
 | `--group <path>` | `plan`, `apply`, `audit` | Only this declared group. May be repeated. |
-| `--project <path>` | `plan`, `apply`, `audit` | Only this project, by path below its group or full path. |
-| `--type <name>` | `plan`, `apply`, `audit` | Only the projects declared with this type. |
-| `--concurrency <n>` | `plan`, `apply`, `audit` | Requests at once, 1 to 16. Default 4. |
-| `--format text\|json` | all | Output format. Default `text`. |
+| `--group <path>` | `inspect config`, `init` | The group, by full path. Given once. |
+| `--project <path>` | `plan`, `apply`, `audit` | Only this project, by path below its group or full path. No group is compared. |
+| `--project <path>` | `inspect config` | The project, by full path. |
+| `--type <name>` | `plan`, `apply`, `audit` | Only the projects declared with this type. No group is compared. |
+| `--concurrency <n>` | `plan`, `apply`, `audit`, `init` | Requests at once, 1 to 16. Default 4. |
+| `--format text\|json` | all but `init` | Output format. Default `text`. |
 | `--out <file>` | `plan` | Save the plan to a file. |
+| `--out <file>` | `init` | Write the policy to a file that does not exist yet. |
 | `--expires-in <minutes>` | `plan` | With `--out`: how long it is valid, 1 to 10080. Default 60. |
 | `--plan <file>` | `apply` | Apply a saved plan. Not with `--group`, `--project` or `--type`. |
 | `--yes` | `apply` | Do not ask. |
@@ -29,6 +34,39 @@ Only `apply` changes anything in GitLab.
 
 The token is read from `KITSUFORM_TOKEN`, or else `GITLAB_TOKEN`. A warning is written to
 standard error when it expires within 14 days.
+
+## inspect config
+
+```bash
+kitsuform inspect config --project my-company/platform/api
+kitsuform inspect config --group my-company/platform
+```
+
+Shows each managed key of one project, or of a declared group or subgroup, with its value, the
+layer that wins (`defaults`, `types.<name>`, `projects.<path>`, `group` or
+`subgroups.<path>`) and the file and line. The type of a project is the one the policy gives it,
+so GitLab is not contacted and no token is needed. Lists are shown whole; members and shares, one
+by one.
+
+## init
+
+```bash
+kitsuform init --group my-company --out kitsuform.yml
+```
+
+Reads the group, its subgroups and its projects, and writes a policy whose plan is empty. A value
+that at least two projects share, and more than half of them hold, goes to `defaults`; the rest
+goes to each project, with `null` where a project has no value for a default. Settings of the
+group and of its subgroups are written, and protected branches, protected tags and labels when
+the file can express them.
+
+Members, shared groups, CI/CD variables, webhooks and anything else that may hold a secret are
+never written. Texts that look like a token or a URL with a password are left out. What was left
+out is listed at the top of the file and on standard error. Archived projects and those marked
+for deletion are not listed.
+
+Without `--out` the policy goes to standard output, and nothing else does. With it, an existing
+file is never overwritten.
 
 ## What a plan says
 
@@ -43,7 +81,9 @@ standard error when it expires within 14 days.
 - **Blocked**: a difference that cannot be applied. `unavailable.setting` means GitLab did
   not return the setting. Most often the role of the token is too low (use `Maintainer`);
   otherwise the edition, tier or version of GitLab lacks it. `conflict.visibility` means the
-  project would be wider than its group. `conflict.access-levels` means a rule allows users,
+  project or group would be wider than its group, or a group narrower than something inside it.
+  Members and shares add the codes explained in
+  [groups, members and sharing](groups-and-members.md). `conflict.access-levels` means a rule allows users,
   groups or roles that cannot be sent back. `conflict.inherited` means a group owns the rule or
   label. `incomplete.rule` means a new branch protection lacks `push` or `merge`.
   `unknown.deploy-key` means a title that does not name exactly one deploy key with write
@@ -80,7 +120,7 @@ standard error.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "0.2.0",
+  "kitsuformVersion": "0.3.0",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,
@@ -93,8 +133,9 @@ standard error.
           {
             "id": "my-company/api#merge.method",
             "group": "my-company",
-            "project": "my-company/api",
-            "projectId": 42,
+            "kind": "project",
+            "path": "my-company/api",
+            "targetId": 42,
             "key": "merge.method",
             "action": "update",
             "from": "merge",
@@ -106,7 +147,8 @@ standard error.
         "errors": [],
         "skipped": [],
         "scanned": 1,
-        "excluded": 0
+        "excluded": 0,
+        "ignored": 0
       }
     }
   ]
@@ -118,5 +160,8 @@ standard error.
   `blocked`) or a validation (`types` and `projects`).
 - A group that failed has `error`, with `code` and `message`, instead of `result`. A
   failure of the whole run has `error` at the top and no groups.
-- `scanned` counts the projects that were compared or checked.
+- `kind` is `group` or `project`, and `path` its full path.
+- `scanned` counts the projects that were compared or checked, and `ignored` the bot members
+  that are left alone.
+- `inspect config` adds `policy`, with each key, value, layer and place.
 - `inspect instance` adds `instance`, with `version`, `edition`, `tier` and `token`.

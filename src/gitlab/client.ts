@@ -109,11 +109,9 @@ export function createClient(options: ClientOptions): Reader {
   const api = new URL(`${options.address.base}/api/v4`);
   const { fail, send, read, locate } = transport(options);
   const sleep = options.sleep ?? delay;
-  const random = options.random ?? Math.random;
   const limit = limiter(options.concurrency ?? DEFAULT_CONCURRENCY);
 
-  const backoff = (tries: number): number =>
-    FIRST_BACKOFF_MS * 2 ** (tries - 1) * (0.5 + random() / 2);
+  const backoff = backoffOf(options);
 
   const request = async (url: URL): Promise<Answer> => {
     const path = url.pathname.slice(api.pathname.length);
@@ -195,12 +193,15 @@ export function createClient(options: ClientOptions): Reader {
 }
 
 /**
- * Create the client that changes things. Every request is sent once: after a
- * network error or a 5xx nobody knows whether it was applied.
+ * Create the client that changes things. A request is sent again only after a
+ * 429, which says that GitLab did not do it: after a network error or a 5xx
+ * nobody knows whether it was applied.
  */
 export function createWriter(options: ClientOptions): Writer {
   const { base } = options.address;
   const { fail, send, read, locate } = transport(options);
+  const sleep = options.sleep ?? delay;
+  const backoff = backoffOf(options);
 
   const write = async (
     method: Method,
@@ -208,18 +209,24 @@ export function createWriter(options: ClientOptions): Writer {
     root: string,
     below: string,
     body?: unknown,
+    query: Query = {},
   ) => {
     const url = locate(method, root, below);
-    let answer: { response: Response; text: string };
-    try {
-      answer = await send(method, url, body);
-    } catch (error) {
-      throw fail(method, 'unavailable', path, causeOf(error));
+    for (const [name, value] of Object.entries(query)) url.searchParams.set(name, String(value));
+    for (let tries = 1; ; tries += 1) {
+      let answer: { response: Response; text: string };
+      try {
+        answer = await send(method, url, body);
+      } catch (error) {
+        throw fail(method, 'unavailable', path, causeOf(error));
+      }
+      const { status, headers } = answer.response;
+      if (status !== 429 || tries >= ATTEMPTS) return read(method, path, answer).body;
+      await sleep(retryAfter(headers) ?? backoff(tries));
     }
-    return read(method, path, answer).body;
   };
-  const rest = (method: Method, path: string, body?: unknown) =>
-    write(method, path, `${base}/api/v4`, path, body);
+  const rest = (method: Method, path: string, body?: unknown, query?: Query) =>
+    write(method, path, `${base}/api/v4`, path, body, query);
 
   const graphql = async (query: string, variables: Record<string, unknown>) => {
     const path = '/api/graphql';
@@ -236,12 +243,17 @@ export function createWriter(options: ClientOptions): Writer {
     post: (path, body) => rest('POST', path, body),
     put: (path, body) => rest('PUT', path, body),
     patch: (path, body) => rest('PATCH', path, body),
-    delete: async (path) => {
-      await rest('DELETE', path);
+    delete: async (path, query) => {
+      await rest('DELETE', path, undefined, query);
     },
     query: graphql,
     mutate: graphql,
   };
+}
+
+/** The wait before another attempt, longer each time and not the same for all. */
+function backoffOf({ random = Math.random }: ClientOptions): (tries: number) => number {
+  return (tries) => FIRST_BACKOFF_MS * 2 ** (tries - 1) * (0.5 + random() / 2);
 }
 
 /** Run at most `size` tasks at once, in the order they were asked for. */

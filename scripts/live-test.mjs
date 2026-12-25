@@ -2,12 +2,15 @@
  * Check the built CLI against a real GitLab.
  *
  * It needs `KITSUFORM_HOST` and `KITSUFORM_TOKEN` (scope `api`), creates a group
- * named `kitsuform-live-<random>` and deletes it at the end. A host that is not
+ * named `kitsuform-live-<random>` and deletes it at the end. A second group, one
+ * to share with and two users are made for the checks of groups and members, and
+ * removed too; creating users needs a token of an administrator, and without one
+ * those checks are left out. A host that is not
  * on the loopback also needs `--confirm <group path>`, the existing group under
  * which the test group is created. Exits 1 when a check fails.
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -92,16 +95,18 @@ let checks = 0;
 
 const directory = mkdtempSync(join(tmpdir(), 'kitsuform-live-'));
 const name = `kitsuform-live-${randomBytes(4).toString('hex')}`;
-let group;
+const groups = [];
+const users = [];
 try {
-  group = await createGroup();
-  await test(group);
-} catch (error) {
-  failures += 1;
-  console.error(`The run stopped: ${clean(String(error?.stack ?? error))}`);
+  /** The two runs share nothing but the instance, so neither can hide a failure of the other. */
+  await Promise.all([
+    attempt('projects', async () => test(await createGroup(name))),
+    attempt('groups', async () => testGroups(await createGroup(`${name}-g`))),
+  ]);
 } finally {
   rmSync(directory, { recursive: true, force: true });
-  if (group) await removeGroup(group);
+  for (const group of groups.reverse()) await removeGroup(group);
+  for (const user of users) await removeUser(user);
 }
 console.log(`${checks} checks, ${failures} failed.`);
 process.exit(failures === 0 ? 0 : 1);
@@ -113,6 +118,15 @@ function stop(message) {
 
 function clean(text) {
   return text.split(token).join('[token]');
+}
+
+async function attempt(what, run) {
+  try {
+    await run();
+  } catch (error) {
+    failures += 1;
+    console.error(`The ${what} run stopped: ${clean(String(error?.stack ?? error))}`);
+  }
 }
 
 function check(what, holds, detail) {
@@ -138,16 +152,28 @@ async function api(method, path, body) {
   return text === '' ? undefined : JSON.parse(text);
 }
 
-async function createGroup() {
+async function createGroup(path) {
   const above = confirmed
     ? await api('GET', `/groups/${encodeURIComponent(confirmed)}`)
     : undefined;
-  return api('POST', '/groups', {
-    name,
-    path: name,
+  const group = await api('POST', '/groups', {
+    name: path,
+    path,
     visibility: 'internal',
     ...(above ? { parent_id: above.id } : {}),
   });
+  groups.push(group);
+  return group;
+}
+
+async function removeUser({ id, username }) {
+  try {
+    await api('DELETE', `/users/${id}?hard_delete=true`);
+    console.log(`Deleted the user ${username}.`);
+  } catch (error) {
+    failures += 1;
+    console.error(`Delete the user ${username} by hand. ${clean(error.message)}`);
+  }
 }
 
 async function removeGroup({ id, full_path: path }) {
@@ -200,22 +226,37 @@ async function createProject(namespace, path) {
   return id;
 }
 
-/** Run the built CLI with JSON output. */
-function cli(argv) {
-  const run = spawnSync(process.execPath, [bin, ...argv, '--format', 'json'], {
-    encoding: 'utf8',
+/** Run the built CLI. */
+function command(argv) {
+  const child = spawn(process.execPath, [bin, ...argv], {
     env: { ...process.env, KITSUFORM_HOST: host, KITSUFORM_TOKEN: token },
   });
-  const output = clean(`${run.stdout}${run.stderr}`);
-  if (`${run.stdout}${run.stderr}`.includes(token)) check('the output holds no token', false);
+  const out = [];
+  const err = [];
+  child.stdout.on('data', (chunk) => out.push(chunk));
+  child.stderr.on('data', (chunk) => err.push(chunk));
+  return new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', (code) => {
+      const stdout = Buffer.concat(out).toString();
+      const stderr = Buffer.concat(err).toString();
+      if (`${stdout}${stderr}`.includes(token)) check('the output holds no token', false);
+      resolve({ code, stdout, output: clean(`${stdout}${stderr}`) });
+    });
+  });
+}
+
+/** Run the built CLI with JSON output. */
+async function cli(argv) {
+  const { code, stdout, output } = await command([...argv, '--format', 'json']);
   let document;
   try {
-    document = JSON.parse(run.stdout);
+    document = JSON.parse(stdout);
   } catch {
-    throw new Error(`The CLI did not answer JSON (exit ${run.status}): ${output}`);
+    throw new Error(`The CLI did not answer JSON (exit ${code}): ${output}`);
   }
   const result = document.groups?.[0]?.result;
-  return { code: run.status, document, result, output };
+  return { code, document, result, output };
 }
 
 /** Write a policy file. JSON is YAML. */
@@ -246,8 +287,8 @@ function levels(entries) {
   return entries.filter((entry) => !entry.deploy_key_id).map((entry) => entry.access_level);
 }
 
-function emptyPlan(what, file) {
-  const run = cli(['plan', '--config', file]);
+async function emptyPlan(what, file) {
+  const run = await cli(['plan', '--config', file]);
   check(
     what,
     run.code === 0 && run.result.changes.length === 0 && run.result.blocked.length === 0,
@@ -255,8 +296,8 @@ function emptyPlan(what, file) {
   );
 }
 
-function applies(what, file, options = []) {
-  const run = cli(['apply', '--config', file, '--yes', ...options]);
+async function applies(what, file, options = []) {
+  const run = await cli(['apply', '--config', file, '--yes', ...options]);
   const all = run.result?.outcomes.every((outcome) => outcome.status === 'applied');
   check(what, run.code === 0 && all, run.output);
   return run;
@@ -273,7 +314,7 @@ async function interrupted([first, second], file) {
   await lock(first, 'v***');
   await lock(second, 'v**');
   await api('DELETE', `/projects/${second}/protected_tags/${encodeURIComponent('v*')}`);
-  applies('a plan and apply after an interruption finish the tag rules', file);
+  await applies('a plan and apply after an interruption finish the tag rules', file);
   for (const project of [first, second]) {
     const tags = await api('GET', `/projects/${project}/protected_tags`);
     check(
@@ -283,7 +324,7 @@ async function interrupted([first, second], file) {
       JSON.stringify(tags),
     );
   }
-  emptyPlan('the plan after the interruption is empty', file);
+  await emptyPlan('the plan after the interruption is empty', file);
 }
 
 /**
@@ -365,7 +406,7 @@ async function test({ id: groupId, full_path: path }) {
   };
   const initial = policy('initial.yml', path, complete);
 
-  const applied = applies('a first apply makes every key of every family', initial, [
+  const applied = await applies('a first apply makes every key of every family', initial, [
     '--allow-destructive',
   ]);
   const keys = new Set(applied.result?.outcomes.map((outcome) => outcome.key));
@@ -373,7 +414,7 @@ async function test({ id: groupId, full_path: path }) {
     (key) => !unavailable.includes(key) && !keys.has(key),
   );
   console.log(`Already as asked in a new project: ${equal.join(', ') || 'nothing'}.`);
-  emptyPlan('the second plan is empty', initial);
+  await emptyPlan('the second plan is empty', initial);
   for (const project of ids) {
     const held = await api('GET', `/projects/${project}`);
     check(
@@ -393,8 +434,8 @@ async function test({ id: groupId, full_path: path }) {
     labels: [{ name: 'defect', color: 'blue', renamed_from: 'bug' }, feature],
   };
   const revised = policy('updated.yml', path, updated);
-  applies('every family is updated', revised);
-  emptyPlan('the plan after the update is empty', revised);
+  await applies('every family is updated', revised);
+  await emptyPlan('the plan after the update is empty', revised);
   for (const project of ids) {
     const branches = await api('GET', `/projects/${project}/protected_branches`);
     const rule = (wanted) => branches.find((branch) => branch.name === wanted);
@@ -427,27 +468,27 @@ async function test({ id: groupId, full_path: path }) {
     ...updated,
     merge: { ...updated.merge, method: 'merge' },
   });
-  cli(['plan', '--config', third, '--out', planned]);
+  await cli(['plan', '--config', third, '--out', planned]);
   await api('PUT', `/projects/${first}`, { merge_method: 'rebase_merge' });
   const before = await snapshot(ids);
-  const stale = cli(['apply', '--config', third, '--plan', planned, '--yes']);
+  const stale = await cli(['apply', '--config', third, '--plan', planned, '--yes']);
   check(
     'a saved plan is refused after GitLab changes',
     stale.code === 2 && stale.document.error?.code === 'plan.stale',
     stale.output,
   );
   check('the refused plan changed nothing', (await snapshot(ids)) === before);
-  applies('the policy is applied again', revised);
+  await applies('the policy is applied again', revised);
   await interrupted(ids, revised);
   await changedWhileAsking(first, path, updated);
-  applies('the policy is applied once more', revised);
+  await applies('the policy is applied once more', revised);
 
   const removal = policy('removal.yml', path, {
     ...updated,
     labels: [{ name: 'feature', state: 'absent' }],
   });
   const kept = await snapshot(ids);
-  const refused = cli(['apply', '--config', removal, '--yes']);
+  const refused = await cli(['apply', '--config', removal, '--yes']);
   check(
     'a destructive change is refused with --yes alone',
     refused.code === 4 && refused.result.outcomes.every((o) => o.status === 'blocked'),
@@ -456,10 +497,201 @@ async function test({ id: groupId, full_path: path }) {
   check('the refused removal changed nothing', (await snapshot(ids)) === kept);
 
   const typo = policy('typo.yml', path, { ...updated, merge: { metod: 'merge' } });
-  const wrong = cli(['apply', '--config', typo, '--yes']);
+  const wrong = await cli(['apply', '--config', typo, '--yes']);
   check('a policy typo is refused', wrong.code === 2, wrong.output);
   check('a policy typo changes nothing', (await snapshot(ids)) === kept);
 
-  applies('a destructive change is made when allowed', removal, ['--allow-destructive']);
-  emptyPlan('the last plan is empty', removal);
+  await applies('a destructive change is made when allowed', removal, ['--allow-destructive']);
+  await emptyPlan('the last plan is empty', removal);
+}
+
+/** A new user of the instance, or nothing when the token may not make one. */
+async function createUser(suffix) {
+  const username = `${name}-${suffix}`;
+  try {
+    const user = await api('POST', '/users', {
+      username,
+      name: username,
+      email: `${username}@example.invalid`,
+      password: randomBytes(24).toString('base64'),
+      skip_confirmation: true,
+    });
+    users.push(user);
+    return user;
+  } catch (error) {
+    if (!/: 403 /.test(error.message)) throw error;
+    return undefined;
+  }
+}
+
+/** A policy of groups. */
+function groupFile(file, path, group) {
+  const target = join(directory, file);
+  writeFileSync(target, JSON.stringify({ version: 1, groups: { [path]: group } }));
+  return target;
+}
+
+/** The direct members of a group or project, as `username:level`. */
+async function membersOf(kind, id) {
+  const members = await api('GET', `/${kind}/${id}/members`);
+  return members.map((member) => `${member.username}:${member.access_level}`).sort();
+}
+
+/** Group settings, members, shares, `inspect config` and `init`. */
+async function testGroups({ id: groupId, full_path: path }) {
+  const shared = await createGroup(`${name}-shared`);
+  const sub = await api('POST', '/groups', {
+    name: 'sub',
+    path: 'sub',
+    parent_id: groupId,
+    visibility: 'internal',
+  });
+  const project = await api('POST', '/projects', {
+    name: 'app',
+    path: 'app',
+    namespace_id: sub.id,
+    visibility: 'internal',
+  });
+  const [ana, bo] = [await createUser('ana'), await createUser('bo')];
+  if (!ana || !bo) console.log('The token cannot create users, so members are not checked.');
+  const people = Boolean(ana && bo);
+  const me = (await api('GET', '/user')).username;
+  const day = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+  const settings = {
+    description: 'Made by the live test:\n"quoted" # not a comment',
+    visibility: 'private',
+    request_access: false,
+    project_creation: 'maintainer',
+    subgroup_creation: 'owner',
+    two_factor: { required: false, grace_period: 72 },
+    lfs: false,
+    emails: false,
+    mentions: false,
+    shared_runners: 'disabled_and_overridable',
+    default_branch: 'trunk',
+    default_branch_protection: {
+      push: 'no one',
+      merge: 'developers',
+      allow_force_push: true,
+      developers_can_initial_push: true,
+    },
+  };
+  const members = people
+    ? {
+        members: {
+          [me]: 'owner',
+          [ana.username]: { level: 'developer', expires: day(30) },
+        },
+      }
+    : {};
+  const declared = {
+    settings,
+    ...members,
+    shared_with: { [shared.full_path]: 'reporter' },
+    subgroups: {
+      sub: {
+        settings: { visibility: 'private', description: 'below' },
+        ...(people ? { members: { [ana.username]: 'maintainer' } } : {}),
+      },
+    },
+    defaults: {
+      general: { visibility: 'private' },
+      shared_with: { [shared.full_path]: 'guest' },
+      ...(people ? { members: { [bo.username]: 'developer' } } : {}),
+    },
+  };
+  /** With instance runners off in the group, a project cannot keep them on. */
+  const first = groupFile('groups.yml', path, declared);
+  await applies('a first apply makes every key of a group, its members and shares', first);
+  await emptyPlan('the second plan of the group is empty', first);
+  const held = await api('GET', `/groups/${groupId}`);
+  check(
+    'the group holds what is asked',
+    held.visibility === 'private' &&
+      held.mentions_disabled === true &&
+      held.default_branch === 'trunk' &&
+      held.shared_with_groups[0]?.group_access_level === 20,
+    JSON.stringify(held),
+  );
+  if (people) {
+    const got = await membersOf('projects', project.id);
+    check('the project has its member', got.includes(`${bo.username}:30`), got.join());
+  }
+
+  const updated = {
+    ...declared,
+    settings: { ...settings, lock_sharing: true },
+    ...(people ? { members: { [me]: 'owner', [ana.username]: 'developer' } } : {}),
+    shared_with: { [shared.full_path]: 'developer' },
+    subgroups: {
+      sub: { ...declared.subgroups.sub, settings: { visibility: 'private', lock_sharing: true } },
+    },
+  };
+  const second = groupFile('groups-updated.yml', path, updated);
+  await applies('shares, expiries and locks are changed', second);
+  await emptyPlan('the plan of the group after the update is empty', second);
+
+  const inspected = await cli(['inspect', 'config', '--config', second, '--group', path]);
+  check(
+    'inspect config shows the keys of the group',
+    inspected.code === 0 &&
+      inspected.document.policy.entries.some((entry) => entry.key === 'settings.lock_sharing'),
+    inspected.output,
+  );
+
+  if (people) {
+    await api('POST', `/groups/${groupId}/members`, { user_id: bo.id, access_level: 30 });
+    const exact = groupFile('groups-exact.yml', path, { ...updated, members_mode: 'exact' });
+    const refused = await cli(['apply', '--config', exact, '--yes']);
+    check('removing a member needs the flag', refused.code === 4, refused.output);
+    await applies('a member not listed is removed', exact, ['--allow-destructive']);
+    const top = await membersOf('groups', groupId);
+    const below = await membersOf('projects', project.id);
+    check(
+      'the member left the group and kept the project',
+      !top.includes(`${bo.username}:30`) && below.includes(`${bo.username}:30`),
+      `${top.join()} | ${below.join()}`,
+    );
+    const alone = groupFile('groups-alone.yml', path, { members: {}, members_mode: 'exact' });
+    const planned = await cli(['plan', '--config', alone]);
+    check(
+      'the token is never removed',
+      planned.result.blocked.some((entry) => entry.code === 'conflict.self'),
+      planned.output,
+    );
+  }
+
+  if (!confirmed) {
+    const kept = groupFile('confined.yml', path, {
+      settings: { prevent_outside_sharing: true },
+    });
+    await applies('sharing is kept inside the group', kept);
+    const outside = groupFile('outside.yml', path, {
+      shared_with: { [shared.full_path]: 'maintainer' },
+    });
+    const blocked = await cli(['plan', '--config', outside]);
+    check(
+      'a share with a group from outside is blocked, not attempted',
+      blocked.code === 4 && blocked.result.blocked[0]?.code === 'conflict.sharing-locked',
+      blocked.output,
+    );
+  }
+
+  const written = join(directory, 'init.yml');
+  const made = await command(['init', '--group', path, '--out', written]);
+  check('init writes a policy', made.code === 0, made.output);
+  await emptyPlan('the plan of what init wrote is empty', written);
+
+  const open = (visibility) => ({
+    settings: { visibility },
+    subgroups: { sub: { settings: { visibility } } },
+    defaults: { general: { visibility } },
+  });
+  const wider = groupFile('wider.yml', path, open('internal'));
+  await applies('a wider visibility is applied from the top', wider);
+  await emptyPlan('the plan after widening is empty', wider);
+  const narrower = groupFile('narrower.yml', path, open('private'));
+  await applies('a narrower visibility is applied from the bottom', narrower);
+  await emptyPlan('the plan after narrowing is empty', narrower);
 }

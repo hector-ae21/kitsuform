@@ -68,6 +68,7 @@
                 "required": [
                   "changes",
                   "blocked",
+                  "ignored",
                   "errors",
                   "skipped",
                   "scanned",
@@ -82,9 +83,10 @@
                       "required": [
                         "id",
                         "group",
-                        "project",
-                        "projectId",
+                        "kind",
+                        "path",
                         "key",
+                        "targetId",
                         "action",
                         "from",
                         "to",
@@ -97,14 +99,20 @@
                         "group": {
                           "type": "string"
                         },
-                        "project": {
-                          "type": "string"
+                        "kind": {
+                          "enum": [
+                            "group",
+                            "project"
+                          ]
                         },
-                        "projectId": {
-                          "type": "integer"
+                        "path": {
+                          "type": "string"
                         },
                         "key": {
                           "type": "string"
+                        },
+                        "targetId": {
+                          "type": "integer"
                         },
                         "action": {
                           "enum": [
@@ -121,6 +129,9 @@
                             "sensitive",
                             "destructive"
                           ]
+                        },
+                        "note": {
+                          "type": "string"
                         }
                       }
                     }
@@ -133,7 +144,8 @@
                       "required": [
                         "id",
                         "group",
-                        "project",
+                        "kind",
+                        "path",
                         "key",
                         "to",
                         "code",
@@ -146,7 +158,13 @@
                         "group": {
                           "type": "string"
                         },
-                        "project": {
+                        "kind": {
+                          "enum": [
+                            "group",
+                            "project"
+                          ]
+                        },
+                        "path": {
                           "type": "string"
                         },
                         "key": {
@@ -159,8 +177,14 @@
                             "conflict.visibility",
                             "conflict.access-levels",
                             "conflict.inherited",
+                            "conflict.self",
+                            "conflict.last-owner",
+                            "conflict.own-group",
+                            "conflict.sharing-locked",
                             "incomplete.rule",
-                            "unknown.deploy-key"
+                            "unknown.deploy-key",
+                            "unknown.user",
+                            "unknown.group"
                           ]
                         },
                         "reason": {
@@ -169,18 +193,29 @@
                       }
                     }
                   },
+                  "ignored": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
                   "errors": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "project",
+                        "kind",
+                        "path",
                         "code",
                         "message"
                       ],
                       "properties": {
-                        "project": {
+                        "kind": {
+                          "enum": [
+                            "group",
+                            "project"
+                          ]
+                        },
+                        "path": {
                           "type": "string"
                         },
                         "code": {
@@ -230,6 +265,7 @@
                 "additionalProperties": false,
                 "required": [
                   "outcomes",
+                  "ignored",
                   "errors",
                   "skipped",
                   "scanned",
@@ -244,7 +280,8 @@
                       "required": [
                         "id",
                         "group",
-                        "project",
+                        "kind",
+                        "path",
                         "key",
                         "status"
                       ],
@@ -255,7 +292,13 @@
                         "group": {
                           "type": "string"
                         },
-                        "project": {
+                        "kind": {
+                          "enum": [
+                            "group",
+                            "project"
+                          ]
+                        },
+                        "path": {
                           "type": "string"
                         },
                         "key": {
@@ -277,18 +320,29 @@
                       }
                     }
                   },
+                  "ignored": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
                   "errors": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "project",
+                        "kind",
+                        "path",
                         "code",
                         "message"
                       ],
                       "properties": {
-                        "project": {
+                        "kind": {
+                          "enum": [
+                            "group",
+                            "project"
+                          ]
+                        },
+                        "path": {
                           "type": "string"
                         },
                         "code": {
@@ -378,12 +432,19 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "project",
+                        "kind",
+                        "path",
                         "code",
                         "message"
                       ],
                       "properties": {
-                        "project": {
+                        "kind": {
+                          "enum": [
+                            "group",
+                            "project"
+                          ]
+                        },
+                        "path": {
                           "type": "string"
                         },
                         "code": {
@@ -526,6 +587,62 @@
                 "string",
                 "null"
               ]
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "path",
+        "group",
+        "managed",
+        "entries"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "group",
+            "project"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "managed": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "value",
+              "layer",
+              "at"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {},
+              "layer": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
             }
           }
         }

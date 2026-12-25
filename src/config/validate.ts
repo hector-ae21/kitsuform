@@ -19,7 +19,12 @@ export function isMapping(value: unknown): value is Record<string, unknown> {
  * Collect every way a value departs from its shape. The messages never repeat
  * a value, which could be a secret.
  */
-export function validate(shape: Shape, value: unknown, path: readonly string[] = []): Problem[] {
+export function validate(
+  shape: Shape,
+  value: unknown,
+  path: readonly string[] = [],
+  today = '',
+): Problem[] {
   if (value === null && shape.nullable) return [];
   const name = path.length === 0 ? 'the file' : quote(path.join('.'));
   const expect = (holds: boolean, what: string): Problem[] =>
@@ -39,6 +44,8 @@ export function validate(shape: Shape, value: unknown, path: readonly string[] =
     case 'list':
       if (!Array.isArray(value)) return expect(false, 'a list');
       return [...validateEntries(shape, value, path), ...repeatedNames(value, path)];
+    case 'grant':
+      return validateGrant(shape.levels, value, path, today);
     case 'boolean':
       return expect(typeof value === 'boolean', 'true or false');
     case 'integer':
@@ -62,7 +69,7 @@ export function validate(shape: Shape, value: unknown, path: readonly string[] =
       if (!isMapping(value)) return expect(false, 'a mapping of keys to values');
       return Object.entries(value).flatMap(([key, held]) => {
         const field = Object.hasOwn(shape.fields, key) ? shape.fields[key] : undefined;
-        if (field) return validate(field, held, [...path, key]);
+        if (field) return validate(field, held, [...path, key], today);
         const where = path.length === 0 ? 'at the top of the file' : `in ${name}`;
         const near = closest(key, Object.keys(shape.fields));
         const message = `unknown key ${quote(key)} ${where}. Did you mean "${near}"?`;
@@ -73,10 +80,13 @@ export function validate(shape: Shape, value: unknown, path: readonly string[] =
       const seen = new Map<string, string>();
       return Object.entries(value).flatMap(([key, held]) => {
         const at = [...path, key];
-        const problems = validate(shape.values, held, at);
+        const problems = validate(shape.values, held, at, today);
+        const rule = shape.names && NAMES[shape.names];
         if (key === '' || key.startsWith('/') || key.endsWith('/')) {
           const message = `${quote(at.join('.'))} needs a name without "/" at either end`;
           problems.push({ path: at, message });
+        } else if (rule && !rule.holds(key)) {
+          problems.push({ path: at, message: `${quote(at.join('.'))} needs ${rule.what}` });
         }
         const folded = shape.foldsCase ? key.toLowerCase() : key;
         const other = seen.get(folded);
@@ -110,6 +120,63 @@ const FORMATS = {
   },
 };
 
+/** The names a map takes as keys. None may change the address of a request. */
+const NAMES = {
+  username: {
+    holds: (text: string) => !/[\s/]/.test(text) && addressable(text),
+    what: 'a username, without spaces or "/", and not "." or ".."',
+  },
+  path: {
+    holds: (text: string) =>
+      text.split('/').every((part) => part !== '' && part.trim() === part && addressable(part)),
+    what: 'a path without empty parts, spaces around them, "." or ".."',
+  },
+};
+
+/** Whether a text is a day of the calendar, as `YYYY-MM-DD`. */
+function isDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const time = Date.parse(`${text}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
+}
+
+/** A level, or `{ level, expires }` with a day that has not passed. */
+function validateGrant(
+  levels: readonly string[],
+  value: unknown,
+  path: readonly string[],
+  today: string,
+): Problem[] {
+  const one = `one of ${levels.join(', ')}`;
+  const wrong = (at: readonly string[], what: string): Problem => ({
+    path: at,
+    message: `${quote(at.join('.'))} must be ${what}`,
+  });
+  if (typeof value === 'string') {
+    return levels.includes(value) ? [] : [wrong(path, `${one}, or a level and a date`)];
+  }
+  if (!isMapping(value)) return [wrong(path, `${one}, or a level and a date`)];
+  const problems: Problem[] = [];
+  for (const key of Object.keys(value)) {
+    if (key === 'level' || key === 'expires') continue;
+    const near = closest(key, ['level', 'expires']);
+    const message = `unknown key ${quote(key)} in ${quote(path.join('.'))}. Did you mean "${near}"?`;
+    problems.push({ path: [...path, key], message });
+  }
+  const { level, expires } = value;
+  if (typeof level !== 'string' || !levels.includes(level)) {
+    problems.push(wrong([...path, 'level'], one));
+  }
+  if (expires !== undefined) {
+    if (typeof expires !== 'string' || !isDate(expires)) {
+      problems.push(wrong([...path, 'expires'], 'a date written YYYY-MM-DD'));
+    } else if (expires < today) {
+      problems.push(wrong([...path, 'expires'], 'today or later'));
+    }
+  }
+  return problems;
+}
+
 type ListShape = Extract<Shape, { kind: 'list' }>;
 
 /** Check each entry of a list: its keys, and what its state requires. */
@@ -121,6 +188,7 @@ function validateEntries(
   return entries.flatMap((entry, index) => {
     const at = [...path, String(index)];
     const problems = validate({ kind: 'object', fields: shape.fields }, entry, at);
+
     if (!isMapping(entry)) return problems;
     const absent = entry['state'] === 'absent';
     for (const key of ['name', ...(absent ? [] : shape.needs)]) {

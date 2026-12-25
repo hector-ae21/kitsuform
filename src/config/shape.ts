@@ -3,7 +3,9 @@
  * loader, the JSON schema and the reference tables are all derived from it.
  */
 
-import type { Setting, SettingShape, Shape } from '../types/index.js';
+import type { MemberLevel, Setting, SettingShape, Shape } from '../types/index.js';
+
+const LEVEL_NAMES_LIST = ['no one', 'developers', 'maintainers', 'administrators'] as const;
 
 /** The access levels of a feature. */
 const LEVELS = ['disabled', 'private', 'enabled'] as const;
@@ -152,8 +154,101 @@ export const ALL_SETTINGS: readonly Setting[] = Object.entries(SETTINGS).flatMap
     })),
 );
 
+/** The levels of a member or of a shared group, with the number GitLab gives each. */
+export const MEMBER_LEVELS: Readonly<Record<MemberLevel, number>> = {
+  guest: 10,
+  planner: 15,
+  reporter: 20,
+  developer: 30,
+  maintainer: 40,
+  owner: 50,
+};
+
+const VISIBILITIES = ['private', 'internal', 'public'];
+
+/** The settings of a group. An entry without `attribute` holds settings of its own. */
+export const GROUP_SETTINGS: Readonly<
+  Record<string, SettingShape | Readonly<Record<string, SettingShape>>>
+> = {
+  description: {
+    kind: 'text',
+    attribute: 'description',
+    doc: 'Description of the group.',
+    maxLength: 500,
+  },
+  visibility: choice('visibility', 'Who can see the group.', VISIBILITIES),
+  request_access: flag('request_access_enabled', 'Users can request access.'),
+  project_creation: choice('project_creation_level', 'Who can create projects.', [
+    'noone',
+    'owner',
+    'maintainer',
+    'developer',
+    'administrator',
+  ]),
+  subgroup_creation: choice('subgroup_creation_level', 'Who can create subgroups.', [
+    'owner',
+    'maintainer',
+  ]),
+  two_factor: {
+    required: flag('require_two_factor_authentication', 'Members must use two-factor.'),
+    grace_period: integer(
+      'two_factor_grace_period',
+      'Hours before two-factor is enforced.',
+      0,
+      100_000,
+    ),
+  },
+  lfs: flag('lfs_enabled', 'Git LFS.'),
+  emails: flag('emails_enabled', 'Email notifications.'),
+  mentions: {
+    ...flag('mentions_disabled', 'The group can be mentioned.'),
+    encoding: { on: false, off: true },
+  },
+  lock_sharing: flag('share_with_group_lock', 'Projects cannot be shared with other groups.'),
+  prevent_outside_sharing: flag(
+    'prevent_sharing_groups_outside_hierarchy',
+    'Only groups of the hierarchy can be invited. Top-level groups only.',
+  ),
+  shared_runners: choice('shared_runners_setting', 'Instance runners.', [
+    'enabled',
+    'disabled_and_overridable',
+    'disabled_and_unoverridable',
+  ]),
+  default_branch: {
+    kind: 'text',
+    attribute: 'default_branch',
+    doc: 'Default branch of new projects.',
+  },
+  default_branch_protection: {
+    push: choice('protection_push', 'Who may push to it in new projects.', LEVEL_NAMES_LIST),
+    merge: choice('protection_merge', 'Who may merge into it.', LEVEL_NAMES_LIST),
+    allow_force_push: flag('protection_force_push', 'Force push.'),
+    developers_can_initial_push: flag(
+      'protection_initial_push',
+      'Developers may make the first push.',
+    ),
+  },
+};
+
+const isSetting = (entry: unknown): entry is SettingShape =>
+  typeof (entry as SettingShape).attribute === 'string';
+
+/** Every setting of a group, in the order of the reference. */
+export const ALL_GROUP_SETTINGS: readonly Setting[] = Object.entries(GROUP_SETTINGS).flatMap(
+  ([name, entry]) =>
+    (isSetting(entry)
+      ? [[name, entry] as const]
+      : Object.entries(entry).map(([part, shape]) => [`${name}.${part}`, shape] as const)
+    ).map(([path, shape]) => ({
+      key: `settings.${path}`,
+      section: 'settings',
+      name: path,
+      shape,
+    })),
+);
+
 /** Who may do something to a protected branch or tag. */
-export const LEVEL_NAMES = ['no one', 'developers', 'maintainers', 'administrators'] as const;
+export const LEVEL_NAMES = LEVEL_NAMES_LIST;
 
 const NAME: Shape = { kind: 'text', format: 'name', doc: 'Name; `*` is a wildcard.' };
 const STATE: Shape = {
@@ -208,8 +303,57 @@ export const LISTS = {
   },
 } as const satisfies Readonly<Record<string, Shape>>;
 
-/** The sections and lists of a policy layer. Settings and lists accept `null`. */
+const GRANT: Shape = {
+  kind: 'grant',
+  levels: Object.keys(MEMBER_LEVELS),
+  nullable: true,
+};
+
+const MODE: Shape = {
+  kind: 'choice',
+  values: ['additive', 'exact'],
+  doc: '`exact` also removes direct access that is not listed. Default `additive`.',
+};
+
+/** Members and shared groups, which groups and projects both take. */
+export const ACCESS_FIELDS: Readonly<Record<string, Shape>> = {
+  members: {
+    kind: 'map',
+    values: GRANT,
+    foldsCase: true,
+    names: 'username',
+    nullable: true,
+    doc: 'Direct members, by username.',
+  },
+  members_mode: MODE,
+  shared_with: {
+    kind: 'map',
+    values: GRANT,
+    foldsCase: true,
+    names: 'path',
+    nullable: true,
+    doc: 'Groups it is shared with, by full path.',
+  },
+  shared_with_mode: MODE,
+};
+
+const GROUP_POLICY_FIELDS: Readonly<Record<string, Shape>> = {
+  settings: {
+    kind: 'object',
+    doc: 'The group itself.',
+    fields: Object.fromEntries(
+      Object.entries(GROUP_SETTINGS).map(([name, entry]): [string, Shape] => [
+        name,
+        isSetting(entry) ? entry : { kind: 'object', fields: entry },
+      ]),
+    ),
+  },
+  ...ACCESS_FIELDS,
+};
+
+/** The sections and lists of a project layer. Settings and lists accept `null`. */
 const POLICY_FIELDS: Readonly<Record<string, Shape>> = Object.fromEntries([
+  ...Object.entries(ACCESS_FIELDS),
   ...Object.entries(SETTINGS).map(([section, fields]): [string, Shape] => [
     section,
     {
@@ -249,6 +393,14 @@ export const PROJECT_FIELDS: Readonly<Record<string, Shape>> = {
 
 /** The keys of a group. */
 export const GROUP_FIELDS: Readonly<Record<string, Shape>> = {
+  ...GROUP_POLICY_FIELDS,
+  subgroups: {
+    kind: 'map',
+    values: { kind: 'object', fields: GROUP_POLICY_FIELDS },
+    foldsCase: true,
+    names: 'path',
+    doc: 'Subgroups, by path below the group.',
+  },
   audit: { kind: 'object', fields: AUDIT_FIELDS, doc: 'Checks that `audit` runs.' },
   exclude: {
     kind: 'texts',

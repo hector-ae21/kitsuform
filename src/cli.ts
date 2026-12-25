@@ -6,12 +6,14 @@ import { terminalAsk } from './cli/terminal.js';
 import { runApply } from './commands/apply.js';
 import { runAudit } from './commands/audit.js';
 import { runConfigValidate } from './commands/config.js';
+import { runInit } from './commands/init.js';
+import { runInspectConfig } from './commands/inspect-config.js';
 import { runInspectInstance } from './commands/inspect.js';
 import { runPlan } from './commands/plan.js';
 import { failureOf } from './exit.js';
 import { TOKEN_VARIABLES } from './plan/session.js';
 import { escapeJson, printableLines, redact } from './report/format.js';
-import { groupLines, instanceLines } from './report/text.js';
+import { groupLines, instanceLines, policyLines } from './report/text.js';
 import type {
   CliArguments,
   CommandName,
@@ -28,6 +30,8 @@ const RUNNERS: Readonly<Record<Exclude<CommandName, 'apply'>, Runner>> = {
   plan: runPlan,
   audit: runAudit,
   'config validate': runConfigValidate,
+  'inspect config': runInspectConfig,
+  init: runInit,
   'inspect instance': runInspectInstance,
 };
 
@@ -75,7 +79,7 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
     result = { host: null, exitCode, groups: [], notes: [], error: failure };
   }
 
-  const { notes, ...rest } = result;
+  const { notes, text, ...rest } = result;
   for (const note of notes) err(printableLines(note));
   if (json) {
     const document: ReportDocument = {
@@ -89,7 +93,11 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
     err(printableLines(result.error.message));
   } else if (result.instance) {
     out(instanceLines(result.host ?? '', result.instance).join('\n'));
-  } else {
+  } else if (result.policy) {
+    out(policyLines(result.policy).join('\n'));
+  } else if (text !== undefined) {
+    out(text);
+  } else if (result.groups.length > 0) {
     out(groupLines(result.groups).join('\n'));
   }
   return result.exitCode;

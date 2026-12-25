@@ -6,6 +6,7 @@ import {
   AUDIT_FIELDS,
   FILE_FIELDS,
   GROUP_FIELDS,
+  GROUP_SETTINGS,
   LISTS,
   PROJECT_FIELDS,
   SETTINGS,
@@ -76,12 +77,34 @@ function table(title, fields, withAttribute = false) {
   return ['', `### ${title}`, '', ...head, ...rows].join('\n');
 }
 
+/** The group settings, one row each, with the attribute GitLab holds. */
+function groupSettings() {
+  const parts = {
+    protection_push: 'allowed_to_push',
+    protection_merge: 'allowed_to_merge',
+    protection_force_push: 'allow_force_push',
+    protection_initial_push: 'developer_can_initial_push',
+  };
+  const attributeOf = (attribute) =>
+    parts[attribute] ? `default_branch_protection_defaults.${parts[attribute]}` : attribute;
+  return Object.fromEntries(
+    Object.entries(GROUP_SETTINGS)
+      .flatMap(([name, entry]) =>
+        entry.attribute
+          ? [[name, entry]]
+          : Object.entries(entry).map(([part, shape]) => [`${name}.${part}`, shape]),
+      )
+      .map(([name, shape]) => [name, { ...shape, attribute: attributeOf(shape.attribute) }]),
+  );
+}
+
 function tables() {
   return [
     table('Top of the file', FILE_FIELDS),
     table('Group', GROUP_FIELDS),
     table('`audit`', AUDIT_FIELDS),
     table('Project entry, besides the settings', PROJECT_FIELDS),
+    table('Group settings', groupSettings(), true),
     ...Object.entries(SETTINGS).map(([section, fields]) =>
       table(`Settings: \`${section}\``, fields, true),
     ),

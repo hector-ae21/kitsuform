@@ -1,12 +1,12 @@
-/** Describing a difference of one project. */
+/** Describing a difference of one group or project. */
 
 import type { Action, Blocked, BlockedCode, Change, Risk, Target } from '../types/index.js';
 
-function address({ group, project }: Target, key: string) {
-  return { id: `${project.fullPath}#${key}`, group, project: project.fullPath, key };
+function address({ group, kind, resource }: Target, key: string) {
+  return { id: `${resource.fullPath}#${key}`, group, kind, path: resource.fullPath, key };
 }
 
-/** A change to one resource of a project. */
+/** A change to one resource of a group or project. */
 export function changeOf(
   target: Target,
   key: string,
@@ -14,8 +14,17 @@ export function changeOf(
   from: unknown,
   to: unknown,
   risk: Risk = 'normal',
+  note?: string,
 ): Change {
-  return { ...address(target, key), projectId: target.project.id, action, from, to, risk };
+  return {
+    ...address(target, key),
+    targetId: target.resource.id,
+    action,
+    from,
+    to,
+    risk,
+    ...(note === undefined ? {} : { note }),
+  };
 }
 
 /** A difference that will not be applied. */

@@ -1,5 +1,6 @@
 import type { Config } from './config.js';
-import type { ClientOptions, Instance, Reader, TokenFacts } from './gitlab.js';
+import type { ClientOptions, Instance, ProjectRef, Reader, TokenFacts } from './gitlab.js';
+import type { Target } from './resources.js';
 
 /** Which projects a run is about. */
 export interface Selectors {
@@ -9,6 +10,12 @@ export interface Selectors {
   readonly project?: string | undefined;
   /** Only the projects declared with this type. */
   readonly type?: string | undefined;
+}
+
+/** A project as the walk over a group finds it. */
+export interface ProjectTarget extends Target {
+  readonly kind: 'project';
+  readonly resource: ProjectRef;
 }
 
 /** How to reach GitLab. */
@@ -36,4 +43,16 @@ export interface Session {
   /** What a client of this connection is created with. */
   readonly client: ClientOptions;
   readonly notes: readonly string[];
+}
+
+/** The policy `init` read from GitLab. */
+export interface Snapshot {
+  readonly yaml: string;
+  /** What GitLab holds that the file leaves out, one line each. */
+  readonly omitted: readonly string[];
+  /** Projects and subgroups that were read. */
+  readonly projects: number;
+  readonly subgroups: number;
+  /** What is left out on purpose, as a sentence. */
+  readonly never: string;
 }
