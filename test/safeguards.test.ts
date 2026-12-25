@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
@@ -475,4 +482,13 @@ test('init --out does not write through a link', async (context) => {
   }
   assert.equal(readFileSync(target, 'utf8'), 'kept');
   assert.ok(!existsSync(join(root, 'missing.yml')));
+  const present = ['dangling.yml', 'link.yml', 'target.yml'];
+  assert.deepEqual(readdirSync(root).sort(), present);
+
+  const { code, stderr } = await run(
+    ['init', '--group', 'g', '--out', join(root, 'new.yml')],
+    fake,
+  );
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(readdirSync(root).sort(), [...present, 'new.yml'].sort());
 });

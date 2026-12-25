@@ -163,7 +163,11 @@ async function createGroup(path) {
     ...(above ? { parent_id: above.id } : {}),
   });
   groups.push(group);
-  return group;
+  const fullPath = confirmed ? `${confirmed}/${path}` : path;
+  if (group.full_path !== fullPath) {
+    throw new Error(`Pass --confirm the full path of the group, as GitLab writes it.`);
+  }
+  return { id: group.id, full_path: fullPath };
 }
 
 async function removeUser({ id, username }) {
@@ -505,17 +509,21 @@ async function test({ id: groupId, full_path: path }) {
   await emptyPlan('the last plan is empty', removal);
 }
 
-/** A new user of the instance, or nothing when the token may not make one. */
+/**
+ * A new user of the instance, or nothing when the token may not make one. The
+ * username is the one asked for, so that policy files hold no text of the answer.
+ */
 async function createUser(suffix) {
   const username = `${name}-${suffix}`;
   try {
-    const user = await api('POST', '/users', {
+    const { id } = await api('POST', '/users', {
       username,
       name: username,
       email: `${username}@example.invalid`,
       password: randomBytes(24).toString('base64'),
       skip_confirmation: true,
     });
+    const user = { id, username };
     users.push(user);
     return user;
   } catch (error) {

@@ -1,6 +1,7 @@
-import { lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { linkSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { loadConfig } from '../config/load.js';
 import { KitsuformError } from '../errors.js';
 import { openSession } from '../plan/session.js';
@@ -29,17 +30,35 @@ function refusal(path: string, exists: boolean): KitsuformError {
   );
 }
 
+/**
+ * What a file system without hard links answers. Windows gives `EISDIR` for one,
+ * such as FAT.
+ */
+const NO_HARD_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EISDIR']);
+
+/** Give the whole content its name in one step, which fails when anything has it. */
+function linkNew(path: string, yaml: string): void {
+  const temporary = join(dirname(path), `.kitsuform-${randomBytes(8).toString('hex')}.tmp`);
+  try {
+    writeFileSync(temporary, yaml, { flag: 'wx' });
+    linkSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
 /** Create a file, never through a link nor over anything that is there. */
 function writeNew(path: string, yaml: string): void {
-  let exists = false;
   try {
-    /** Some platforms create the target of a dangling link despite the flag. */
-    exists = lstatSync(path, { throwIfNoEntry: false }) !== undefined;
-    if (!exists) writeFileSync(path, yaml, { flag: 'wx' });
+    try {
+      linkNew(path, yaml);
+    } catch (error) {
+      if (!NO_HARD_LINKS.has((error as NodeJS.ErrnoException).code ?? '')) throw error;
+      writeFileSync(path, yaml, { flag: 'wx' });
+    }
   } catch (error) {
     throw refusal(path, (error as NodeJS.ErrnoException).code === 'EEXIST');
   }
-  if (exists) throw refusal(path, true);
 }
 
 /** `init`: a policy that asks for what a group holds now. */
