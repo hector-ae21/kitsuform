@@ -1,0 +1,225 @@
+/**
+ * The format of the policy file, as data. This is the only list of keys: the
+ * loader, the JSON schema and the reference tables are all derived from it.
+ */
+
+import type { Setting, SettingShape, Shape } from '../types/index.js';
+
+/** The access levels of a feature. */
+const LEVELS = ['disabled', 'private', 'enabled'] as const;
+
+function flag(attribute: string, doc: string): SettingShape {
+  return { kind: 'boolean', attribute, doc };
+}
+
+function text(attribute: string, doc: string): SettingShape {
+  return { kind: 'text', attribute, doc };
+}
+
+function choice(attribute: string, doc: string, values: readonly string[]): SettingShape {
+  return { kind: 'choice', attribute, doc, values };
+}
+
+function integer(attribute: string, doc: string, minimum: number, maximum: number): SettingShape {
+  return { kind: 'integer', attribute, doc, minimum, maximum };
+}
+
+function feature(name: string, doc: string): SettingShape {
+  return choice(`${name}_access_level`, doc, LEVELS);
+}
+
+/** The settings of a project, by section. */
+export const SETTINGS: Readonly<Record<string, Readonly<Record<string, SettingShape>>>> = {
+  general: {
+    description: {
+      kind: 'text',
+      attribute: 'description',
+      doc: 'Description of the project.',
+      maxLength: 2000,
+    },
+    visibility: choice('visibility', 'Who can see the project.', ['private', 'internal', 'public']),
+    topics: {
+      kind: 'texts',
+      attribute: 'topics',
+      doc: 'Topics. Order and repeats that differ only in case are ignored.',
+    },
+    default_branch: {
+      kind: 'text',
+      attribute: 'default_branch',
+      doc: 'Default branch.',
+      minLength: 1,
+    },
+    lfs: flag('lfs_enabled', 'Git LFS.'),
+    request_access: flag('request_access_enabled', 'Users can request access.'),
+    service_desk: flag('service_desk_enabled', 'Service Desk.'),
+    emails: flag('emails_enabled', 'Email notifications.'),
+  },
+  features: {
+    issues: feature('issues', 'Issues.'),
+    merge_requests: feature('merge_requests', 'Merge requests.'),
+    forks: feature('forking', 'Forks.'),
+    repository: feature('repository', 'Repository.'),
+    wiki: feature('wiki', 'Wiki.'),
+    snippets: feature('snippets', 'Snippets.'),
+    ci_cd: feature('builds', 'CI/CD.'),
+    container_registry: feature('container_registry', 'Container registry.'),
+    analytics: feature('analytics', 'Analytics.'),
+    releases: feature('releases', 'Releases.'),
+    environments: feature('environments', 'Environments.'),
+    feature_flags: feature('feature_flags', 'Feature flags.'),
+    infrastructure: feature('infrastructure', 'Infrastructure.'),
+    monitor: feature('monitor', 'Monitor.'),
+    model_experiments: feature('model_experiments', 'Model experiments.'),
+    model_registry: feature('model_registry', 'Model registry.'),
+    security_and_compliance: feature('security_and_compliance', 'Security and compliance.'),
+    pages: choice('pages_access_level', 'Pages.', [...LEVELS, 'public']),
+  },
+  merge: {
+    method: choice('merge_method', 'Merge method.', ['merge', 'rebase_merge', 'ff']),
+    squash: choice('squash_option', 'Squash commits when merging.', [
+      'never',
+      'always',
+      'default_on',
+      'default_off',
+    ]),
+    delete_source_branch: flag(
+      'remove_source_branch_after_merge',
+      'Delete the source branch by default.',
+    ),
+    pipelines_must_succeed: flag(
+      'only_allow_merge_if_pipeline_succeeds',
+      'Merge only if the pipeline succeeds.',
+    ),
+    skipped_pipelines_succeed: flag(
+      'allow_merge_on_skipped_pipeline',
+      'A skipped pipeline counts as successful.',
+    ),
+    threads_must_be_resolved: flag(
+      'only_allow_merge_if_all_discussions_are_resolved',
+      'Merge only if all threads are resolved.',
+    ),
+    resolve_outdated_threads: flag(
+      'resolve_outdated_diff_discussions',
+      'Resolve threads on lines that a push changed.',
+    ),
+    show_create_link: flag(
+      'printing_merge_request_link_enabled',
+      'Show the link to create a merge request after a push.',
+    ),
+    merge_commit_template: text('merge_commit_template', 'Template of merge commit messages.'),
+    squash_commit_template: text('squash_commit_template', 'Template of squash commit messages.'),
+    suggestion_commit_message: text(
+      'suggestion_commit_message',
+      'Commit message of applied suggestions.',
+    ),
+    merged_results_pipelines: flag('merge_pipelines_enabled', 'Merged results pipelines.'),
+    merge_trains: flag('merge_trains_enabled', 'Merge trains.'),
+  },
+  ci: {
+    config_path: text('ci_config_path', 'Path of the CI/CD configuration file.'),
+    git_strategy: choice('build_git_strategy', 'How jobs get the code.', ['fetch', 'clone']),
+    git_depth: integer('ci_default_git_depth', 'Depth of the clone; 0 is unlimited.', 0, 1000),
+    timeout: integer('build_timeout', 'Job timeout in seconds.', 600, 2_592_000),
+    public_jobs: flag('public_jobs', 'Job logs and artifacts are visible without membership.'),
+    shared_runners: flag('shared_runners_enabled', 'Instance runners.'),
+    group_runners: flag('group_runners_enabled', 'Group runners.'),
+    auto_cancel_pending_pipelines: {
+      ...flag('auto_cancel_pending_pipelines', 'Cancel redundant pending pipelines.'),
+      encoding: { on: 'enabled', off: 'disabled' },
+    },
+    prevent_outdated_deployments: flag(
+      'ci_forward_deployment_enabled',
+      'Prevent outdated deployment jobs.',
+    ),
+    allow_rollback_deployments: flag(
+      'ci_forward_deployment_rollback_allowed',
+      'Allow job retries for rollbacks.',
+    ),
+    separated_caches: flag('ci_separated_caches', 'Separate caches for protected branches.'),
+    keep_latest_artifact: flag('keep_latest_artifact', 'Keep the latest artifacts.'),
+    auto_devops: flag('auto_devops_enabled', 'Auto DevOps.'),
+  },
+};
+
+/** Every setting, in the order of the reference. */
+export const ALL_SETTINGS: readonly Setting[] = Object.entries(SETTINGS).flatMap(
+  ([section, fields]) =>
+    Object.entries(fields).map(([name, shape]) => ({
+      key: `${section}.${name}`,
+      section,
+      name,
+      shape,
+    })),
+);
+
+/** The sections of a policy layer. A setting accepts `null`. */
+const POLICY_FIELDS: Readonly<Record<string, Shape>> = Object.fromEntries(
+  Object.entries(SETTINGS).map(([section, fields]) => [
+    section,
+    {
+      kind: 'object',
+      doc: `The ${section} settings.`,
+      fields: Object.fromEntries(
+        Object.entries(fields).map(([name, shape]) => [name, { ...shape, nullable: true }]),
+      ),
+    },
+  ]),
+);
+
+const POLICY: Shape = { kind: 'object', fields: POLICY_FIELDS };
+
+/** The keys of `audit`. */
+export const AUDIT_FIELDS: Readonly<Record<string, Shape>> = {
+  require_description: { kind: 'boolean', doc: 'Report projects without a description.' },
+  require_topics: { kind: 'boolean', doc: 'Report projects without topics.' },
+  require_type: { kind: 'boolean', doc: 'Report projects that the file gives no type.' },
+  max_topics: {
+    kind: 'integer',
+    minimum: 0,
+    maximum: 1000,
+    doc: 'Report projects with more topics than this.',
+  },
+};
+
+/** The keys of a project entry, besides the settings. */
+export const PROJECT_FIELDS: Readonly<Record<string, Shape>> = {
+  type: { kind: 'text', minLength: 1, doc: 'Name of one of the types of the group.' },
+  manage: { kind: 'boolean', doc: '`false` leaves the project alone. Default `true`.' },
+};
+
+/** The keys of a group. */
+export const GROUP_FIELDS: Readonly<Record<string, Shape>> = {
+  audit: { kind: 'object', fields: AUDIT_FIELDS, doc: 'Checks that `audit` runs.' },
+  exclude: {
+    kind: 'texts',
+    doc: 'Project paths below the group to leave out. `*` matches within a segment, `**` across.',
+  },
+  defaults: { ...POLICY, doc: 'Settings of every project of the group.' },
+  types: { kind: 'map', values: POLICY, foldsCase: false, doc: 'Named sets of settings.' },
+  projects: {
+    kind: 'map',
+    values: { kind: 'object', fields: { ...PROJECT_FIELDS, ...POLICY_FIELDS } },
+    foldsCase: true,
+    doc: 'Single projects, by path below the group.',
+  },
+};
+
+/** The keys at the top of a file. */
+export const FILE_FIELDS: Readonly<Record<string, Shape>> = {
+  version: { kind: 'const', value: 1, doc: 'Version of the format. Required in every file.' },
+  host: {
+    kind: 'text',
+    minLength: 1,
+    doc: 'The instance this policy is for. It is checked, never used as the address.',
+  },
+  imports: { kind: 'texts', doc: 'Files merged before this one, relative to this file.' },
+  groups: {
+    kind: 'map',
+    values: { kind: 'object', fields: GROUP_FIELDS },
+    foldsCase: true,
+    doc: 'Groups, by full path. Subgroups are included.',
+  },
+};
+
+/** A whole file. */
+export const FILE_SHAPE: Shape = { kind: 'object', fields: FILE_FIELDS };

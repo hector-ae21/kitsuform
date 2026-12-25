@@ -1,0 +1,84 @@
+{
+  "name": "@hector21/kitsuform",
+  "version": "0.1.0",
+  "description": "Declarative plan/apply governance for GitLab: groups, projects and protected branches, from one YAML file",
+  "keywords": [
+    "gitlab",
+    "governance",
+    "project-settings",
+    "compliance",
+    "infrastructure-as-code"
+  ],
+  "homepage": "https://github.com/hector-ae21/kitsuform",
+  "bugs": {
+    "url": "https://github.com/hector-ae21/kitsuform/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hector-ae21/kitsuform.git"
+  },
+  "license": "MIT",
+  "author": "Hector Arrechea <hectorlazaroarrechea@gmail.com> (https://github.com/hector-ae21)",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "kitsuform": "bin/kitsuform.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "schema",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "clean:build": "node scripts/clean.mjs build",
+    "clean:test": "node scripts/clean.mjs test",
+    "build": "npm run clean:build && tsc",
+    "format": "prettier --write src test scripts bin .github/workflows .github/codeql package.json tsconfig.json tsconfig.test.json eslint.config.mjs .prettierrc.json",
+    "format:check": "prettier --check src test scripts bin .github/workflows .github/codeql package.json tsconfig.json tsconfig.test.json eslint.config.mjs .prettierrc.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint src bin scripts",
+    "test": "npm run verify",
+    "test:unit": "npm run build && npm run clean:test && tsc -p tsconfig.test.json && node scripts/run-tests.mjs",
+    "coverage": "npm run build && npm run clean:test && tsc -p tsconfig.test.json --sourceMap && node scripts/coverage.mjs",
+    "test:package": "npm run build && node scripts/verify-package.mjs",
+    "test:source-policy": "node scripts/verify-source-policy.mjs",
+    "verify": "npm run format:check && npm run lint && npm run test:source-policy && npm run verify:workflows && npm run typecheck && npm run generate:check && npm run test:unit && npm run test:package",
+    "verify:workflows": "node scripts/verify-workflows.mjs",
+    "generate": "npm run build && node scripts/generate.mjs",
+    "generate:check": "npm run build && node scripts/generate.mjs --check",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "yaml": "^2.5.0"
+  },
+  "devDependencies": {
+    "@microsoft/tsdoc": "^0.17.0",
+    "@types/node": "^24.0.0",
+    "@typescript-eslint/parser": "^8.67.0",
+    "ajv": "^8.17.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-tsdoc": "^0.5.2",
+    "prettier": "3.10.3",
+    "typescript": "^5.6.0"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree@8.56.1": {
+      "minimatch": "^11.0.8"
+    }
+  }
+}

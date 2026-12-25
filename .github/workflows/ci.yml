@@ -1,0 +1,184 @@
+name: CI
+
+# Runs on pull requests and on pushes to a version branch. Version branches
+# are named vMAJOR.x (v0.x today) — one per major line that is still alive,
+# with the highest one as the default branch. See SECURITY.md for what that
+# scheme means for which versions get fixes.
+on:
+  push:
+    branches: ['v*.x']
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The suite runs once on the pull request. A push to a vX.x branch is a merge
+  # that already passed this required gate, so it proceeds directly to tagging.
+  test:
+    name: node ${{ matrix.node }}
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run verify
+      - name: Verification must not change tracked files
+        run: git diff --exit-code
+
+  # Measured once, beside the matrix, so that it adds no time to a pull request.
+  coverage:
+    name: coverage
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run coverage
+
+  # Single stable name for branch protection to require. Matrix job names
+  # change whenever the matrix does, which makes them fragile as a required
+  # check; this one never changes and only succeeds once every matrix entry and
+  # the coverage floor did.
+  verify:
+    name: CI complete
+    if: always() && github.event_name == 'pull_request'
+    needs: [test, coverage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check required results
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "::error::One or more Node versions failed."
+            exit 1
+          fi
+          if [ "${{ needs.coverage.result }}" != "success" ]; then
+            echo "::error::The coverage check failed."
+            exit 1
+          fi
+
+  # A tag pushed with GITHUB_TOKEN does not trigger another workflow
+  # automatically, so create the missing version tag once a version branch
+  # moves, then explicitly dispatch the release workflow on that tag rather
+  # than relying on the push-to-tag trigger to fire on its own. Matches vN.x
+  # for any maintained major without edits here. A tag left without its GitHub
+  # Release is an unfinished release, so it is dispatched again.
+  release:
+    name: tag and start release
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      startsWith(github.ref, 'refs/heads/v') &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: verify
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Read package version
+        id: package
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether the version tag exists
+        id: tag
+        env:
+          VERSION_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION_TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The tag is immutable, so the release metadata has to be right before
+      # it exists.
+      - name: Check release metadata
+        if: steps.tag.outputs.exists == 'false'
+        run: node scripts/release-metadata.mjs check
+
+      - name: Create version tag
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          VERSION_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # The annotated tag carries this version's CHANGELOG.md section, the
+          # same text release.yml publishes as the GitHub Release body.
+          {
+            echo "Release $VERSION_TAG"
+            echo
+            node scripts/release-metadata.mjs notes
+          } > "$RUNNER_TEMP/tag-message.md"
+
+          git tag -a "$VERSION_TAG" --cleanup=verbatim -F "$RUNNER_TEMP/tag-message.md"
+          git push origin "$VERSION_TAG"
+
+      # Only a missing Release is a reason to start over; any other failure to
+      # read it stops the job.
+      - name: Check whether an existing tag lacks its GitHub Release
+        id: release
+        if: steps.tag.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          if error="$(gh release view "$VERSION_TAG" --json tagName 2>&1 >/dev/null)"; then
+            echo "GitHub Release $VERSION_TAG already exists"
+            exit 0
+          fi
+          if [ "$error" != "release not found" ]; then
+            echo "::error::Could not read GitHub Release $VERSION_TAG: $error"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "refs/tags/$VERSION_TAG^{commit}" "$GITHUB_SHA"; then
+            echo "::error::Tag $VERSION_TAG has no GitHub Release and is not an ancestor of $GITHUB_SHA"
+            exit 1
+          fi
+          echo "missing=true" >> "$GITHUB_OUTPUT"
+
+      - name: Start release workflow
+        if: steps.tag.outputs.exists == 'false' || steps.release.outputs.missing == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_TAG: ${{ steps.package.outputs.tag }}
+        run: gh workflow run release.yml --ref "$VERSION_TAG" -f dry_run=false
