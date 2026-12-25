@@ -267,5 +267,6 @@ export function graphql(
     ...state.branches.map((rule) => ({ id: ruleId(rule), name: rule.name })),
   ];
   const branchRules = { nodes, pageInfo: { hasNextPage: false, endCursor: 'end' } };
-  return { status: 200, body: { data: { project: { branchRules } } } };
+  const fullPath = String(variables['path']);
+  return { status: 200, body: { data: { project: { fullPath, branchRules } } } };
 }

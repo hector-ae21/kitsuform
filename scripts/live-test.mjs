@@ -629,7 +629,7 @@ async function testGroups({ id: groupId, full_path: path }) {
     },
   };
   const second = groupFile('groups-updated.yml', path, updated);
-  await applies('shares, expiries and locks are changed', second);
+  await applies('shares, expiries and locks are changed', second, ['--allow-destructive']);
   await emptyPlan('the plan of the group after the update is empty', second);
 
   const inspected = await cli(['inspect', 'config', '--config', second, '--group', path]);

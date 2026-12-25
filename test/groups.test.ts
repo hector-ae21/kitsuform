@@ -308,12 +308,12 @@ test('a share is made again to change it, and put back when that fails', async (
     method === 'POST' && path.endsWith('/share') && (posts += 1) === 1
       ? { status: 400, body: { message: 'no' } }
       : undefined;
-  const failed = await apply(fake, file);
+  const failed = await apply(fake, file, DESTRUCTIVE);
   assert.equal(failed.code, 5);
   assert.deepEqual(group['shared_with_groups'], [held]);
 
   fake.force = () => undefined;
-  await converges(fake, file);
+  await converges(fake, file, DESTRUCTIVE);
   assert.equal(
     (group['shared_with_groups'] as { group_access_level: number }[])[0]?.group_access_level,
     30,
@@ -343,8 +343,11 @@ test('shares that GitLab would refuse or that cannot be seen are blocked', async
 test('a write is repeated after 429 only', async () => {
   const { fake, group } = await world();
   const file = groupPolicy({ settings: { lfs: false } });
-  fake.force = ({ method }, count) =>
-    method === 'PUT' && count === 3 ? { status: 429, headers: { 'retry-after': '0' } } : undefined;
+  let puts = 0;
+  fake.force = ({ method }) =>
+    method === 'PUT' && (puts += 1) === 1
+      ? { status: 429, headers: { 'retry-after': '0' } }
+      : undefined;
   const applied = await apply(fake, file);
   assert.equal(applied.code, 0, applied.stdout);
   assert.equal(writes(fake).length, 2);
@@ -518,7 +521,7 @@ test('a share that cannot be put back is said, and removals are destructive', as
       ? { status: 400, body: { message: 'no' } }
       : undefined;
   const failed = await apply(fake, file, DESTRUCTIVE);
-  assert.match(failed.outcomes[0]?.reason ?? '', /could not be put back/);
+  assert.match(failed.outcomes[0]?.reason ?? '', /The group now has no access/);
   assert.equal(failed.outcomes[1]?.code, 'blocked.prerequisite');
 
   fake.force = () => undefined;

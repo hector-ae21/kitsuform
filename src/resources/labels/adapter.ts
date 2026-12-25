@@ -1,6 +1,7 @@
 /** Labels of a project. Those inherited from a group are left to the group. */
 
 import { record } from '../../gitlab/body.js';
+import { readGroup } from '../../gitlab/discover.js';
 import { GitLabError } from '../../gitlab/errors.js';
 import { printable, quote } from '../../report/format.js';
 import type {
@@ -79,11 +80,13 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
   const labelsOf = (reader: Reader, path: string): Promise<ReadonlySet<string>> => {
     let found = groups.get(path);
     if (!found) {
-      found = reader
-        .getAll(`/groups/${encodeURIComponent(path)}/labels`, {
-          only_group_labels: true,
-          include_ancestor_groups: false,
-        })
+      found = readGroup(reader, path)
+        .then(({ id }) =>
+          reader.getAll(`/groups/${id}/labels`, {
+            only_group_labels: true,
+            include_ancestor_groups: false,
+          }),
+        )
         .then((items) => new Set(items.map((item) => String(record(item, path)['name']))))
         .catch((error: unknown) => {
           if (error instanceof GitLabError) return new Set<string>();
@@ -137,7 +140,8 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
           if (current && !current.own) inherited(rule, current.name);
           else if (current) {
             const change = changeOf(target, key, 'delete', formOf(current), null, 'destructive');
-            planned.push({ change, data: { id: current.id }, identity: current.id });
+            const subject = { ...change, subjectId: current.id };
+            planned.push({ change: subject, data: { id: current.id }, identity: current.id });
           }
           continue;
         }
@@ -160,7 +164,11 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
         if (matches(existing, after)) continue;
         const to = { description: existing.description, ...after };
         const change = changeOf(target, key, 'update', formOf(existing), to);
-        planned.push({ change, data: { id: existing.id, after }, identity: existing.id });
+        planned.push({
+          change: { ...change, subjectId: existing.id },
+          data: { id: existing.id, after },
+          identity: existing.id,
+        });
       }
       return { planned, blocked };
     },

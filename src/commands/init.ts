@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '../config/load.js';
@@ -20,29 +20,37 @@ function checkLoads(yaml: string, now: number): void {
   }
 }
 
+function refusal(path: string, exists: boolean): KitsuformError {
+  return new KitsuformError(
+    exists
+      ? `${quote(path)} already exists. Nothing was written; choose another name.`
+      : `Cannot write ${quote(path)}.`,
+    exists ? 'init.exists' : 'init.unwritable',
+  );
+}
+
+/** Create a file, never through a link nor over anything that is there. */
 function writeNew(path: string, yaml: string): void {
+  let exists = false;
   try {
-    writeFileSync(path, yaml, { flag: 'wx' });
+    /** Some platforms create the target of a dangling link despite the flag. */
+    exists = lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+    if (!exists) writeFileSync(path, yaml, { flag: 'wx' });
   } catch (error) {
-    const exists = (error as NodeJS.ErrnoException).code === 'EEXIST';
-    throw new KitsuformError(
-      exists
-        ? `${quote(path)} already exists. Nothing was written; choose another name.`
-        : `Cannot write ${quote(path)}.`,
-      exists ? 'init.exists' : 'init.unwritable',
-    );
+    throw refusal(path, (error as NodeJS.ErrnoException).code === 'EEXIST');
   }
+  if (exists) throw refusal(path, true);
 }
 
 /** `init`: a policy that asks for what a group holds now. */
 export async function runInit(args: CliArguments, runtime: Runtime): Promise<CommandResult> {
-  const { host, reader, notes } = await openSession({
+  const { host, reader, notes, client } = await openSession({
     host: args.host,
     concurrency: args.concurrency,
     env: runtime.env,
     now: runtime.now,
   });
-  const snapshot = await snapshotGroup(reader, args.groups[0] ?? '');
+  const snapshot = await snapshotGroup(reader, args.groups[0] ?? '', client.token);
   checkLoads(snapshot.yaml, (runtime.now ?? Date.now)());
   if (args.out !== undefined) writeNew(args.out, snapshot.yaml);
 

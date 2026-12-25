@@ -10,8 +10,8 @@ export interface Failure {
 }
 
 /**
- * How much attention a change deserves. `destructive` removes something GitLab
- * does not keep.
+ * How much attention a change deserves. `destructive` removes something, even
+ * to make it again, or makes GitLab discard data.
  */
 export type Risk = 'normal' | 'sensitive' | 'destructive';
 
@@ -37,6 +37,8 @@ export interface Place {
 /** One difference from the policy that can be applied. */
 export interface Change extends Place {
   readonly targetId: number;
+  /** Id of the user, group or label the change is about, when it exists already. */
+  readonly subjectId?: number;
   readonly action: Action;
   /** What GitLab holds, `null` when the resource does not exist. */
   readonly from: unknown;

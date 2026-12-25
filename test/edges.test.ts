@@ -105,7 +105,7 @@ test('a family that fails half way settles by reading again', async () => {
 test('labels of a group that cannot be read still block the change', async () => {
   const { fake } = await world();
   fake.groupLabels.set('g', [label('shared')]);
-  fake.force = ({ path }) => (/^\/groups\/g\/labels/.test(path) ? { status: 403 } : undefined);
+  fake.force = ({ path }) => (/^\/groups\/\d+\/labels/.test(path) ? { status: 403 } : undefined);
   const { result } = await plan(fake, defaults('labels: [{name: shared, color: red}]'));
   assert.match(result.blocked[0]!.reason, /a group above/);
 });

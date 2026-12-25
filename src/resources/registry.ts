@@ -22,7 +22,7 @@ export function createAdapters(
   selfId: number,
 ): Readonly<Record<TargetKind, readonly ResourceAdapter<unknown>[]>> {
   const members = membersAdapter(selfId);
-  const shares = sharesAdapter();
+  const shares = sharesAdapter(selfId);
   return {
     group: [groupSettingsAdapter(), members, shares] as ResourceAdapter<unknown>[],
     project: [

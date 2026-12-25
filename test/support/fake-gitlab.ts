@@ -127,15 +127,16 @@ export class FakeGitLab {
 
   /** Add a user of the instance. */
   account(username: string, options: Partial<Account> = {}): Account {
-    const account = { id: 100 + this.nextId++, username, bot: false, ...options };
+    const id = 100 + this.nextId++;
+    const account = { id, username, bot: false, state: 'active', ...options };
     this.accounts.push(account);
     return account;
   }
 
   /** Make a user a direct member of a group or project. */
   member(target: Attributes, account: Account, level: number, expires: string | null = null): void {
-    const { id, username } = account;
-    const member = { id, username, access_level: level, expires_at: expires };
+    const { id, username, state } = account;
+    const member = { id, username, state, access_level: level, expires_at: expires };
     this.members.set(target['id'], [...(this.members.get(target['id']) ?? []), member]);
   }
 
@@ -245,12 +246,12 @@ export class FakeGitLab {
     const answered = (found: Forced | { list: unknown[] }): Forced =>
       'list' in found ? this.page(found.list, url) : found;
 
-    const [, kind, id = '', child, key] = path.split('/');
+    const [, kind, id = '', child, key, user] = path.split('/');
     if (kind === 'users') return answered(userRoute(contents, received, id || undefined));
     if (kind === 'projects') {
       const project = this.projects.find((entry) => String(entry['id']) === id);
       if (!project) return missing();
-      if (child === 'members') return answered(memberRoute(contents, project, received, key));
+      if (child === 'members') return answered(memberRoute(contents, project, received, key, user));
       if (child === 'share') return shareRoute(contents, project, received, key);
       if (child) {
         const found = resourceRoute(this.of(project), this.inherited(project), received, [
@@ -264,7 +265,7 @@ export class FakeGitLab {
     }
     const group = kind === 'groups' ? this.findGroup(decodeURIComponent(id)) : undefined;
     if (!group) return missing();
-    if (child === 'members') return answered(memberRoute(contents, group, received, key));
+    if (child === 'members') return answered(memberRoute(contents, group, received, key, user));
     if (child === 'share') return shareRoute(contents, group, received, key);
     if (!child && method === 'PUT') {
       return editGroup(contents, group, received.body as Attributes);

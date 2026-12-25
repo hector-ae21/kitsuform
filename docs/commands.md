@@ -61,8 +61,11 @@ group and of its subgroups are written, and protected branches, protected tags a
 the file can express them.
 
 Members, shared groups, CI/CD variables, webhooks and anything else that may hold a secret are
-never written. Texts that look like a token or a URL with a password are left out. What was left
-out is listed at the top of the file and on standard error. Archived projects and those marked
+never written. Left out too are texts and names that look like a secret: a GitLab token or
+session cookie, the token in use, a URL with a user part, and a URL with a credential in its
+query. A name that does is not repeated anywhere. A project with such a path means that no
+`defaults` are written, so that it is not managed. Characters that cannot be seen are written
+as `\uXXXX`. What was left out is listed at the top of the file and on standard error. Archived projects and those marked
 for deletion are not listed.
 
 Without `--out` the policy goes to standard output, and nothing else does. With it, an existing
@@ -76,7 +79,8 @@ file is never overwritten.
   marked `sensitive`. So are a new branch protection that allows force push, and a new branch or
   tag rule that lets through more than an existing one that may match the same names, when
   either has a wildcard. Deleting a label is `destructive`: GitLab also removes it from issues
-  and merge requests, and does not keep it. So is `ci.keep_latest_artifact: false`: the latest
+  and merge requests, and does not keep it. So is a change of an existing share, which removes it
+  first. So is `ci.keep_latest_artifact: false`: the latest
   artifacts then expire like the others and GitLab deletes them.
 - **Blocked**: a difference that cannot be applied. `unavailable.setting` means GitLab did
   not return the setting. Most often the role of the token is too low (use `Maintainer`);
@@ -161,6 +165,8 @@ standard error.
 - A group that failed has `error`, with `code` and `message`, instead of `result`. A
   failure of the whole run has `error` at the top and no groups.
 - `kind` is `group` or `project`, and `path` its full path.
+- A change of a member, share or label that exists, or of a new member or share, has
+  `subjectId`, the id of that user, group or label.
 - `scanned` counts the projects that were compared or checked, and `ignored` the bot members
   that are left alone.
 - `inspect config` adds `policy`, with each key, value, layer and place.

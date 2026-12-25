@@ -1,13 +1,13 @@
 /** Reading what a group holds now, as a policy that asks for nothing else. */
 
-import { stringify } from 'yaml';
-import { tokenLine } from '../config/credential-scan.js';
+import { Document, Scalar, visit } from 'yaml';
+import { secretLike } from '../config/credential-scan.js';
 import { ALL_GROUP_SETTINGS, ALL_SETTINGS } from '../config/shape.js';
 import { isMapping, validate } from '../config/validate.js';
 import { record } from '../gitlab/body.js';
 import { discoverProjects } from '../gitlab/discover.js';
 import { GitLabError } from '../gitlab/errors.js';
-import { printable, quote } from '../report/format.js';
+import { escapeJson, printable, quote } from '../report/format.js';
 import { readGroupSettings } from '../resources/group-settings/adapter.js';
 import { normalizeColor } from '../resources/labels/colors.js';
 import { listLabels } from '../resources/labels/adapter.js';
@@ -30,31 +30,45 @@ interface Held {
 /** Collects what cannot be written, for the person who reads the file. */
 type Omit = (where: string, what: string) => void;
 
+/** Whether a text may hold a secret. */
+type Secret = (text: string) => boolean;
+
+/** How omissions are collected, and what is never written. */
+interface Reading {
+  readonly reader: Reader;
+  readonly omit: Omit;
+  readonly secret: Secret;
+}
+
 const FAMILIES = ['protected_branches', 'protected_tags', 'labels'] as const;
+type Family = (typeof FAMILIES)[number];
 
-/** A URL that carries a password. */
-const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/@]+:[^\s/@]+@/i;
+const NOUNS: Readonly<Record<Family, string>> = {
+  protected_branches: 'protected branch',
+  protected_tags: 'protected tag',
+  labels: 'label',
+};
 
-const secretLike = (text: string): boolean =>
-  tokenLine(text) !== undefined || CREDENTIAL_URL.test(text);
-
-/** Whether a name can be written as that of a rule or a label. */
-const writable = (family: (typeof FAMILIES)[number], entry: Tree): boolean =>
-  validate(NAME_SHAPES[family], entry['name']).length === 0 &&
-  Object.values(entry).every((value) => typeof value !== 'string' || !secretLike(value));
-
-const NAME_SHAPES: Readonly<Record<(typeof FAMILIES)[number], Shape>> = {
+const NAME_SHAPES: Readonly<Record<Family, Shape>> = {
   protected_branches: { kind: 'text', format: 'name' },
   protected_tags: { kind: 'text', format: 'name' },
   labels: { kind: 'text', format: 'label' },
 };
+
+/** Whether any text of a value, at any depth, may hold a secret. */
+function holdsSecret(value: unknown, secret: Secret): boolean {
+  if (typeof value === 'string') return secret(value);
+  if (Array.isArray(value)) return value.some((item) => holdsSecret(item, secret));
+  if (!isMapping(value)) return false;
+  return Object.entries(value).some(([key, item]) => secret(key) || holdsSecret(item, secret));
+}
 
 /** The values of the settings that the file can express. */
 function settingsOf(
   attributes: Readonly<Record<string, unknown>>,
   settings: readonly Setting[],
   where: string,
-  omit: Omit,
+  { omit, secret }: Reading,
 ): Map<string, unknown> {
   const values = new Map<string, unknown>();
   for (const { key, shape } of settings) {
@@ -62,8 +76,7 @@ function settingsOf(
     if (observed.state !== 'value') continue;
     const { value } = observed;
     if (value === null || value === '') continue;
-    const texts = [value].flat().filter((item) => typeof item === 'string');
-    if (texts.some(secretLike)) omit(where, `${key}: it looks like it holds a secret`);
+    if (holdsSecret(value, secret)) omit(where, `${key}: it looks like it holds a secret`);
     else if (validate(shape, value).length > 0) omit(where, `${key}: the file cannot express it`);
     else values.set(key, value);
   }
@@ -111,7 +124,8 @@ async function allowed<Item>(read: () => Promise<Item[]>, refused: () => void): 
 }
 
 /** The three lists of one project, sorted by name. */
-async function listsOf(reader: Reader, id: number, where: string, omit: Omit) {
+async function listsOf(reading: Reading, id: number, where: string) {
+  const { reader, omit, secret } = reading;
   const list = <Item>(what: string, read: () => Promise<Item[]>) =>
     allowed(read, () => omit(where, `${what}: GitLab does not let the token list them`));
   const own = await list('protected branches', () => listBranches(reader, id));
@@ -123,13 +137,16 @@ async function listsOf(reader: Reader, id: number, where: string, omit: Omit) {
   const labels = await list('labels', () => listLabels(reader, id));
 
   const lists = new Map<string, unknown>();
-  const keep = (
-    family: (typeof FAMILIES)[number],
-    name: string,
-    entry: Tree | undefined,
-    into: Tree[],
-  ) => {
-    if (entry && writable(family, entry)) into.push(entry);
+  /** A name that may hold a secret is not repeated, not even to say it was left out. */
+  const keep = (family: Family, name: string, entry: Tree | undefined, into: Tree[]) => {
+    if (secret(name)) omit(where, `a ${NOUNS[family]} whose name looks like a secret`);
+    else if (entry && holdsSecret(entry, secret)) {
+      const what =
+        family === 'protected_branches'
+          ? 'a deploy key title looks like a secret'
+          : 'it holds something that looks like a secret';
+      omit(where, `${family} ${quote(name)}: ${what}`);
+    } else if (entry && validate(NAME_SHAPES[family], name).length === 0) into.push(entry);
     else omit(where, `${family} ${quote(name)}: the file cannot express it`);
   };
   const branches: Tree[] = [];
@@ -141,12 +158,8 @@ async function listsOf(reader: Reader, id: number, where: string, omit: Omit) {
     const level = singleLevel(rule);
     const create =
       level === undefined ? undefined : wordOf({ roles: [level], keys: [], other: false });
-    keep(
-      'protected_tags',
-      rule.name,
-      create ? { name: rule.name, create } : undefined,
-      protectedTags,
-    );
+    const entry = create ? { name: rule.name, create } : undefined;
+    keep('protected_tags', rule.name, entry, protectedTags);
   }
   const ownLabels: Tree[] = [];
   for (const { name, color, description } of labels.filter((label) => label.own)) {
@@ -166,12 +179,12 @@ async function listsOf(reader: Reader, id: number, where: string, omit: Omit) {
   return lists;
 }
 
-async function heldOf(reader: Reader, project: ProjectRef, omit: Omit): Promise<Held> {
+async function heldOf(reading: Reading, project: ProjectRef): Promise<Held> {
   const path = `/projects/${project.id}`;
-  const attributes = record(await reader.get(path), path);
+  const attributes = record(await reading.reader.get(path), path);
   const values = new Map([
-    ...settingsOf(attributes, ALL_SETTINGS, project.path, omit),
-    ...(await listsOf(reader, project.id, project.path, omit)),
+    ...settingsOf(attributes, ALL_SETTINGS, project.path, reading),
+    ...(await listsOf(reading, project.id, project.path)),
   ]);
   return { path: project.path, values };
 }
@@ -209,13 +222,17 @@ function put(layer: Tree, key: string, value: unknown): void {
   at[last] = value;
 }
 
-/** `defaults` with what most projects share, and what differs of each. */
-function projectsPart(projects: readonly Held[]): Tree {
+/**
+ * `defaults` with what most projects share, and what differs of each. Without
+ * `shared` there are no defaults, so that a project the file cannot name is not
+ * managed at all.
+ */
+function projectsPart(projects: readonly Held[], shared: boolean): Tree {
   const defaults: Tree = {};
   const entries = new Map<string, Tree>();
   const keys = [...ALL_SETTINGS.map(({ key }) => key), ...FAMILIES];
   for (const key of keys) {
-    const common = commonOf(key, projects);
+    const common = shared ? commonOf(key, projects) : undefined;
     if (common) put(defaults, key, common.value);
     for (const { path, values } of projects) {
       const has = values.has(key);
@@ -236,13 +253,13 @@ function projectsPart(projects: readonly Held[]): Tree {
 }
 
 /** The settings of one group, as its `settings` key. */
-async function groupPart(reader: Reader, id: number, where: string, omit: Omit): Promise<Tree> {
-  const { attributes, protection } = await readGroupSettings(reader, id);
+async function groupPart(reading: Reading, id: number, where: string): Promise<Tree> {
+  const { attributes, protection } = await readGroupSettings(reading.reader, id);
   const parts: Tree = { ...attributes };
   if (protection['allowed_to_push'] === undefined) delete parts['protection_push'];
   if (protection['allowed_to_merge'] === undefined) delete parts['protection_merge'];
   const layer: Tree = {};
-  for (const [key, value] of settingsOf(parts, ALL_GROUP_SETTINGS, where, omit)) {
+  for (const [key, value] of settingsOf(parts, ALL_GROUP_SETTINGS, where, reading)) {
     put(layer, key, value);
   }
   return layer;
@@ -264,32 +281,62 @@ async function subgroupsOf(reader: Reader, group: Group): Promise<{ id: number; 
 const NEVER =
   'Members, shared groups, CI/CD variables, webhooks and anything else that may hold a secret are never written.';
 
+/** The YAML of a document, with what could be taken for something else written as `\uXXXX`. */
+function written(value: unknown): string {
+  const document = new Document(value, { aliasDuplicateObjects: false });
+  visit(document, {
+    Scalar(_, node) {
+      const { value: text } = node;
+      /** Only a double-quoted text can hold the escapes. */
+      if (typeof text === 'string' && escapeJson(text) !== text) node.type = Scalar.QUOTE_DOUBLE;
+    },
+  });
+  return escapeJson(document.toString({ lineWidth: 0, doubleQuotedAsJSON: true }));
+}
+
 /**
  * Read a group, its subgroups and its projects, and write the policy that asks
  * for exactly what they hold. Only reads.
  *
  * @param path - Full path of the group.
+ * @param token - The token in use, which is never written.
  * @returns The YAML, and what was left out of it.
  */
-export async function snapshotGroup(reader: Reader, path: string): Promise<Snapshot> {
+export async function snapshotGroup(
+  reader: Reader,
+  path: string,
+  token: string,
+): Promise<Snapshot> {
   const { group, projects } = await discoverProjects(reader, path);
   const omitted: string[] = [];
-  const omit: Omit = (where, what) => {
-    omitted.push(`${printable(where)}: ${what}`);
+  const reading: Reading = {
+    reader,
+    omit: (where, what) => {
+      omitted.push(`${printable(where)}: ${what}`);
+    },
+    secret: (text) => secretLike(text, token),
   };
   const live = projects.filter((project) => !project.archived && !project.pendingDeletion);
-  const held = await Promise.all(live.map((project) => heldOf(reader, project, omit)));
+  const named = live.filter((project) => !reading.secret(project.path));
+  for (let at = named.length; at < live.length; at += 1) {
+    omitted.push('a project whose path looks like a secret, so there are no "defaults"');
+  }
+  const held = await Promise.all(named.map((project) => heldOf(reading, project)));
 
-  const settings = await groupPart(reader, group.id, group.fullPath, omit);
+  const settings = await groupPart(reading, group.id, group.fullPath);
   const subgroups: [string, Tree][] = [];
   for (const subgroup of await subgroupsOf(reader, group)) {
-    const own = await groupPart(reader, subgroup.id, subgroup.path, omit);
+    if (reading.secret(subgroup.path)) {
+      omitted.push('a subgroup whose path looks like a secret');
+      continue;
+    }
+    const own = await groupPart(reading, subgroup.id, subgroup.path);
     if (Object.keys(own).length > 0) subgroups.push([subgroup.path, own]);
   }
   const entry: Tree = {
     ...settings,
     ...(subgroups.length === 0 ? {} : { subgroups: Object.fromEntries(subgroups) }),
-    ...projectsPart(held),
+    ...projectsPart(held, named.length === live.length),
   };
   const left = projects.length - live.length;
   if (left > 0) omitted.push(`${left} archived or deleted projects are not listed`);
@@ -300,10 +347,7 @@ export async function snapshotGroup(reader: Reader, path: string): Promise<Snaps
     NEVER,
     ...(omitted.length === 0 ? [] : ['Not written:', ...omitted.map((line) => `  ${line}`)]),
   ];
-  const body = stringify(
-    { version: 1, groups: { [group.fullPath]: entry } },
-    { aliasDuplicateObjects: false, lineWidth: 0 },
-  );
+  const body = written({ version: 1, groups: { [group.fullPath]: entry } });
   const yaml = `${comments.map((line) => `# ${line}`).join('\n')}\n${body}`;
-  return { yaml, omitted, projects: live.length, subgroups: subgroups.length, never: NEVER };
+  return { yaml, omitted, projects: named.length, subgroups: subgroups.length, never: NEVER };
 }

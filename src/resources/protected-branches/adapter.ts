@@ -55,6 +55,7 @@ const UPDATE = `mutation($input: BranchRuleUpdateInput!) {
 
 const RULE_IDS = `query($path: ID!, $after: String) {
   project(fullPath: $path) {
+    fullPath
     branchRules(first: 100, after: $after) {
       nodes { id name }
       pageInfo { hasNextPage endCursor }
@@ -204,13 +205,17 @@ async function ruleIds(writer: Writer, path: string): Promise<Map<string, string
   do {
     const data = (await writer.query(RULE_IDS, { path, after })) as {
       project?: {
+        fullPath?: string;
         branchRules?: {
           nodes: { id: string; name: string }[];
           pageInfo: { hasNextPage: boolean; endCursor: string };
         };
       } | null;
     };
-    const rules = data?.project?.branchRules;
+    const found = data?.project;
+    /** An old path of a project that moved is not the project that was planned. */
+    const moved = found?.fullPath?.toLowerCase() !== path.toLowerCase();
+    const rules = moved ? undefined : found?.branchRules;
     for (const node of rules?.nodes ?? []) ids.set(node.name, node.id);
     after = rules?.pageInfo.hasNextPage ? rules.pageInfo.endCursor : null;
   } while (after);

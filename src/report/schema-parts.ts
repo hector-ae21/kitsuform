@@ -30,13 +30,14 @@ export const change: Schema = object(
   {
     ...address,
     targetId: integer,
+    subjectId: integer,
     action: { enum: ['create', 'update', 'delete'] },
     from: {},
     to: {},
     risk: { enum: ['normal', 'sensitive', 'destructive'] },
     note: text,
   },
-  ['note'],
+  ['note', 'subjectId'],
 );
 
 /** One difference that is not applied, in a report and in a saved plan. */

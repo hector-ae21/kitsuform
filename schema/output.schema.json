@@ -114,6 +114,9 @@
                         "targetId": {
                           "type": "integer"
                         },
+                        "subjectId": {
+                          "type": "integer"
+                        },
                         "action": {
                           "enum": [
                             "create",

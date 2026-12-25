@@ -5,6 +5,7 @@
 
 import { canonical } from '../canonical.js';
 import { failureOf } from '../exit.js';
+import { record } from '../gitlab/body.js';
 import type {
   ApplyContext,
   Blocked,
@@ -73,6 +74,14 @@ function waiting(planned: readonly Planned[], message: string): Outcome[] {
   return planned.map((item) => outcomeOf(item.change, failure));
 }
 
+/** The full path a group or project has now. */
+async function pathOf(reader: Reader, { kind, resource }: Target): Promise<string> {
+  const path = `/${kind}s/${resource.id}`;
+  const query = kind === 'group' ? { with_projects: false } : undefined;
+  const body = record(await reader.get(path, query), path);
+  return String(body[kind === 'group' ? 'full_path' : 'path_with_namespace']);
+}
+
 /**
  * Read and plan again just before writing.
  *
@@ -89,6 +98,10 @@ async function recheck(
   const current: Planned[] = [];
   const outcomes: Outcome[] = [];
   try {
+    const now = await pathOf(reader, target);
+    if (now.toLowerCase() !== target.resource.fullPath.toLowerCase()) {
+      return { current, outcomes: planned.map((item) => outcomeOf(item.change, CHANGED)) };
+    }
     const state = await adapter.read(reader, target);
     const again = adapter.plan(target, state, instance).planned;
     fresh = new Map(again.map((item) => [item.change.id, item]));
@@ -180,16 +193,12 @@ async function make(
 const allApplied = (outcomes: readonly Outcome[]): boolean =>
   outcomes.every((outcome) => outcome.status === 'applied');
 
-/** Make the changes of visibility of the groups that widen it, or narrow it. */
-async function visibility(
-  run: Run,
-  plans: readonly TargetPlan[],
-  phase: 'widen' | 'narrow',
-): Promise<Outcome[]> {
+/** Narrow the visibility of the groups that do, in the order given. */
+async function narrow(run: Run, plans: readonly TargetPlan[]): Promise<Outcome[]> {
   const outcomes: Outcome[] = [];
   for (const { target, parts } of plans) {
     for (const { adapter, planned } of parts) {
-      const items = planned.filter((item) => item.phase === phase);
+      const items = planned.filter((item) => item.phase === 'narrow');
       outcomes.push(...(await make(run, target, adapter, items)));
     }
   }
@@ -222,21 +231,21 @@ async function applyTarget(run: Run, plan: TargetPlan): Promise<Outcome[]> {
     outcomes.push(...waiting(removals, message));
   }
   for (const { adapter, planned } of plan.parts) {
-    const last = planned.filter((item) => item.last);
+    const last = planned.filter((item) => item.last || item.phase === 'widen');
     if (allApplied(outcomes) && plan.blocked.length === 0) {
       outcomes.push(...(await make(run, target, adapter, last)));
       continue;
     }
-    const message = 'It is only made when every other change of the project succeeds.';
+    const message = `It is only made when every other change of the ${target.kind} succeeds.`;
     outcomes.push(...waiting(last, message));
   }
   return outcomes;
 }
 
 /**
- * Apply the plan of a declared group: visibility that widens from the top, the
- * groups from the top, the projects, and visibility that narrows from the
- * bottom.
+ * Apply the plan of a declared group: the groups from the top, each widening its
+ * visibility after its other changes, then the projects, and visibility that
+ * narrows from the bottom.
  */
 export async function applyGroup(
   reader: Reader,
@@ -246,9 +255,8 @@ export async function applyGroup(
 ): Promise<Outcome[]> {
   const run: Run = { reader, writer, instance, applied: new Set() };
   const outcomes = [...groups, ...projects].flatMap((plan) => plan.blocked.map(blockedOutcome));
-  outcomes.push(...(await visibility(run, groups, 'widen')));
   for (const plan of groups) outcomes.push(...(await applyTarget(run, plan)));
   for (const plan of projects) outcomes.push(...(await applyTarget(run, plan)));
-  outcomes.push(...(await visibility(run, [...groups].reverse(), 'narrow')));
+  outcomes.push(...(await narrow(run, [...groups].reverse())));
   return outcomes;
 }

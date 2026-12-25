@@ -62,8 +62,9 @@ async function subgroupsOf(reader: Reader, group: GroupConfig): Promise<[string,
       found.push([path, await readGroup(reader, fullPath)]);
     } catch (error) {
       if (!(error instanceof GitLabError) || error.kind !== 'not-found') throw error;
+      const elsewhere = error.status === undefined ? ` ${error.message}` : '';
       throw new KitsuformError(
-        `The policy declares the subgroup ${quote(path)}, which the group ${quote(group.path)} does not have. Fix the path, or check that the token can see it.`,
+        `The policy declares the subgroup ${quote(path)}, which the group ${quote(group.path)} does not have. Fix the path, or check that the token can see it.${elsewhere}`,
         'config.unknown-subgroup',
       );
     }

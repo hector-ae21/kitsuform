@@ -15,12 +15,14 @@ export interface Account {
   id: number;
   username: string;
   bot: boolean;
+  state: string;
 }
 
 /** A direct member of a group or a project. */
 export interface Member {
   id: number;
   username: string;
+  state: string;
   access_level: number;
   expires_at: string | null;
 }
@@ -127,10 +129,18 @@ export function memberRoute(
   target: Attributes,
   { method, body, query }: Received,
   key: string | undefined,
+  user?: string,
 ): Forced | { list: unknown[] } {
   const sent = (body ?? {}) as Attributes;
   const held = contents.members.get(target['id']) ?? [];
   contents.members.set(target['id'], held);
+  if (method === 'GET' && key === 'all') {
+    const found = lineOf(contents, target)
+      .concat(target)
+      .flatMap((entry) => contents.members.get(entry['id']) ?? [])
+      .find((member) => String(member.id) === user);
+    return found ? { status: 200, body: found } : missing();
+  }
   if (method === 'GET') {
     const wanted = query.get('user_ids')?.split(',').map(Number);
     return { list: held.filter((member) => !wanted || wanted.includes(member.id)) };
@@ -149,7 +159,8 @@ export function memberRoute(
     if (!account) return refused(404, '404 User Not Found');
     if (found) return refused(409, 'Member already exists');
     const expires = (sent['expires_at'] as string | undefined) || null;
-    const member = { id, username: account.username, access_level: level, expires_at: expires };
+    const { username, state } = account;
+    const member = { id, username, state, access_level: level, expires_at: expires };
     held.push(member);
     return { status: 201, body: member };
   }

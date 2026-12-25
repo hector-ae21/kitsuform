@@ -24,7 +24,11 @@ It now manages groups, members and sharing, and can start a policy from what exi
 - **Breaking for readers of JSON and saved plans:** changes, blocked differences and outcomes have
   `kind` and `path` instead of `project`, `targetId` instead of `projectId`, and errors have
   `kind` and `path`. Plans and results count the `ignored` bot members.
-- A write answered with 429 is sent again after the time GitLab asks for.
+- A write answered with 429 is sent again after the time GitLab asks for, at most 60 seconds,
+  up to four attempts.
+- Changes of members, shares and labels carry `subjectId`, so a saved plan, or a recheck, does
+  not apply to another user, group or label that took the same name.
+- A group or project that moved since the plan was shown is not written.
 - `state: absent` on a protected tag also removes temporary rules left for it.
 
 ## [0.2.0] - 2026-12-25
