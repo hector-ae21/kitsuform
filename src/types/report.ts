@@ -1,4 +1,3 @@
-import type { SettingValue } from './config.js';
 import type { InstanceReport } from './gitlab.js';
 
 /** The documented exit codes. */
@@ -10,20 +9,40 @@ export interface Failure {
   readonly message: string;
 }
 
-/** How much attention a change deserves before it is applied. */
-export type Risk = 'normal' | 'sensitive';
+/**
+ * How much attention a change deserves. `destructive` removes something GitLab
+ * does not keep.
+ */
+export type Risk = 'normal' | 'sensitive' | 'destructive';
 
-/** One setting that differs from the policy. */
+/** What a change does to the resource. */
+export type Action = 'create' | 'update' | 'delete';
+
+/** One difference from the policy that can be applied. */
 export interface Change {
   /** `<project full path>#<key>`. */
   readonly id: string;
   readonly group: string;
   readonly project: string;
+  readonly projectId: number;
+  /** `section.setting`, or `family.name` for an entry of a list. */
   readonly key: string;
+  readonly action: Action;
+  /** What GitLab holds, `null` when the resource does not exist. */
   readonly from: unknown;
-  readonly to: SettingValue;
+  /** What it should hold, `null` when it should not exist. */
+  readonly to: unknown;
   readonly risk: Risk;
 }
+
+/** Why a difference cannot be applied. */
+export type BlockedCode =
+  | 'unavailable.setting'
+  | 'conflict.visibility'
+  | 'conflict.access-levels'
+  | 'conflict.inherited'
+  | 'incomplete.rule'
+  | 'unknown.deploy-key';
 
 /** A difference that cannot be applied, and why. */
 export interface Blocked {
@@ -31,9 +50,21 @@ export interface Blocked {
   readonly group: string;
   readonly project: string;
   readonly key: string;
-  readonly to: SettingValue;
-  readonly code: 'unavailable.setting' | 'conflict.visibility';
+  readonly to: unknown;
+  readonly code: BlockedCode;
   readonly reason: string;
+}
+
+/** How one planned change ended. */
+export interface Outcome {
+  readonly id: string;
+  readonly group: string;
+  readonly project: string;
+  readonly key: string;
+  readonly status: 'applied' | 'failed' | 'blocked';
+  /** Present unless it was applied. */
+  readonly code?: string;
+  readonly reason?: string;
 }
 
 /** A project that could not be read. */
@@ -66,6 +97,11 @@ export interface PlanResult extends Coverage {
   readonly blocked: readonly Blocked[];
 }
 
+/** What was done to one group. */
+export interface ApplyResult extends Coverage {
+  readonly outcomes: readonly Outcome[];
+}
+
 /** One audit rule a project does not meet. */
 export interface Finding {
   readonly project: string;
@@ -85,7 +121,7 @@ export interface ValidationResult {
 }
 
 /** One declared group, with its result or the failure that replaced it. */
-export interface GroupOutcome<Result = PlanResult | AuditResult | ValidationResult> {
+export interface GroupOutcome<Result = PlanResult | ApplyResult | AuditResult | ValidationResult> {
   readonly group: string;
   readonly exitCode: ExitCode;
   readonly result?: Result;

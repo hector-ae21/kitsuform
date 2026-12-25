@@ -1,5 +1,5 @@
 import type { Config } from './config.js';
-import type { Instance, Reader } from './gitlab.js';
+import type { ClientOptions, Instance, Reader, TokenFacts } from './gitlab.js';
 
 /** Which projects a run is about. */
 export interface Selectors {
@@ -32,5 +32,8 @@ export interface Session {
   readonly host: string;
   readonly reader: Reader;
   readonly instance: Instance;
+  readonly token: TokenFacts;
+  /** What a client of this connection is created with. */
+  readonly client: ClientOptions;
   readonly notes: readonly string[];
 }

@@ -46,6 +46,7 @@ export async function readToken(reader: Reader): Promise<TokenFacts> {
   const expires = body['expires_at'];
   return {
     name: String(body['name'] ?? ''),
+    userId: Number(body['user_id']),
     scopes,
     expiresAt: typeof expires === 'string' ? expires : null,
   };

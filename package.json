@@ -1,6 +1,6 @@
 {
   "name": "@hector21/kitsuform",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Declarative plan/apply governance for GitLab: groups, projects and protected branches, from one YAML file",
   "keywords": [
     "gitlab",
@@ -57,6 +57,7 @@
     "coverage": "npm run build && npm run clean:test && tsc -p tsconfig.test.json --sourceMap && node scripts/coverage.mjs",
     "test:package": "npm run build && node scripts/verify-package.mjs",
     "test:source-policy": "node scripts/verify-source-policy.mjs",
+    "live-test": "npm run build && node scripts/live-test.mjs",
     "verify": "npm run format:check && npm run lint && npm run test:source-policy && npm run verify:workflows && npm run typecheck && npm run generate:check && npm run test:unit && npm run test:package",
     "verify:workflows": "node scripts/verify-workflows.mjs",
     "generate": "npm run build && node scripts/generate.mjs",

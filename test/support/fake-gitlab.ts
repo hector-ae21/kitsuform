@@ -5,6 +5,8 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { emptyResources, graphql, missing, resourceRoute } from './fake-resources.js';
+import type { Label, Resources } from './fake-resources.js';
 
 /** The token the fake accepts. */
 export const TOKEN = 'token-of-the-fake-server-0123456789';
@@ -26,12 +28,24 @@ export interface Received {
   method: string;
   path: string;
   query: URLSearchParams;
+  body?: unknown;
+  /** What a GraphQL request asks for. */
+  operation?: 'query' | 'mutation';
 }
 
 function fixture(name: string): Attributes {
   const file = fileURLToPath(new URL(`../../../test/support/${name}.json`, import.meta.url));
   return JSON.parse(readFileSync(file, 'utf8')) as Attributes;
 }
+
+const VISIBILITY = ['private', 'internal', 'public'];
+
+/** Settings with a fixed set of values, as GitLab checks them. */
+const ENUMS: Readonly<Record<string, readonly string[]>> = {
+  visibility: VISIBILITY,
+  merge_method: ['merge', 'rebase_merge', 'ff'],
+  squash_option: ['never', 'always', 'default_on', 'default_off'],
+};
 
 const PROJECT = fixture('gitlab-project');
 const GROUP = fixture('gitlab-group');
@@ -49,11 +63,19 @@ export class FakeGitLab {
     expires_at: null,
     active: true,
     revoked: false,
+    user_id: 7,
   };
   user: Attributes = { username: 'group_2_bot_abc', bot: true };
   /** Answer a request in place of the fake, or `undefined` to let it answer. */
   force: (request: Received, count: number) => Forced | undefined = () => undefined;
+  /** A write answered as a success that changes nothing. */
+  ignore: (request: Received) => boolean = () => false;
+  /** An answer that replaces the real one after the request was carried out. */
+  lose: (request: Received) => Forced | undefined = () => undefined;
+  /** The labels of each group, by full path. */
+  readonly groupLabels = new Map<string, Label[]>();
   url = '';
+  private readonly resources = new Map<unknown, Resources>();
 
   private readonly server = createServer((request, response) => this.answer(request, response));
   private nextId = 1;
@@ -70,6 +92,16 @@ export class FakeGitLab {
   async close(): Promise<void> {
     this.server.closeAllConnections();
     await new Promise((resolve) => this.server.close(resolve));
+  }
+
+  /** What a project holds besides its settings. */
+  of(project: Attributes): Resources {
+    let found = this.resources.get(project['id']);
+    if (!found) {
+      found = emptyResources();
+      this.resources.set(project['id'], found);
+    }
+    return found;
   }
 
   group(fullPath: string, attributes: Attributes = {}): Attributes {
@@ -113,17 +145,30 @@ export class FakeGitLab {
   }
 
   private answer(request: IncomingMessage, response: ServerResponse): void {
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
+    request.on('end', () => this.handle(request, Buffer.concat(chunks).toString(), response));
+  }
+
+  private handle(request: IncomingMessage, text: string, response: ServerResponse): void {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-    const received = {
+    const body = text === '' ? undefined : (JSON.parse(text) as unknown);
+    const path = url.pathname.slice(this.prefix.length);
+    const isGraphql = path === '/api/graphql';
+    const query = isGraphql ? String((body as { query: string }).query) : '';
+    const received: Received = {
       method: request.method ?? '',
-      path: url.pathname.slice(`${this.prefix}/api/v4`.length),
+      path: isGraphql ? path : path.slice('/api/v4'.length),
       query: url.searchParams,
+      ...(body === undefined ? {} : { body }),
+      ...(isGraphql ? { operation: query.startsWith('mutation') ? 'mutation' : 'query' } : {}),
     };
     this.requests.push(received);
     const count = this.requests.filter((entry) => entry.path === received.path).length;
-    const send = ({ status, body, headers }: Forced): void => {
+    const send = ({ status, body: answer, headers }: Forced): void => {
       response.writeHead(status, { 'content-type': 'application/json', ...headers });
-      response.end(typeof body === 'string' ? body : JSON.stringify(body ?? {}));
+      if (status === 204) response.end();
+      else response.end(typeof answer === 'string' ? answer : JSON.stringify(answer ?? {}));
     };
 
     const forced = this.force(received, count);
@@ -131,31 +176,98 @@ export class FakeGitLab {
     if (request.headers['private-token'] !== TOKEN) {
       return send({ status: 401, body: { message: '401 Unauthorized' } });
     }
-    if (received.method !== 'GET') return send({ status: 405 });
-    send(this.route(received, url));
+    const writes = isGraphql ? received.operation === 'mutation' : received.method !== 'GET';
+    if (writes && !(this.tokenFacts['scopes'] as string[]).includes('api')) {
+      return send({ status: 403, body: { message: 'insufficient_scope' } });
+    }
+    if (writes && this.ignore(received)) {
+      const answer = isGraphql ? { data: { branchRuleUpdate: { errors: [] } } } : {};
+      return send({ status: 200, body: answer });
+    }
+    const real = isGraphql
+      ? graphql(this.byPath(), body as { query: string; variables: Attributes })
+      : this.route(received, url);
+    send(this.lose(received) ?? real);
   }
 
-  private route({ path }: Received, url: URL): Forced {
-    const missing = { status: 404, body: { message: '404 Not Found' } };
+  private byPath(): ReadonlyMap<string, Resources> {
+    return new Map(
+      this.projects.map((project) => [String(project['path_with_namespace']), this.of(project)]),
+    );
+  }
+
+  /** The labels a project inherits from the groups above it. */
+  private inherited(project: Attributes): Label[] {
+    const parts = String(project['path_with_namespace']).split('/');
+    return parts.slice(1).flatMap((_, at) => {
+      const path = parts.slice(0, at + 1).join('/');
+      return this.groupLabels.get(path) ?? [];
+    });
+  }
+
+  private route(received: Received, url: URL): Forced {
+    const { method, path } = received;
     if (path === '/metadata') return { status: 200, body: this.metadata };
     if (path === '/personal_access_tokens/self') return { status: 200, body: this.tokenFacts };
     if (path === '/user') return { status: 200, body: this.user };
 
-    const [, kind, id = '', child] = path.split('/');
+    const [, kind, id = '', child, key] = path.split('/');
     if (kind === 'projects') {
       const project = this.projects.find((entry) => String(entry['id']) === id);
-      return project ? { status: 200, body: project } : missing;
+      if (!project) return missing();
+      if (child) {
+        const found = resourceRoute(this.of(project), this.inherited(project), received, [
+          child,
+          key,
+        ]);
+        return 'list' in found ? this.page(found.list, url) : found;
+      }
+      if (method === 'PUT') return this.edit(project, received.body as Attributes);
+      return method === 'GET' ? { status: 200, body: project } : missing();
     }
     const group = kind === 'groups' ? this.findGroup(decodeURIComponent(id)) : undefined;
-    if (!group) return missing;
+    if (!group || method !== 'GET') return missing();
     if (!child) return { status: 200, body: group };
-    return this.page(String(group['full_path']), url);
+    const fullPath = String(group['full_path']);
+    if (child === 'labels') return this.page(this.groupLabels.get(fullPath) ?? [], url);
+    const below = this.projects.filter((project) =>
+      String(project['path_with_namespace']).startsWith(`${fullPath}/`),
+    );
+    return this.page(below, url);
   }
 
-  private page(group: string, url: URL): Forced {
-    const all = this.projects.filter((project) =>
-      String(project['path_with_namespace']).startsWith(`${group}/`),
+  /** Edit a project: unknown keys are ignored and answered with success. */
+  private edit(project: Attributes, sent: Attributes): Forced {
+    const bad = (message: string): Forced => ({ status: 400, body: { message } });
+    for (const [name, value] of Object.entries(sent)) {
+      if (ENUMS[name] && !ENUMS[name].includes(String(value))) {
+        return bad(`${name} does not have a valid value`);
+      }
+    }
+    const namespace = this.findGroup(
+      String((project['namespace'] as Attributes | undefined)?.['full_path']),
     );
+    const visibility = sent['visibility'];
+    if (
+      typeof visibility === 'string' &&
+      namespace &&
+      VISIBILITY.indexOf(visibility) > VISIBILITY.indexOf(String(namespace['visibility']))
+    ) {
+      return bad('visibility is not allowed in this group');
+    }
+    const branchName = sent['default_branch'];
+    if (typeof branchName === 'string' && !this.of(project).refs.includes(branchName)) {
+      return bad(`Could not change HEAD: branch '${branchName}' does not exist`);
+    }
+    for (const [name, value] of Object.entries(sent)) {
+      /** An instance without incoming email cannot enable Service Desk, yet answers success. */
+      if (name === 'service_desk_enabled' && value === true) continue;
+      if (name in project) project[name] = value;
+    }
+    return { status: 200, body: project };
+  }
+
+  private page(all: readonly unknown[], url: URL): Forced {
     const number = Number(url.searchParams.get('page') ?? '1');
     const size = Math.min(this.pageSize, Number(url.searchParams.get('per_page') ?? '20'));
     const headers: Record<string, string> = { 'x-total': String(all.length) };

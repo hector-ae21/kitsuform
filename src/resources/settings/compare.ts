@@ -53,8 +53,12 @@ function topicSet(topics: readonly unknown[]): Map<string, string> {
   return set;
 }
 
-/** Whether a change opens access or removes a safeguard. */
+/**
+ * Whether a change opens access, removes a safeguard or makes GitLab discard
+ * data: without keeping the latest artifacts, older ones expire and are deleted.
+ */
 export function riskOf(key: string, from: unknown, to: SettingValue): Risk {
+  if (key === 'ci.keep_latest_artifact' && to === false) return 'destructive';
   const widens =
     key === 'general.visibility' &&
     VISIBILITY.indexOf(String(to)) > VISIBILITY.indexOf(String(from));

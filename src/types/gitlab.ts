@@ -2,7 +2,7 @@
 export type Query = Readonly<Record<string, string | number | boolean>>;
 
 /**
- * Read access to the GitLab API. Writing belongs to a separate interface, so
+ * Read access to the GitLab API, by GET only. Writing belongs to `Writer`, so
  * that code which only holds this one cannot change anything.
  */
 export interface Reader {
@@ -52,6 +52,8 @@ export interface Instance {
 /** What GitLab says about the token in use. */
 export interface TokenFacts {
   readonly name: string;
+  /** The user the token acts as. */
+  readonly userId: number;
   readonly scopes: readonly string[];
   /** `YYYY-MM-DD`, or `null` when the token does not expire. */
   readonly expiresAt: string | null;
@@ -62,7 +64,7 @@ export type TokenKind = 'personal' | 'project' | 'group' | 'bot' | 'unknown';
 
 /** The answer of `inspect instance`. */
 export interface InstanceReport extends Instance {
-  readonly token: TokenFacts & { readonly kind: TokenKind };
+  readonly token: Omit<TokenFacts, 'userId'> & { readonly kind: TokenKind };
 }
 
 /** A group as the API returns it, reduced to what is used. */

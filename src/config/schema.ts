@@ -27,6 +27,9 @@ function schemaOf(shape: Shape): Record<string, unknown> {
         type: 'string',
         ...(shape.minLength === undefined ? {} : { minLength: shape.minLength }),
         ...(shape.maxLength === undefined ? {} : { maxLength: shape.maxLength }),
+        ...(shape.format === 'name' || shape.format === 'label'
+          ? { not: { enum: ['.', '..'] } }
+          : {}),
       });
     case 'boolean':
       return nullable({ type: 'boolean' });
@@ -36,6 +39,18 @@ function schemaOf(shape: Shape): Record<string, unknown> {
       return nullable({ enum: shape.values });
     case 'texts':
       return nullable({ type: 'array', items: { type: 'string', minLength: 1 } });
+    case 'list':
+      return nullable({
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name'],
+          properties: Object.fromEntries(
+            Object.entries(shape.fields).map(([key, field]) => [key, schemaOf(field)]),
+          ),
+        },
+      });
     case 'object':
       return nullable({
         type: 'object',

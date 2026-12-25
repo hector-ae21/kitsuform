@@ -152,9 +152,65 @@ export const ALL_SETTINGS: readonly Setting[] = Object.entries(SETTINGS).flatMap
     })),
 );
 
-/** The sections of a policy layer. A setting accepts `null`. */
-const POLICY_FIELDS: Readonly<Record<string, Shape>> = Object.fromEntries(
-  Object.entries(SETTINGS).map(([section, fields]) => [
+/** Who may do something to a protected branch or tag. */
+export const LEVEL_NAMES = ['no one', 'developers', 'maintainers', 'administrators'] as const;
+
+const NAME: Shape = { kind: 'text', format: 'name', doc: 'Name; `*` is a wildcard.' };
+const STATE: Shape = {
+  kind: 'choice',
+  values: ['present', 'absent'],
+  doc: '`absent` removes it. Default `present`.',
+};
+
+function level(doc: string): Shape {
+  return { kind: 'choice', values: LEVEL_NAMES, doc };
+}
+
+/** The lists of a policy layer, by family of resources. */
+export const LISTS = {
+  protected_branches: {
+    kind: 'list',
+    doc: 'Protected branches.',
+    needs: [],
+    fields: {
+      name: NAME,
+      push: level('Who may push. Needed to protect a new branch.'),
+      merge: level('Who may merge. Needed to protect a new branch.'),
+      allow_force_push: {
+        kind: 'boolean',
+        doc: 'Force push. A new protection defaults to `false`.',
+      },
+      deploy_keys: { kind: 'texts', doc: 'Titles of the deploy keys that may push.' },
+      state: STATE,
+    },
+  },
+  protected_tags: {
+    kind: 'list',
+    doc: 'Protected tags.',
+    needs: ['create'],
+    fields: { name: NAME, create: level('Who may create a matching tag.'), state: STATE },
+  },
+  labels: {
+    kind: 'list',
+    doc: 'Labels of the project.',
+    needs: ['color'],
+    fields: {
+      name: { kind: 'text', format: 'label', doc: 'Name, without commas.' },
+      color: { kind: 'text', format: 'color', doc: '`#RGB`, `#RRGGBB` or a CSS color name.' },
+      description: { kind: 'text', maxLength: 255, doc: 'Description.' },
+      renamed_from: {
+        kind: 'text',
+        format: 'label',
+        doc: 'The former name, to rename that label instead of creating one.',
+      },
+      state: STATE,
+    },
+  },
+} as const satisfies Readonly<Record<string, Shape>>;
+
+/** The sections and lists of a policy layer. Settings and lists accept `null`. */
+const POLICY_FIELDS: Readonly<Record<string, Shape>> = Object.fromEntries([
+  ...Object.entries(SETTINGS).map(([section, fields]): [string, Shape] => [
     section,
     {
       kind: 'object',
@@ -164,7 +220,11 @@ const POLICY_FIELDS: Readonly<Record<string, Shape>> = Object.fromEntries(
       ),
     },
   ]),
-);
+  ...Object.entries(LISTS).map(([name, shape]): [string, Shape] => [
+    name,
+    { ...shape, nullable: true },
+  ]),
+]);
 
 const POLICY: Shape = { kind: 'object', fields: POLICY_FIELDS };
 

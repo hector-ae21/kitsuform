@@ -4,7 +4,7 @@ import { KitsuformError } from '../errors.js';
 import { resolveAddress } from '../gitlab/address.js';
 import { createClient } from '../gitlab/client.js';
 import { expiryWarning, readInstance, readToken } from '../gitlab/instance.js';
-import type { Address, Connection, Session, TokenFacts } from '../types/index.js';
+import type { Address, ClientOptions, Connection, Session } from '../types/index.js';
 
 /** The variables that may hold the token, in order. */
 export const TOKEN_VARIABLES = ['KITSUFORM_TOKEN', 'GITLAB_TOKEN'];
@@ -38,23 +38,34 @@ function tokenOf(
  *
  * @param connection - Where to connect and with what.
  * @param check - Run with the address before the token is even looked for.
+ * @param writes - Require a token that can write.
  * @throws KitsuformError when the address or the token is refused.
  */
 export async function openSession(
   connection: Connection,
   check: (address: Address) => void = () => {},
-): Promise<Session & { readonly token: TokenFacts }> {
+  writes = false,
+): Promise<Session> {
   const env = connection.env ?? process.env;
   const address = resolveAddress(connection.host, env);
   check(address);
   const { concurrency } = connection;
-  const reader = createClient({
+  const client: ClientOptions = {
     address,
     token: tokenOf(connection, env),
     ...(concurrency === undefined ? {} : { concurrency }),
-  });
+  };
+  const reader = createClient(client);
   const token = await readToken(reader);
+  if (writes && !token.scopes.includes('api')) {
+    throw new KitsuformError(
+      'The token can only read. "apply" needs a token with the "api" scope.',
+      'auth.scope',
+      3,
+    );
+  }
   const instance = await readInstance(reader);
   const warning = expiryWarning(token, (connection.now ?? Date.now)());
-  return { host: address.base, reader, instance, token, notes: warning ? [warning] : [] };
+  const notes = warning ? [warning] : [];
+  return { host: address.base, reader, instance, token, client, notes };
 }

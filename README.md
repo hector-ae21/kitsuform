@@ -14,8 +14,7 @@ Kitsuform makes four promises:
 3. **It checks what it wrote.**
 4. **A typo is an error.** An unknown key, value, type or project stops the run.
 
-**Version 0.1.0 only reads.** It never changes anything in GitLab. The second and third
-promises come with `apply`, in a later version.
+Only `apply` changes anything in GitLab, and it asks first. Every other command only reads.
 
 ## Quick start
 
@@ -51,14 +50,32 @@ kitsuform plan
 kitsuform audit
 ```
 
+These three only read. When the plan is what you want, apply it:
+
+```bash
+kitsuform apply
+```
+
+`apply` shows the plan again and asks before it writes. It then reads back every value it
+wrote. To review a plan now and apply exactly that one later:
+
+```bash
+kitsuform plan --out plan.json
+kitsuform apply --plan plan.json
+```
+
+Besides settings, a policy can declare
+[protected branches, protected tags and labels](docs/configuration.md#protected-branches-tags-and-labels).
+
 For gitlab.com nothing else is needed. For another instance add
 `--host https://gitlab.example.com`, or set `KITSUFORM_HOST`. In a GitLab CI job the
 address is taken from `CI_SERVER_URL`.
 
 ## The token
 
-Use a group access token with the `Maintainer` role and only the `read_api` scope. It covers
-the group and its subgroups. With a lower role GitLab does not return every setting: those
+Use a group access token with the `Maintainer` role. It covers the group and its
+subgroups. The `read_api` scope is enough for every command that reads; `apply` needs the
+`api` scope, and refuses to start without it. With a lower role GitLab does not return every setting: those
 under `ci` are reported as blocked, and more of them for a Guest. A setting GitLab does not
 return is never reported as unchanged.
 
@@ -69,6 +86,7 @@ from the environment and never prints it.
 
 - [Commands, exit codes and JSON output](docs/commands.md)
 - [The policy file](docs/configuration.md)
+- [How changes are applied](docs/how-changes-are-applied.md)
 - [Compatibility](docs/compatibility.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)

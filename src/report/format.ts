@@ -1,11 +1,30 @@
 /** Making text from outside safe to show. */
 
+/** Delete and the C1 controls, as a part of a character class. */
+const CONTROLS = '\\u007f-\\u009f';
+
 /**
  * Bidirectional controls, line and paragraph separators and characters that
- * take no space.
+ * take no space, as a part of a character class.
  */
-const INVISIBLE =
-  /^[\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]$/u;
+const UNSEEN =
+  '\\u00ad\\u061c\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\u{e0000}-\\u{e007f}';
+
+const INVISIBLE = new RegExp(`^[${UNSEEN}]$`, 'u');
+const RAW_IN_JSON = new RegExp(`[${CONTROLS}${UNSEEN}]`, 'gu');
+
+/**
+ * Write as `\uXXXX` what {@link printable} escapes and `JSON.stringify` leaves
+ * as it is. The text stays the same JSON.
+ */
+export function escapeJson(json: string): string {
+  return json.replace(RAW_IN_JSON, (character) =>
+    character
+      .split('')
+      .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
+      .join(''),
+  );
+}
 
 /**
  * Write every control, bidirectional and format character of a value as its
