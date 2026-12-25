@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { GROUP_DEFAULTS, editGroup, memberRoute, shareRoute, userRoute } from './fake-groups.js';
 import type { Account, Contents, Member } from './fake-groups.js';
 import { emptyResources, graphql, missing, resourceRoute } from './fake-resources.js';
+import { secretRoute } from './fake-secrets.js';
 import type { Label, Resources } from './fake-resources.js';
 
 /** The token the fake accepts. */
@@ -267,6 +268,11 @@ export class FakeGitLab {
     if (!group) return missing();
     if (child === 'members') return answered(memberRoute(contents, group, received, key, user));
     if (child === 'share') return shareRoute(contents, group, received, key);
+    if (child === 'hooks' && this.metadata['enterprise'] !== true) return missing();
+    if (child === 'variables' || child === 'hooks') {
+      const found = secretRoute(this.of(group), received, [child, key]) ?? missing();
+      return 'list' in found ? this.page(found.list, url) : found;
+    }
     if (!child && method === 'PUT') {
       return editGroup(contents, group, received.body as Attributes);
     }

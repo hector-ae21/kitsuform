@@ -1,5 +1,6 @@
 import { executePlan } from '../apply/execute.js';
 import { loadConfig } from '../config/load.js';
+import { declaredSecrets } from '../config/secrets.js';
 import { worstExit } from '../exit.js';
 import { checkHostStatements } from '../gitlab/address.js';
 import { buildPlan } from '../plan/build.js';
@@ -11,13 +12,16 @@ import type { CliArguments, CommandResult, Gate, Runtime } from '../types/index.
  * `apply`: plan, ask, write and read back.
  *
  * @param gate - Shows the plan and says what may be applied.
+ * @param waiting - Told when a write has to wait for GitLab.
  */
 export async function runApply(
   args: CliArguments,
   runtime: Runtime,
   gate: Gate,
+  waiting?: (message: string) => void,
 ): Promise<CommandResult> {
   const config = loadConfig(args.config);
+  runtime.conceal?.(declaredSecrets(config, runtime.env));
   const saved = args.plan === undefined ? undefined : readSavedPlan(args.plan);
   if (saved) checkSavedConfig(saved, config, (runtime.now ?? Date.now)());
 
@@ -34,7 +38,7 @@ export async function runApply(
     plan.groups.map((group) => group.outcome),
     session.host,
   );
-  const groups = await executePlan(plan, decision);
+  const groups = await executePlan(plan, decision, waiting);
   return {
     host: session.host,
     groups,

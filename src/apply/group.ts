@@ -178,7 +178,7 @@ async function make(
   const ready = asked.filter((item) => (item.needs ?? []).every((id) => run.applied.has(id)));
   const held = waiting(
     asked.filter((item) => !ready.includes(item)),
-    'The visibility of a group or project it depends on was not changed.',
+    'A change it depends on was not made.',
   );
   if (ready.length === 0) return held;
   const { current, outcomes } = await recheck(run, target, adapter, ready);
@@ -208,14 +208,16 @@ async function narrow(run: Run, plans: readonly TargetPlan[]): Promise<Outcome[]
 /**
  * Apply the plan of one group or project, family by family: in each, what is
  * created and updated first, and its removals only when all of that was
- * applied. What must come last is only made when nothing before it failed or
- * was blocked.
+ * applied. What waits for another family follows, and what must come last is
+ * only made when nothing before it failed or was blocked.
  */
 async function applyTarget(run: Run, plan: TargetPlan): Promise<Outcome[]> {
   const { target } = plan;
   const outcomes: Outcome[] = [];
   for (const { adapter, planned } of plan.parts) {
-    const main = planned.filter((item) => !item.last && !item.removal && !item.phase);
+    const main = planned.filter(
+      (item) => !item.last && !item.removal && !item.phase && !item.after,
+    );
     const made = await make(run, target, adapter, main);
     outcomes.push(...made);
 
@@ -229,6 +231,21 @@ async function applyTarget(run: Run, plan: TargetPlan): Promise<Outcome[]> {
     }
     const message = 'It is only removed when every other change of its family succeeds.';
     outcomes.push(...waiting(removals, message));
+  }
+  for (const { adapter, planned } of plan.parts) {
+    for (const item of planned.filter((entry) => entry.after)) {
+      const families = [`${adapter.family}.`, `${item.after}.`];
+      const concerns = (key: string): boolean => families.some((start) => key.startsWith(start));
+      const held =
+        item.change.action === 'delete' &&
+        (!allApplied(outcomes.filter((outcome) => concerns(outcome.key))) ||
+          plan.blocked.some((entry) => entry.to !== null && concerns(entry.key)));
+      if (!held) outcomes.push(...(await make(run, target, adapter, [item])));
+      else {
+        const message = 'It is only removed when every change that concerns it succeeds.';
+        outcomes.push(...waiting([item], message));
+      }
+    }
   }
   for (const { adapter, planned } of plan.parts) {
     const last = planned.filter((item) => item.last || item.phase === 'widen');

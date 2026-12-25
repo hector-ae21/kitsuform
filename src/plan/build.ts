@@ -65,7 +65,8 @@ export async function buildPlan(
   selectors: Selectors,
 ): Promise<BuiltPlan> {
   const { reader, instance, token } = session;
-  const adapters = createAdapters(token.userId);
+  const secrets = { env: session.env, rotate: selectors.rotateSecrets === true };
+  const adapters = createAdapters(token.userId, secrets);
   const built = new Map<string, Omit<BuiltPlan['groups'][number], 'outcome'>>();
   const trees = new Map<string, Planned>();
   /** `--project` and `--type` are about projects only. */

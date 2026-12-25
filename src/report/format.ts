@@ -57,13 +57,21 @@ export function quote(value: string): string {
   return `"${printable(value)}"`;
 }
 
-/** Remove every secret from a text, in its plain and JSON-escaped forms. */
+/** A value shorter than this is too common in ordinary text to be removed from it. */
+const SHORTEST_CONCEALED = 4;
+
+/** Whether a value read from the environment is long enough to be removed from texts. */
+export function isConcealable(value: string): boolean {
+  return value.trim().length >= SHORTEST_CONCEALED;
+}
+
+/** Remove every secret from a text, in its plain, escaped and JSON-escaped forms. */
 export function redact(text: string, secrets: readonly (string | undefined)[]): string {
   let clean = text;
   for (const secret of secrets) {
     const trimmed = secret?.trim();
     if (!trimmed) continue;
-    for (const form of [trimmed, JSON.stringify(trimmed).slice(1, -1)]) {
+    for (const form of [trimmed, JSON.stringify(trimmed).slice(1, -1), printable(trimmed)]) {
       clean = clean.split(form).join('[redacted]');
     }
   }

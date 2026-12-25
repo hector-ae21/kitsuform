@@ -134,6 +134,13 @@ use the YAML language server can read it from a first line such as:
 
 ## Keys
 
+## Variables, webhooks and deploy keys
+
+The lists `variables`, `webhooks` and `deploy_keys` are explained in
+[variables, webhooks and deploy keys](secrets.md). A later layer replaces each list whole, as
+with the other lists. `variables` and `webhooks` may also be written on a group and its
+subgroups.
+
 <!-- keys:start -->
 
 ### Top of the file
@@ -154,6 +161,8 @@ use the YAML language server can read it from a first line such as:
 | `members_mode` | `additive`, `exact` | `exact` also removes direct access that is not listed. Default `additive`. |
 | `shared_with` | mapping | Groups it is shared with, by full path. |
 | `shared_with_mode` | `additive`, `exact` | `exact` also removes direct access that is not listed. Default `additive`. |
+| `variables` | list of entries | CI/CD variables. |
+| `webhooks` | list of entries | Webhooks. |
 | `subgroups` | mapping | Subgroups, by path below the group. |
 | `audit` | mapping | Checks that `audit` runs. |
 | `exclude` | list of texts | Project paths below the group to leave out. `*` matches within a segment, `**` across. |
@@ -299,6 +308,42 @@ use the YAML language server can read it from a first line such as:
 | `color` | text | `#RGB`, `#RRGGBB` or a CSS color name. |
 | `description` | text, at most 255 characters | Description. |
 | `renamed_from` | text | The former name, to rename that label instead of creating one. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
+
+### Entries of `variables`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `key` | text | Name of letters, digits and `_`. |
+| `environment` | text, at most 255 characters | Environment scope. Default `*`. |
+| `value_from` | text | Environment variable that holds the value where Kitsuform runs. |
+| `allow_empty` | `true`, `false` | Write an empty value when that variable is missing or empty. |
+| `masked` | `true`, `false` | Hide the value in job logs. |
+| `hidden` | `true`, `false` | Never show the value again. Only at creation. |
+| `protected` | `true`, `false` | Only for protected branches and tags. |
+| `raw` | `true`, `false` | Do not expand `$` in the value. |
+| `type` | `env_var`, `file` | How jobs receive it. |
+| `description` | text, at most 255 characters | Description. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
+
+### Entries of `webhooks`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `url` | text | The exact address, which identifies the webhook. |
+| `events` | list of `push`, `tag_push`, `merge_requests`, `issues`, `confidential_issues`, `notes`, `confidential_notes`, `pipelines`, `jobs`, `wiki_pages`, `deployments`, `feature_flags`, `releases`, `milestones`, `emoji`, `access_tokens` | The events that send it. A new webhook defaults to `push`. |
+| `branch_filter` | text | Branches whose push events are sent. |
+| `ssl_verification` | `true`, `false` | Verify the certificate of the receiver. |
+| `token_from` | text | Environment variable that holds the secret token. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
+
+### Entries of `deploy_keys`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `key` | text | The public key. |
+| `title` | text, at most 255 characters | Title, needed to add it. |
+| `can_push` | `true`, `false` | Write access to the repository. A new key defaults to `false`. |
 | `state` | `present`, `absent` | `absent` removes it. Default `present`. |
 
 <!-- keys:end -->

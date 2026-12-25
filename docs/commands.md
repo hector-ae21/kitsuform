@@ -28,7 +28,8 @@ Only `apply` changes anything in GitLab.
 | `--out <file>` | `plan` | Save the plan to a file. |
 | `--out <file>` | `init` | Write the policy to a file that does not exist yet. |
 | `--expires-in <minutes>` | `plan` | With `--out`: how long it is valid, 1 to 10080. Default 60. |
-| `--plan <file>` | `apply` | Apply a saved plan. Not with `--group`, `--project` or `--type`. |
+| `--plan <file>` | `apply` | Apply a saved plan. Not with `--group`, `--project`, `--type` or `--rotate-secrets`. |
+| `--rotate-secrets` | `plan`, `apply` | Also write hidden variables and webhook tokens, which cannot be compared. |
 | `--yes` | `apply` | Do not ask. |
 | `--allow-destructive` | `apply` | Also apply destructive changes. |
 
@@ -60,8 +61,8 @@ goes to each project, with `null` where a project has no value for a default. Se
 group and of its subgroups are written, and protected branches, protected tags and labels when
 the file can express them.
 
-Members, shared groups, CI/CD variables, webhooks and anything else that may hold a secret are
-never written. Left out too are texts and names that look like a secret: a GitLab token or
+Members, shared groups, CI/CD variables, webhooks, deploy keys and anything else that may hold a
+secret are never written. Left out too are texts and names that look like a secret: a GitLab token or
 session cookie, the token in use, a URL with a user part, and a URL with a credential in its
 query. A name that does is not repeated anywhere. A project with such a path means that no
 `defaults` are written, so that it is not managed. Characters that cannot be seen are written
@@ -81,7 +82,9 @@ file is never overwritten.
   either has a wildcard. Deleting a label is `destructive`: GitLab also removes it from issues
   and merge requests, and does not keep it. So is a change of an existing share, which removes it
   first. So is `ci.keep_latest_artifact: false`: the latest
-  artifacts then expire like the others and GitLab deletes them.
+  artifacts then expire like the others and GitLab deletes them. So are removing a variable, a
+  webhook or a deploy key, and writing over the value of a variable or the token of a webhook;
+  [variables, webhooks and deploy keys](secrets.md) says what else of them is `sensitive`.
 - **Blocked**: a difference that cannot be applied. `unavailable.setting` means GitLab did
   not return the setting. Most often the role of the token is too low (use `Maintainer`);
   otherwise the edition, tier or version of GitLab lacks it. `conflict.visibility` means the
@@ -92,7 +95,8 @@ file is never overwritten.
   label. `incomplete.rule` means a new branch protection lacks `push` or `merge`.
   `unknown.deploy-key` means a title that does not name exactly one deploy key with write
   access. A rule that holds users or groups on a side the policy declares is a
-  `conflict.access-levels` too.
+  `conflict.access-levels` too. Variables, webhooks and deploy keys add `missing.value`,
+  `conflict.hidden`, `conflict.masked`, `conflict.duplicate` and `conflict.shared-title`.
 - **Not read**: a project that could not be read.
 - **Skipped**: a project that is archived, marked for deletion or has `manage: false`.
 - **Excluded**: projects left out by `exclude`. Only their number is shown.
@@ -124,7 +128,7 @@ standard error.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "0.3.0",
+  "kitsuformVersion": "0.4.0",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,
@@ -165,8 +169,8 @@ standard error.
 - A group that failed has `error`, with `code` and `message`, instead of `result`. A
   failure of the whole run has `error` at the top and no groups.
 - `kind` is `group` or `project`, and `path` its full path.
-- A change of a member, share or label that exists, or of a new member or share, has
-  `subjectId`, the id of that user, group or label.
+- A change of a member, share, label, webhook or deploy key that exists, or of a new member or
+  share, has `subjectId`, the id of that user, group, label, webhook or key.
 - `scanned` counts the projects that were compared or checked, and `ignored` the bot members
   that are left alone.
 - `inspect config` adds `policy`, with each key, value, layer and place.

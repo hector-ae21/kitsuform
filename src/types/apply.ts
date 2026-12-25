@@ -49,6 +49,7 @@ export interface SavedPlan {
     readonly groups: readonly string[];
     readonly project?: string;
     readonly type?: string;
+    readonly rotateSecrets?: boolean;
   };
   readonly groups: readonly {
     readonly path: string;

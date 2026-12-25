@@ -35,6 +35,45 @@ export interface LabelRule {
   readonly state?: State;
 }
 
+/** A CI/CD variable. An attribute left out is not managed. */
+export interface VariableRule {
+  readonly key: string;
+  /** The environment scope; `*` when absent. */
+  readonly environment?: string;
+  /** The environment variable that holds the value, where Kitsuform runs. */
+  readonly value_from?: string;
+  /** Whether a missing or empty environment variable means an empty value. */
+  readonly allow_empty?: boolean;
+  readonly masked?: boolean;
+  /** Only decided when the variable is created. */
+  readonly hidden?: boolean;
+  readonly protected?: boolean;
+  readonly raw?: boolean;
+  readonly type?: 'env_var' | 'file';
+  readonly description?: string;
+  readonly state?: State;
+}
+
+/** A webhook, identified by its exact URL. A key left out is not managed. */
+export interface WebhookRule {
+  readonly url: string;
+  /** The events that send it; every other one is off. */
+  readonly events?: readonly string[];
+  readonly branch_filter?: string;
+  readonly ssl_verification?: boolean;
+  /** The environment variable that holds the secret token. */
+  readonly token_from?: string;
+  readonly state?: State;
+}
+
+/** A deploy key, identified by the fingerprint of its public key. */
+export interface DeployKeyRule {
+  readonly key: string;
+  readonly title?: string;
+  readonly can_push?: boolean;
+  readonly state?: State;
+}
+
 /** The levels of a member or of a shared group. */
 export type MemberLevel = 'guest' | 'planner' | 'reporter' | 'developer' | 'maintainer' | 'owner';
 
@@ -61,6 +100,9 @@ export interface ResourceLists {
   readonly protected_branches?: readonly BranchRule[];
   readonly protected_tags?: readonly TagRule[];
   readonly labels?: readonly LabelRule[];
+  readonly variables?: readonly VariableRule[];
+  readonly webhooks?: readonly WebhookRule[];
+  readonly deploy_keys?: readonly DeployKeyRule[];
 }
 
 /**
@@ -98,7 +140,7 @@ export interface GroupConfig {
   /** Full path of the group, as written. */
   readonly path: string;
   readonly audit: AuditRules;
-  /** What applies to the group itself: `settings`, `members` and `shared_with`. */
+  /** What applies to the group itself: `settings`, access, `variables` and `webhooks`. */
   readonly own: PolicyLayer;
   /** Keyed by the lowercase path below the group. */
   readonly subgroups: ReadonlyMap<string, SubgroupDeclaration>;

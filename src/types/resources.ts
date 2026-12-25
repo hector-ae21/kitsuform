@@ -50,6 +50,12 @@ export interface Planned<Data = unknown> {
    */
   readonly removal?: boolean;
   /**
+   * A family of resources that is written first in the same project, because it
+   * names what this change takes away. A removal is only made when nothing
+   * failed or was blocked in either family.
+   */
+  readonly after?: string;
+  /**
    * What must still be the same when it is written, besides `from` and `to`:
    * which object is changed, or parts of it those do not show.
    */

@@ -5,7 +5,7 @@ import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { canonical } from '../canonical.js';
 import { KitsuformError } from '../errors.js';
 import { readCapped } from '../files.js';
-import { escapeJson, quote, redact } from '../report/format.js';
+import { escapeJson, isConcealable, quote, redact } from '../report/format.js';
 import { planSchema } from '../report/schema.js';
 import type { BuiltPlan, Config, SavedPlan, Session } from '../types/index.js';
 import { version } from '../version.js';
@@ -27,6 +27,13 @@ function groupsOf(plan: BuiltPlan): SavedPlan['groups'] {
     changes: outcome.result?.changes ?? [],
     blocked: outcome.result?.blocked ?? [],
   }));
+}
+
+/** Whether a text of a value, at any depth, contains a secret. Keys are not looked at. */
+function holds(value: unknown, secret: string): boolean {
+  if (typeof value === 'string') return redact(value, [secret]) !== value;
+  if (typeof value !== 'object' || value === null) return false;
+  return Object.values(value).some((item) => holds(item, secret));
 }
 
 /** Whether every selected group and project could be read. */
@@ -54,6 +61,7 @@ export function savedPlanOf(plan: BuiltPlan, minutes: number, now: number): Save
       groups: [...(selectors.groups ?? [])],
       ...(selectors.project === undefined ? {} : { project: selectors.project }),
       ...(selectors.type === undefined ? {} : { type: selectors.type }),
+      ...(selectors.rotateSecrets ? { rotateSecrets: true } : {}),
     },
     groups: groupsOf(plan),
   };
@@ -61,17 +69,26 @@ export function savedPlanOf(plan: BuiltPlan, minutes: number, now: number): Save
 
 /**
  * Write a plan with mode `0600`. An existing path is only replaced when it is a
- * regular file, and a plan whose texts hold the token is not written.
+ * regular file, and a plan whose texts hold the token or a value read from the
+ * environment is not written.
  *
  * @throws KitsuformError when it cannot be written.
  */
-export function writeSavedPlan(path: string, plan: SavedPlan, token: string): void {
+export function writeSavedPlan(
+  path: string,
+  plan: SavedPlan,
+  token: string,
+  secrets: readonly string[] = [],
+): void {
   const refuse = (why: string): never => {
     throw new KitsuformError(`Cannot save the plan to ${quote(path)}: ${why}.`, 'plan.unwritable');
   };
   const content = escapeJson(`${JSON.stringify(plan, null, 2)}\n`);
   if (redact(content, [token]) !== content) {
     refuse('a text that GitLab or the policy holds contains the token. Remove it from there');
+  }
+  if (secrets.some((secret) => isConcealable(secret) && holds(plan, secret))) {
+    refuse('a text that GitLab or the policy holds contains a value read from the environment');
   }
   if (Buffer.byteLength(content) > MAX_BYTES) refuse('it is larger than 5 MB. Select fewer groups');
   if (lstatSync(path, { throwIfNoEntry: false })?.isFile() === false) {

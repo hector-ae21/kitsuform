@@ -186,6 +186,11 @@
                             "conflict.sharing-locked",
                             "incomplete.rule",
                             "unknown.deploy-key",
+                            "missing.value",
+                            "conflict.hidden",
+                            "conflict.masked",
+                            "conflict.duplicate",
+                            "conflict.shared-title",
                             "unknown.user",
                             "unknown.group"
                           ]

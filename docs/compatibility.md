@@ -16,9 +16,10 @@ with group tokens of the `read_api` scope: a Guest, Reporter or Developer token 
 settings, so everything under `ci` is reported as blocked, and a Guest gets even less. A
 Maintainer token gets every setting of a project.
 
-Changing the settings, members or shares of a group needs the `Owner` role.
+Changing the settings, members, shares or variables of a group needs the `Owner` role.
 
 ## Editions
 
 On Community Edition, `merge.merged_results_pipelines` and `merge.merge_trains` are not
-available.
+available, and neither are the webhooks of a group. CI/CD variables of groups and projects,
+with environment scopes, hidden variables included, work there.

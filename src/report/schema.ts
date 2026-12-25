@@ -107,7 +107,10 @@ export function planSchema(): Schema {
     expiresAt: text,
     configDigest: digest,
     sources: list(object({ file: text, sha256: digest })),
-    selectors: object({ groups: list(text), project: text, type: text }, ['project', 'type']),
+    selectors: object(
+      { groups: list(text), project: text, type: text, rotateSecrets: { type: 'boolean' } },
+      ['project', 'type', 'rotateSecrets'],
+    ),
     groups: list(
       object({ path: text, id: integer, changes: list(change), blocked: list(blocked) }),
     ),

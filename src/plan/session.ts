@@ -1,13 +1,11 @@
 /** Opening a checked connection: address, then token, then requests. */
 
+import { TOKEN_VARIABLES } from '../config/secrets.js';
 import { KitsuformError } from '../errors.js';
 import { resolveAddress } from '../gitlab/address.js';
 import { createClient } from '../gitlab/client.js';
 import { expiryWarning, readInstance, readToken } from '../gitlab/instance.js';
 import type { Address, ClientOptions, Connection, Session } from '../types/index.js';
-
-/** The variables that may hold the token, in order. */
-export const TOKEN_VARIABLES = ['KITSUFORM_TOKEN', 'GITLAB_TOKEN'];
 
 /** The usable token of a connection. */
 function tokenOf(
@@ -67,5 +65,5 @@ export async function openSession(
   const instance = await readInstance(reader);
   const warning = expiryWarning(token, (connection.now ?? Date.now)());
   const notes = warning ? [warning] : [];
-  return { host: address.base, reader, instance, token, client, notes };
+  return { host: address.base, env, reader, instance, token, client, notes };
 }

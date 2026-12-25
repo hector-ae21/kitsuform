@@ -10,6 +10,8 @@ export interface Selectors {
   readonly project?: string | undefined;
   /** Only the projects declared with this type. */
   readonly type?: string | undefined;
+  /** Also write the secrets that GitLab does not let be compared. */
+  readonly rotateSecrets?: boolean | undefined;
 }
 
 /** A project as the walk over a group finds it. */
@@ -37,6 +39,8 @@ export interface RunOptions extends Connection, Selectors {
 /** A checked connection, ready for requests. */
 export interface Session {
   readonly host: string;
+  /** Where the secrets the policy names are read from. */
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly reader: Reader;
   readonly instance: Instance;
   readonly token: TokenFacts;

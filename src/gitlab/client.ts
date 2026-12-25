@@ -3,7 +3,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { printable, redact } from '../report/format.js';
 import type { ClientOptions, GitLabErrorKind, Query, Reader, Writer } from '../types/index.js';
-import { GitLabError } from './errors.js';
+import { ALREADY_TAKEN, GitLabError } from './errors.js';
 
 /** Requests in flight at once when nothing says otherwise. */
 export const DEFAULT_CONCURRENCY = 4;
@@ -16,6 +16,14 @@ const RETRIED = new Set([429, 500, 502, 503, 504]);
 const PER_PAGE = 100;
 const MAX_PAGES = 10_000;
 const MESSAGE_CAP = 200;
+
+/** Paths whose answers may repeat a secret, so what GitLab says there is never quoted. */
+const SEALED = /\/(?:variables|hooks|deploy_keys)(?:\/|$)/;
+/** What GitLab may say there that is repeated, in words that hold nothing of it. */
+const SAFE_DETAILS: readonly (readonly [RegExp, string])[] = [
+  [/has already been taken/i, ALREADY_TAKEN],
+  [/is invalid/i, 'it says that a value is invalid'],
+];
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -47,9 +55,11 @@ function transport(options: ClientOptions) {
     detail?: string,
     status?: number,
   ): GitLabError => {
-    const extra = detail
-      ? `: ${printable(redact(detail, [options.token])).slice(0, MESSAGE_CAP)}`
-      : '';
+    const said =
+      detail && SEALED.test(path)
+        ? SAFE_DETAILS.find(([pattern]) => pattern.test(detail))?.[1]
+        : detail;
+    const extra = said ? `: ${printable(redact(said, [options.token])).slice(0, MESSAGE_CAP)}` : '';
     const code = status === undefined ? '' : ` (HTTP ${status})`;
     const message = `${method} ${printable(path)}${code}: ${REASONS[kind]}${extra}.`;
     return new GitLabError(kind, path, message, status);
@@ -222,7 +232,11 @@ export function createWriter(options: ClientOptions): Writer {
       }
       const { status, headers } = answer.response;
       if (status !== 429 || tries >= ATTEMPTS) return read(method, path, answer).body;
-      await sleep(retryAfter(headers) ?? backoff(tries));
+      const wait = retryAfter(headers) ?? backoff(tries);
+      options.waiting?.(
+        `GitLab is limiting requests. Waiting ${Math.ceil(wait / 1000)} seconds to send ${method} ${printable(path)} again.`,
+      );
+      await sleep(wait);
     }
   };
   const rest = (method: Method, path: string, body?: unknown, query?: Query) =>

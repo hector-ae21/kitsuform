@@ -1,8 +1,10 @@
 /** Checking parsed data against the shape of the file. */
 
 import { quote } from '../report/format.js';
+import { fingerprintOf } from '../resources/deploy-keys/public-key.js';
 import { normalizeColor } from '../resources/labels/colors.js';
 import type { Shape } from '../types/index.js';
+import { TOKEN_VARIABLES } from './secrets.js';
 
 /** A problem, and the keys that lead to it. */
 export interface Problem {
@@ -43,7 +45,7 @@ export function validate(
     }
     case 'list':
       if (!Array.isArray(value)) return expect(false, 'a list');
-      return [...validateEntries(shape, value, path), ...repeatedNames(value, path)];
+      return [...validateEntries(shape, value, path), ...repeated(shape, value, path)];
     case 'grant':
       return validateGrant(shape.levels, value, path, today);
     case 'boolean':
@@ -60,11 +62,19 @@ export function validate(
         typeof value === 'string' && shape.values.includes(value),
         `one of ${shape.values.join(', ')}`,
       );
-    case 'texts':
+    case 'texts': {
+      const { values } = shape;
+      if (values) {
+        return expect(
+          Array.isArray(value) && value.every((item) => values.includes(item as string)),
+          `a list of: ${values.join(', ')}`,
+        );
+      }
       return expect(
         Array.isArray(value) && value.every((item) => typeof item === 'string' && item !== ''),
         'a list of texts. Write numbers and true or false in quotes',
       );
+    }
     case 'object':
       if (!isMapping(value)) return expect(false, 'a mapping of keys to values');
       return Object.entries(value).flatMap(([key, held]) => {
@@ -118,7 +128,35 @@ const FORMATS = {
     holds: (text: string) => normalizeColor(text) !== undefined,
     what: '"#RGB", "#RRGGBB" or a CSS color name that GitLab knows',
   },
+  variable_key: {
+    holds: (text: string) => /^\w{1,255}$/.test(text),
+    what: 'a name of letters, digits and "_", of at most 255 characters',
+  },
+  env: {
+    holds: (text: string) =>
+      /^[A-Za-z_]\w*$/.test(text) && !TOKEN_VARIABLES.includes(text.toUpperCase()),
+    what: `the name of an environment variable other than ${TOKEN_VARIABLES.join(' and ')}, which hold the token of Kitsuform`,
+  },
+  url: {
+    holds: isWebhookUrl,
+    what: 'an http or https URL without spaces and without a user or a password',
+  },
+  ssh_key: {
+    holds: (text: string) => fingerprintOf(text) !== undefined,
+    what: 'one public SSH key, as in a ".pub" file. Never write a private key in the policy',
+  },
 };
+
+/** Whether a text is an address a webhook can have, written as it is sent. */
+function isWebhookUrl(text: string): boolean {
+  if (!/^https?:\/\/[^\s\\]+$/i.test(text) || /^[a-z]+:\/\/[^/?#]*@/i.test(text)) return false;
+  try {
+    const { username, password } = new URL(text);
+    return username === '' && password === '';
+  } catch {
+    return false;
+  }
+}
 
 /** The names a map takes as keys. None may change the address of a request. */
 const NAMES = {
@@ -178,6 +216,52 @@ function validateGrant(
 }
 
 type ListShape = Extract<Shape, { kind: 'list' }>;
+type Entry = Readonly<Record<string, unknown>>;
+
+/** What identifies the entries of a list, and which of them may not repeat. */
+interface Identity {
+  /** The first is required; an absent entry takes these and `state` only. */
+  readonly keys: readonly string[];
+  /** A key that would hold a secret, and the one to use instead. */
+  readonly clear?: readonly [string, string];
+  /** What one entry claims, so that no other may claim it too. */
+  readonly claims: (entry: Entry) => readonly { key: string; claim: string; message: string }[];
+}
+
+const text = (value: unknown): value is string => typeof value === 'string';
+
+const NAMED: Identity = {
+  keys: ['name'],
+  claims: (entry) =>
+    ['name', 'renamed_from'].flatMap((key) => {
+      const name = entry[key];
+      return text(name) ? [{ key, claim: name, message: `names ${quote(name)} twice` }] : [];
+    }),
+};
+
+const IDENTITIES: Readonly<Record<NonNullable<ListShape['entries']>, Identity>> = {
+  variable: {
+    keys: ['key', 'environment'],
+    clear: ['value', 'value_from'],
+    claims: ({ key, environment = '*' }) => {
+      if (!text(key) || !text(environment) || !FORMATS.variable_key.holds(key)) return [];
+      const message = `declares ${quote(key)} twice for the environment ${quote(environment)}`;
+      return [{ key: 'key', claim: `${key}@${environment}`, message }];
+    },
+  },
+  /** Two webhooks with one URL are a difference the plan reports, not a broken file. */
+  webhook: { keys: ['url'], clear: ['token', 'token_from'], claims: () => [] },
+  deploy_key: {
+    keys: ['key'],
+    claims: ({ key }) => {
+      const fingerprint = text(key) ? fingerprintOf(key) : undefined;
+      if (fingerprint === undefined) return [];
+      return [{ key: 'key', claim: fingerprint, message: 'lists one key twice' }];
+    },
+  },
+};
+
+const identityOf = ({ entries }: ListShape): Identity => (entries ? IDENTITIES[entries] : NAMED);
 
 /** Check each entry of a list: its keys, and what its state requires. */
 function validateEntries(
@@ -187,36 +271,50 @@ function validateEntries(
 ): Problem[] {
   return entries.flatMap((entry, index) => {
     const at = [...path, String(index)];
-    const problems = validate({ kind: 'object', fields: shape.fields }, entry, at);
+    const { keys, clear } = identityOf(shape);
+    const found = validate({ kind: 'object', fields: shape.fields }, entry, at);
 
-    if (!isMapping(entry)) return problems;
+    if (!isMapping(entry)) return found;
+    const written = clear !== undefined && Object.hasOwn(entry, clear[0]);
+    const problems = written ? found.filter(({ path }) => path.at(-1) !== clear[0]) : found;
+    if (written) {
+      const message = `${quote(at.join('.'))} must not hold "${clear[0]}": secrets are never written in the policy. Name the environment variable that holds it with "${clear[1]}"`;
+      problems.push({ path: [...at, clear[0]], message });
+    }
     const absent = entry['state'] === 'absent';
-    for (const key of ['name', ...(absent ? [] : shape.needs)]) {
+    for (const key of [...keys.slice(0, 1), ...(absent ? [] : shape.needs)]) {
       if (Object.hasOwn(entry, key)) continue;
       problems.push({ path: at, message: `${quote(at.join('.'))} needs "${key}"` });
     }
-    const extra = Object.keys(entry).filter((key) => key !== 'name' && key !== 'state');
+    const extra = Object.keys(entry).filter((key) => !keys.includes(key) && key !== 'state');
     if (absent && extra.length > 0) {
-      const message = `${quote(at.join('.'))} is "state: absent", so it takes only "name"`;
+      const only = keys.map((key) => `"${key}"`).join(' and ');
+      const message = `${quote(at.join('.'))} is "state: absent", so it takes only ${only}`;
       problems.push({ path: at, message });
+    }
+    if (entry['hidden'] === true && entry['masked'] === false) {
+      problems.push({ path: at, message: `${quote(at.join('.'))} is hidden, so it is masked` });
     }
     return problems;
   });
 }
 
-/** Two entries about one thing, by name or by former name. */
-function repeatedNames(entries: readonly unknown[], path: readonly string[]): Problem[] {
-  const seen = new Set<unknown>();
+/** Two entries about one thing. */
+function repeated(
+  shape: ListShape,
+  entries: readonly unknown[],
+  path: readonly string[],
+): Problem[] {
+  const seen = new Set<string>();
+  const { claims } = identityOf(shape);
   return entries.flatMap((entry, index) => {
     if (!isMapping(entry)) return [];
-    return ['name', 'renamed_from'].flatMap((key) => {
-      const name = entry[key];
-      if (typeof name !== 'string') return [];
-      const repeated = seen.has(name);
-      seen.add(name);
-      if (!repeated) return [];
+    return claims(entry).flatMap(({ key, claim, message }) => {
+      const again = seen.has(claim);
+      seen.add(claim);
+      if (!again) return [];
       const at = [...path, String(index), key];
-      return [{ path: at, message: `${quote(path.join('.'))} names ${quote(name)} twice` }];
+      return [{ path: at, message: `${quote(path.join('.'))} ${message}` }];
     });
   });
 }

@@ -6,6 +6,7 @@ import { printable, quote } from '../../report/format.js';
 import type {
   Blocked,
   BranchRule,
+  DeployKeyRule,
   Planned,
   Reader,
   ResourceAdapter,
@@ -15,6 +16,9 @@ import type {
   Writer,
 } from '../../types/index.js';
 import { blockedOf, changeOf } from '../change.js';
+import { deployKeyOf, listKeys } from '../deploy-keys/adapter.js';
+import type { DeployKey } from '../deploy-keys/adapter.js';
+import { fingerprintOf } from '../deploy-keys/public-key.js';
 import { LEVELS, allowing, levelName, sideOf, width } from '../levels.js';
 import type { Side } from '../levels.js';
 import { attempt } from '../write.js';
@@ -27,13 +31,6 @@ export interface Rule {
   readonly force: boolean;
   /** Set by a group, so a project cannot change it. */
   readonly inherited: boolean;
-}
-
-/** A deploy key of a project. */
-export interface DeployKey {
-  readonly id: number;
-  readonly title: string;
-  readonly canPush: boolean;
 }
 
 /** The rules of a project, and its deploy keys when a rule involves them. */
@@ -76,19 +73,6 @@ export async function listRules(reader: Reader, id: number): Promise<Rule[]> {
       merge: sideOf(body['merge_access_levels']),
       force: body['allow_force_push'] === true,
       inherited: body['inherited'] === true,
-    };
-  });
-}
-
-/** The deploy keys of a project. */
-export async function listKeys(reader: Reader, id: number): Promise<DeployKey[]> {
-  const path = `/projects/${id}/deploy_keys`;
-  return (await reader.getAll(path)).map((item) => {
-    const body = record(item, path);
-    return {
-      id: Number(body['id']),
-      title: String(body['title']),
-      canPush: body['can_push'] === true,
     };
   });
 }
@@ -172,6 +156,43 @@ function keyIds(
     ids.push(key.id);
   }
   return { ids };
+}
+
+/**
+ * The deploy keys a project will have once the policy was applied to them. A
+ * key that does not exist yet has a negative id.
+ */
+function keysToBe(keys: readonly DeployKey[], declared: readonly DeployKeyRule[]) {
+  const asked = new Map(declared.map((rule) => [fingerprintOf(rule.key) ?? '', rule]));
+  const stay = keys.flatMap((key) => {
+    const rule = asked.get(key.fingerprint);
+    if (rule?.state === 'absent') return [];
+    return [{ ...key, canPush: rule?.can_push ?? key.canPush }];
+  });
+  const added = [...asked]
+    .filter(
+      ([print, rule]) => rule.state !== 'absent' && !keys.some((k) => k.fingerprint === print),
+    )
+    .map(([print, rule], index) => ({
+      id: -1 - index,
+      title: rule.title ?? '',
+      canPush: rule.can_push ?? false,
+      fingerprint: print,
+    }));
+  return [...stay, ...added];
+}
+
+/** The changes of deploy keys that have to be made before a rule can name these. */
+function keyChanges(
+  path: string,
+  ids: readonly number[],
+  keys: readonly DeployKey[],
+  after: readonly DeployKey[],
+): string[] {
+  return after
+    .filter((key) => ids.includes(key.id))
+    .filter((key) => !keys.some((held) => held.id === key.id && held.canPush))
+    .map((key) => `${path}#${deployKeyOf(key.fingerprint)}`);
 }
 
 /** What the policy asks a rule to become, from what it is now. */
@@ -264,6 +285,8 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
     plan(target: Target, { rules, keys }) {
       const planned: Planned<BranchWrite>[] = [];
       const blocked: Blocked[] = [];
+      const future = keysToBe(keys, target.policy.deploy_keys ?? []);
+      const named = [...keys, ...future.filter((key) => key.id < 0)];
       for (const declared of target.policy.protected_branches ?? []) {
         const { name } = declared;
         const key = `${ruleFamily}.${name}`;
@@ -281,7 +304,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
           planned.push({ change, data: { name }, removal: true, identity: current });
           continue;
         }
-        const resolved = declared.deploy_keys && keyIds(declared.deploy_keys, keys);
+        const resolved = declared.deploy_keys && keyIds(declared.deploy_keys, future);
         if (resolved && 'problem' in resolved) {
           stop('unknown.deploy-key', resolved.problem);
           continue;
@@ -306,11 +329,12 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
               key,
               'update',
               formOf(current, keys),
-              formOf(after, keys),
+              formOf(after, named),
               riskOf(current, after),
             )
-          : changeOf(target, key, 'create', null, formOf(after, keys), creationRisk(after, rules));
-        planned.push({ change, data: { name, after } });
+          : changeOf(target, key, 'create', null, formOf(after, named), creationRisk(after, rules));
+        const needs = keyChanges(target.resource.fullPath, resolved?.ids ?? [], keys, future);
+        planned.push({ change, data: { name, after }, ...(needs.length > 0 ? { needs } : {}) });
       }
       planned.sort((left, right) => Number(!!left.removal) - Number(!!right.removal));
       return { planned, blocked };

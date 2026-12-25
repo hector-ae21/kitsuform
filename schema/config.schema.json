@@ -273,6 +273,137 @@
               "exact"
             ]
           },
+          "variables": {
+            "description": "CI/CD variables.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key"
+              ],
+              "properties": {
+                "key": {
+                  "description": "Name of letters, digits and `_`.",
+                  "type": "string"
+                },
+                "environment": {
+                  "description": "Environment scope. Default `*`.",
+                  "type": "string",
+                  "maxLength": 255,
+                  "not": {
+                    "enum": [
+                      ".",
+                      ".."
+                    ]
+                  }
+                },
+                "value_from": {
+                  "description": "Environment variable that holds the value where Kitsuform runs.",
+                  "type": "string"
+                },
+                "allow_empty": {
+                  "description": "Write an empty value when that variable is missing or empty.",
+                  "type": "boolean"
+                },
+                "masked": {
+                  "description": "Hide the value in job logs.",
+                  "type": "boolean"
+                },
+                "hidden": {
+                  "description": "Never show the value again. Only at creation.",
+                  "type": "boolean"
+                },
+                "protected": {
+                  "description": "Only for protected branches and tags.",
+                  "type": "boolean"
+                },
+                "raw": {
+                  "description": "Do not expand `$` in the value.",
+                  "type": "boolean"
+                },
+                "type": {
+                  "description": "How jobs receive it.",
+                  "enum": [
+                    "env_var",
+                    "file"
+                  ]
+                },
+                "description": {
+                  "description": "Description.",
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "state": {
+                  "description": "`absent` removes it. Default `present`.",
+                  "enum": [
+                    "present",
+                    "absent"
+                  ]
+                }
+              }
+            }
+          },
+          "webhooks": {
+            "description": "Webhooks.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "url"
+              ],
+              "properties": {
+                "url": {
+                  "description": "The exact address, which identifies the webhook.",
+                  "type": "string"
+                },
+                "events": {
+                  "description": "The events that send it. A new webhook defaults to `push`.",
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "push",
+                      "tag_push",
+                      "merge_requests",
+                      "issues",
+                      "confidential_issues",
+                      "notes",
+                      "confidential_notes",
+                      "pipelines",
+                      "jobs",
+                      "wiki_pages",
+                      "deployments",
+                      "feature_flags",
+                      "releases",
+                      "milestones",
+                      "emoji",
+                      "access_tokens"
+                    ]
+                  }
+                },
+                "branch_filter": {
+                  "description": "Branches whose push events are sent.",
+                  "type": "string"
+                },
+                "ssl_verification": {
+                  "description": "Verify the certificate of the receiver.",
+                  "type": "boolean"
+                },
+                "token_from": {
+                  "description": "Environment variable that holds the secret token.",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "`absent` removes it. Default `present`.",
+                  "enum": [
+                    "present",
+                    "absent"
+                  ]
+                }
+              }
+            }
+          },
           "subgroups": {
             "description": "Subgroups, by path below the group.",
             "type": "object",
@@ -524,6 +655,137 @@
                     "additive",
                     "exact"
                   ]
+                },
+                "variables": {
+                  "description": "CI/CD variables.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "key"
+                    ],
+                    "properties": {
+                      "key": {
+                        "description": "Name of letters, digits and `_`.",
+                        "type": "string"
+                      },
+                      "environment": {
+                        "description": "Environment scope. Default `*`.",
+                        "type": "string",
+                        "maxLength": 255,
+                        "not": {
+                          "enum": [
+                            ".",
+                            ".."
+                          ]
+                        }
+                      },
+                      "value_from": {
+                        "description": "Environment variable that holds the value where Kitsuform runs.",
+                        "type": "string"
+                      },
+                      "allow_empty": {
+                        "description": "Write an empty value when that variable is missing or empty.",
+                        "type": "boolean"
+                      },
+                      "masked": {
+                        "description": "Hide the value in job logs.",
+                        "type": "boolean"
+                      },
+                      "hidden": {
+                        "description": "Never show the value again. Only at creation.",
+                        "type": "boolean"
+                      },
+                      "protected": {
+                        "description": "Only for protected branches and tags.",
+                        "type": "boolean"
+                      },
+                      "raw": {
+                        "description": "Do not expand `$` in the value.",
+                        "type": "boolean"
+                      },
+                      "type": {
+                        "description": "How jobs receive it.",
+                        "enum": [
+                          "env_var",
+                          "file"
+                        ]
+                      },
+                      "description": {
+                        "description": "Description.",
+                        "type": "string",
+                        "maxLength": 255
+                      },
+                      "state": {
+                        "description": "`absent` removes it. Default `present`.",
+                        "enum": [
+                          "present",
+                          "absent"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "webhooks": {
+                  "description": "Webhooks.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "url"
+                    ],
+                    "properties": {
+                      "url": {
+                        "description": "The exact address, which identifies the webhook.",
+                        "type": "string"
+                      },
+                      "events": {
+                        "description": "The events that send it. A new webhook defaults to `push`.",
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "push",
+                            "tag_push",
+                            "merge_requests",
+                            "issues",
+                            "confidential_issues",
+                            "notes",
+                            "confidential_notes",
+                            "pipelines",
+                            "jobs",
+                            "wiki_pages",
+                            "deployments",
+                            "feature_flags",
+                            "releases",
+                            "milestones",
+                            "emoji",
+                            "access_tokens"
+                          ]
+                        }
+                      },
+                      "branch_filter": {
+                        "description": "Branches whose push events are sent.",
+                        "type": "string"
+                      },
+                      "ssl_verification": {
+                        "description": "Verify the certificate of the receiver.",
+                        "type": "boolean"
+                      },
+                      "token_from": {
+                        "description": "Environment variable that holds the secret token.",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "`absent` removes it. Default `present`.",
+                        "enum": [
+                          "present",
+                          "absent"
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1557,6 +1819,197 @@
                     "type": "null"
                   }
                 ]
+              },
+              "variables": {
+                "description": "CI/CD variables.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "key"
+                      ],
+                      "properties": {
+                        "key": {
+                          "description": "Name of letters, digits and `_`.",
+                          "type": "string"
+                        },
+                        "environment": {
+                          "description": "Environment scope. Default `*`.",
+                          "type": "string",
+                          "maxLength": 255,
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
+                        },
+                        "value_from": {
+                          "description": "Environment variable that holds the value where Kitsuform runs.",
+                          "type": "string"
+                        },
+                        "allow_empty": {
+                          "description": "Write an empty value when that variable is missing or empty.",
+                          "type": "boolean"
+                        },
+                        "masked": {
+                          "description": "Hide the value in job logs.",
+                          "type": "boolean"
+                        },
+                        "hidden": {
+                          "description": "Never show the value again. Only at creation.",
+                          "type": "boolean"
+                        },
+                        "protected": {
+                          "description": "Only for protected branches and tags.",
+                          "type": "boolean"
+                        },
+                        "raw": {
+                          "description": "Do not expand `$` in the value.",
+                          "type": "boolean"
+                        },
+                        "type": {
+                          "description": "How jobs receive it.",
+                          "enum": [
+                            "env_var",
+                            "file"
+                          ]
+                        },
+                        "description": {
+                          "description": "Description.",
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "webhooks": {
+                "description": "Webhooks.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "url": {
+                          "description": "The exact address, which identifies the webhook.",
+                          "type": "string"
+                        },
+                        "events": {
+                          "description": "The events that send it. A new webhook defaults to `push`.",
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "push",
+                              "tag_push",
+                              "merge_requests",
+                              "issues",
+                              "confidential_issues",
+                              "notes",
+                              "confidential_notes",
+                              "pipelines",
+                              "jobs",
+                              "wiki_pages",
+                              "deployments",
+                              "feature_flags",
+                              "releases",
+                              "milestones",
+                              "emoji",
+                              "access_tokens"
+                            ]
+                          }
+                        },
+                        "branch_filter": {
+                          "description": "Branches whose push events are sent.",
+                          "type": "string"
+                        },
+                        "ssl_verification": {
+                          "description": "Verify the certificate of the receiver.",
+                          "type": "boolean"
+                        },
+                        "token_from": {
+                          "description": "Environment variable that holds the secret token.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "deploy_keys": {
+                "description": "Deploy keys of the project.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "key"
+                      ],
+                      "properties": {
+                        "key": {
+                          "description": "The public key.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Title, needed to add it.",
+                          "type": "string",
+                          "maxLength": 255,
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
+                        },
+                        "can_push": {
+                          "description": "Write access to the repository. A new key defaults to `false`.",
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           },
@@ -2543,6 +2996,197 @@
                                 ".."
                               ]
                             }
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "variables": {
+                  "description": "CI/CD variables.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key"
+                        ],
+                        "properties": {
+                          "key": {
+                            "description": "Name of letters, digits and `_`.",
+                            "type": "string"
+                          },
+                          "environment": {
+                            "description": "Environment scope. Default `*`.",
+                            "type": "string",
+                            "maxLength": 255,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "value_from": {
+                            "description": "Environment variable that holds the value where Kitsuform runs.",
+                            "type": "string"
+                          },
+                          "allow_empty": {
+                            "description": "Write an empty value when that variable is missing or empty.",
+                            "type": "boolean"
+                          },
+                          "masked": {
+                            "description": "Hide the value in job logs.",
+                            "type": "boolean"
+                          },
+                          "hidden": {
+                            "description": "Never show the value again. Only at creation.",
+                            "type": "boolean"
+                          },
+                          "protected": {
+                            "description": "Only for protected branches and tags.",
+                            "type": "boolean"
+                          },
+                          "raw": {
+                            "description": "Do not expand `$` in the value.",
+                            "type": "boolean"
+                          },
+                          "type": {
+                            "description": "How jobs receive it.",
+                            "enum": [
+                              "env_var",
+                              "file"
+                            ]
+                          },
+                          "description": {
+                            "description": "Description.",
+                            "type": "string",
+                            "maxLength": 255
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "webhooks": {
+                  "description": "Webhooks.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "url"
+                        ],
+                        "properties": {
+                          "url": {
+                            "description": "The exact address, which identifies the webhook.",
+                            "type": "string"
+                          },
+                          "events": {
+                            "description": "The events that send it. A new webhook defaults to `push`.",
+                            "type": "array",
+                            "items": {
+                              "enum": [
+                                "push",
+                                "tag_push",
+                                "merge_requests",
+                                "issues",
+                                "confidential_issues",
+                                "notes",
+                                "confidential_notes",
+                                "pipelines",
+                                "jobs",
+                                "wiki_pages",
+                                "deployments",
+                                "feature_flags",
+                                "releases",
+                                "milestones",
+                                "emoji",
+                                "access_tokens"
+                              ]
+                            }
+                          },
+                          "branch_filter": {
+                            "description": "Branches whose push events are sent.",
+                            "type": "string"
+                          },
+                          "ssl_verification": {
+                            "description": "Verify the certificate of the receiver.",
+                            "type": "boolean"
+                          },
+                          "token_from": {
+                            "description": "Environment variable that holds the secret token.",
+                            "type": "string"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "deploy_keys": {
+                  "description": "Deploy keys of the project.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key"
+                        ],
+                        "properties": {
+                          "key": {
+                            "description": "The public key.",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Title, needed to add it.",
+                            "type": "string",
+                            "maxLength": 255,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "can_push": {
+                            "description": "Write access to the repository. A new key defaults to `false`.",
+                            "type": "boolean"
                           },
                           "state": {
                             "description": "`absent` removes it. Default `present`.",
@@ -3554,6 +4198,197 @@
                                 ".."
                               ]
                             }
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "variables": {
+                  "description": "CI/CD variables.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key"
+                        ],
+                        "properties": {
+                          "key": {
+                            "description": "Name of letters, digits and `_`.",
+                            "type": "string"
+                          },
+                          "environment": {
+                            "description": "Environment scope. Default `*`.",
+                            "type": "string",
+                            "maxLength": 255,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "value_from": {
+                            "description": "Environment variable that holds the value where Kitsuform runs.",
+                            "type": "string"
+                          },
+                          "allow_empty": {
+                            "description": "Write an empty value when that variable is missing or empty.",
+                            "type": "boolean"
+                          },
+                          "masked": {
+                            "description": "Hide the value in job logs.",
+                            "type": "boolean"
+                          },
+                          "hidden": {
+                            "description": "Never show the value again. Only at creation.",
+                            "type": "boolean"
+                          },
+                          "protected": {
+                            "description": "Only for protected branches and tags.",
+                            "type": "boolean"
+                          },
+                          "raw": {
+                            "description": "Do not expand `$` in the value.",
+                            "type": "boolean"
+                          },
+                          "type": {
+                            "description": "How jobs receive it.",
+                            "enum": [
+                              "env_var",
+                              "file"
+                            ]
+                          },
+                          "description": {
+                            "description": "Description.",
+                            "type": "string",
+                            "maxLength": 255
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "webhooks": {
+                  "description": "Webhooks.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "url"
+                        ],
+                        "properties": {
+                          "url": {
+                            "description": "The exact address, which identifies the webhook.",
+                            "type": "string"
+                          },
+                          "events": {
+                            "description": "The events that send it. A new webhook defaults to `push`.",
+                            "type": "array",
+                            "items": {
+                              "enum": [
+                                "push",
+                                "tag_push",
+                                "merge_requests",
+                                "issues",
+                                "confidential_issues",
+                                "notes",
+                                "confidential_notes",
+                                "pipelines",
+                                "jobs",
+                                "wiki_pages",
+                                "deployments",
+                                "feature_flags",
+                                "releases",
+                                "milestones",
+                                "emoji",
+                                "access_tokens"
+                              ]
+                            }
+                          },
+                          "branch_filter": {
+                            "description": "Branches whose push events are sent.",
+                            "type": "string"
+                          },
+                          "ssl_verification": {
+                            "description": "Verify the certificate of the receiver.",
+                            "type": "boolean"
+                          },
+                          "token_from": {
+                            "description": "Environment variable that holds the secret token.",
+                            "type": "string"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "deploy_keys": {
+                  "description": "Deploy keys of the project.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key"
+                        ],
+                        "properties": {
+                          "key": {
+                            "description": "The public key.",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Title, needed to add it.",
+                            "type": "string",
+                            "maxLength": 255,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "can_push": {
+                            "description": "Write access to the repository. A new key defaults to `false`.",
+                            "type": "boolean"
                           },
                           "state": {
                             "description": "`absent` removes it. Default `present`.",

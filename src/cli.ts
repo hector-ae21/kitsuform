@@ -11,8 +11,8 @@ import { runInspectConfig } from './commands/inspect-config.js';
 import { runInspectInstance } from './commands/inspect.js';
 import { runPlan } from './commands/plan.js';
 import { failureOf } from './exit.js';
-import { TOKEN_VARIABLES } from './plan/session.js';
-import { escapeJson, printableLines, redact } from './report/format.js';
+import { TOKEN_VARIABLES } from './config/secrets.js';
+import { escapeJson, isConcealable, printableLines, redact } from './report/format.js';
 import { groupLines, instanceLines, policyLines } from './report/text.js';
 import type {
   CliArguments,
@@ -43,16 +43,24 @@ const PROCESS: Runtime = {
 };
 
 /**
- * Run the command line. The token is removed from everything written.
+ * Run the command line. The token, and the values the policy reads from the
+ * environment, are removed from everything written.
  *
  * @param argv - Arguments after the program name.
  * @param runtime - Environment and output; the process by default.
  * @returns The exit code.
  */
 export async function main(argv: readonly string[], runtime: Runtime = PROCESS): Promise<number> {
-  const secrets = TOKEN_VARIABLES.map((name) => runtime.env[name]);
-  const out = (text: string): void => runtime.stdout(redact(text, secrets));
-  const err = (text: string): void => runtime.stderr(redact(text, secrets));
+  const tokens = TOKEN_VARIABLES.map((name) => runtime.env[name]);
+  const concealed: string[] = [];
+  const conceal = (values: readonly string[]): void => {
+    concealed.push(...values.filter(isConcealable));
+    /** A longer value goes first, so that no part of it is left by a shorter one. */
+    concealed.sort((left, right) => right.length - left.length);
+  };
+  const run: Runtime = { ...runtime, conceal };
+  const out = (text: string): void => runtime.stdout(redact(text, [...tokens, ...concealed]));
+  const err = (text: string): void => runtime.stderr(redact(text, [...tokens, ...concealed]));
 
   let json = asksForJson(argv);
   let command = typedCommand(argv);
@@ -71,9 +79,9 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
     command = Object.keys(COMMANDS).find((name) => name === args.command) ?? command;
     const name = args.command as CommandName;
     /** With JSON, standard output holds the one document, so the plan goes to the other. */
-    const gate = createGate(args, runtime, { show: json ? err : out, note: err });
+    const gate = createGate(args, run, { show: json ? err : out, note: err });
     result =
-      name === 'apply' ? await runApply(args, runtime, gate) : await RUNNERS[name](args, runtime);
+      name === 'apply' ? await runApply(args, run, gate, err) : await RUNNERS[name](args, run);
   } catch (error) {
     const { failure, exitCode } = failureOf(error);
     result = { host: null, exitCode, groups: [], notes: [], error: failure };
@@ -88,7 +96,10 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
       command,
       ...rest,
     };
-    out(escapeJson(JSON.stringify(document, null, 2)));
+    /** Values are removed inside each text, so that the document stays JSON. */
+    const clean = (_: string, value: unknown): unknown =>
+      typeof value === 'string' ? redact(value, concealed) : value;
+    runtime.stdout(redact(escapeJson(JSON.stringify(document, clean, 2)), tokens));
   } else if (result.error) {
     err(printableLines(result.error.message));
   } else if (result.instance) {

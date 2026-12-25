@@ -1,5 +1,8 @@
 import type { GitLabErrorKind } from '../types/index.js';
 
+/** What a refusal says when GitLab already holds what was to be added. */
+export const ALREADY_TAKEN = 'it says that it has already been taken';
+
 /** A request that GitLab did not answer with what was asked. */
 export class GitLabError extends Error {
   /**

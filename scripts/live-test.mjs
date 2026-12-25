@@ -5,7 +5,8 @@
  * named `kitsuform-live-<random>` and deletes it at the end. A second group, one
  * to share with and two users are made for the checks of groups and members, and
  * removed too; creating users needs a token of an administrator, and without one
- * those checks are left out. A host that is not
+ * those checks are left out. Variables, webhooks and deploy keys are checked in a
+ * third group. A host that is not
  * on the loopback also needs `--confirm <group path>`, the existing group under
  * which the test group is created. Exits 1 when a check fails.
  */
@@ -22,6 +23,15 @@ import { ALL_SETTINGS } from '../dist/config/shape.js';
 
 const DEPLOY_KEY = 'live deploy';
 const bin = fileURLToPath(new URL('../bin/kitsuform.js', import.meta.url));
+
+/** What only the environment of the runs holds, so that no output may hold it. */
+const secrets = {
+  LIVE_MASKED: `live-${randomBytes(12).toString('hex')}`,
+  LIVE_HIDDEN: `live-${randomBytes(12).toString('hex')}`,
+  LIVE_FILE: `live "${randomBytes(8).toString('hex')}"\r\n  second line \n`,
+  LIVE_HOOK: `live-${randomBytes(12).toString('hex')}`,
+  LIVE_PATH: `Live${randomBytes(12).toString('hex')}`,
+};
 
 /**
  * A value for every setting, away from what GitLab gives a new project, except
@@ -98,10 +108,11 @@ const name = `kitsuform-live-${randomBytes(4).toString('hex')}`;
 const groups = [];
 const users = [];
 try {
-  /** The two runs share nothing but the instance, so neither can hide a failure of the other. */
+  /** The runs share nothing but the instance, so neither can hide a failure of the other. */
   await Promise.all([
     attempt('projects', async () => test(await createGroup(name))),
     attempt('groups', async () => testGroups(await createGroup(`${name}-g`))),
+    attempt('secrets', async () => testSecrets(await createGroup(`${name}-s`))),
   ]);
 } finally {
   rmSync(directory, { recursive: true, force: true });
@@ -233,7 +244,7 @@ async function createProject(namespace, path) {
 /** Run the built CLI. */
 function command(argv) {
   const child = spawn(process.execPath, [bin, ...argv], {
-    env: { ...process.env, KITSUFORM_HOST: host, KITSUFORM_TOKEN: token },
+    env: { ...process.env, ...secrets, KITSUFORM_HOST: host, KITSUFORM_TOKEN: token },
   });
   const out = [];
   const err = [];
@@ -245,6 +256,12 @@ function command(argv) {
       const stdout = Buffer.concat(out).toString();
       const stderr = Buffer.concat(err).toString();
       if (`${stdout}${stderr}`.includes(token)) check('the output holds no token', false);
+      for (const [variable, secret] of Object.entries(secrets)) {
+        const forms = [secret.trim(), JSON.stringify(secret.trim()).slice(1, -1)];
+        if (forms.some((form) => `${stdout}${stderr}`.includes(form))) {
+          check(`the output holds no ${variable}`, false);
+        }
+      }
       resolve({ code, stdout, output: clean(`${stdout}${stderr}`) });
     });
   });
@@ -364,6 +381,105 @@ async function changedWhileAsking(project, path, updated) {
   );
   const [tag] = await api('GET', `/projects/${project}/protected_tags`);
   check('the changed tag rule is left as it was', tag.create_access_levels[0].access_level === 0);
+}
+
+/**
+ * Variables, webhooks and deploy keys. The policy files hold the names of
+ * environment variables and keys made here, and nothing GitLab answered.
+ */
+async function testSecrets({ id: groupId, full_path: path }) {
+  const { id } = await api('POST', '/projects', {
+    name: 'app',
+    path: 'app',
+    namespace_id: groupId,
+    visibility: 'private',
+    initialize_with_readme: true,
+  });
+  const hook = `https://hooks.example.com/services/${secrets.LIVE_PATH}?auth=${secrets.LIVE_HOOK}`;
+  const [oldKey, newKey] = [publicKey(), publicKey()];
+  const ci = (key) => ({ title: 'ci', key, can_push: true });
+  const variables = [
+    { key: 'MASKED', value_from: 'LIVE_MASKED', masked: true, protected: true },
+    { key: 'HIDDEN', value_from: 'LIVE_HIDDEN', hidden: true },
+    { key: 'FILE', value_from: 'LIVE_FILE', type: 'file', environment: 'production' },
+  ];
+  const declared = {
+    variables: [{ key: 'SHARED', value_from: 'LIVE_MASKED', environment: 'review/*' }],
+    defaults: {
+      variables,
+      webhooks: [{ url: hook, token_from: 'LIVE_HOOK', events: ['merge_requests', 'releases'] }],
+      deploy_keys: [ci(oldKey)],
+      protected_branches: [
+        { name: 'stable', push: 'no one', merge: 'maintainers', deploy_keys: ['ci'] },
+      ],
+    },
+  };
+  const first = groupFile('secrets.yml', path, declared);
+  await applies('variables, a webhook and a deploy key named by a branch are made', first);
+  await emptyPlan('the second plan of the secrets is empty', first);
+  const file = await api(
+    'GET',
+    `/projects/${id}/variables/FILE?filter[environment_scope]=production`,
+  );
+  check('a file keeps its line ends', file.value === secrets.LIVE_FILE);
+  const [made] = await api('GET', `/projects/${id}/hooks`);
+  check(
+    'the webhook has its token and its events',
+    made.token_present && made.merge_requests_events && !made.push_events,
+  );
+
+  await api('PUT', `/projects/${id}/variables/MASKED`, { value: 'changed-by-hand' });
+  await api('PUT', `/projects/${id}/hooks/${made.id}`, { url: hook, issues_events: true });
+  const drifted = await cli(['apply', '--config', first, '--yes']);
+  check(
+    'writing over a value changed by hand needs the flag',
+    drifted.code === 4 && drifted.result.outcomes.every((o) => o.status === 'blocked'),
+    drifted.output,
+  );
+  await applies('what was changed by hand is put back', first, ['--allow-destructive']);
+  await emptyPlan('the plan after putting it back is empty', first);
+  await applies('hidden values and tokens are rotated', first, [
+    '--allow-destructive',
+    '--rotate-secrets',
+  ]);
+
+  const replaced = groupFile('replaced.yml', path, {
+    variables: [{ key: 'SHARED', environment: 'review/*', state: 'absent' }],
+    defaults: {
+      ...declared.defaults,
+      variables: [variables[0], { key: 'HIDDEN', state: 'absent' }],
+      webhooks: [{ url: hook, state: 'absent' }],
+      deploy_keys: [ci(newKey), { key: oldKey, state: 'absent' }],
+    },
+  });
+  await applies('a key is replaced and the rest removed', replaced, ['--allow-destructive']);
+  await emptyPlan('the plan after the removals is empty', replaced);
+  const keys = await api('GET', `/projects/${id}/deploy_keys`);
+  const rules = await api('GET', `/projects/${id}/protected_branches`);
+  const stable = rules.find((rule) => rule.name === 'stable');
+  check(
+    'the branch names the new deploy key only',
+    keys.length === 1 &&
+      stable?.push_access_levels
+        .filter((entry) => entry.deploy_key_id)
+        .map((e) => e.deploy_key_id)
+        .join() === String(keys[0].id),
+  );
+
+  const written = join(directory, 'init-secrets.yml');
+  const exported = await command(['init', '--group', path, '--out', written]);
+  check('init leaves the families out', exported.code === 0, exported.output);
+  const shown = await cli(['inspect', 'config', '--config', first, '--project', `${path}/app`]);
+  check('inspect config answers', shown.code === 0, shown.output);
+
+  const grouped = groupFile('group-hooks.yml', path, { webhooks: [{ url: hook }] });
+  const planned = await cli(['plan', '--config', grouped]);
+  const blocked = planned.result.blocked.map((entry) => entry.code);
+  check(
+    'the webhook of a group is made or blocked for its tier',
+    blocked.join() === 'unavailable.setting' || planned.result.changes.length === 1,
+    planned.output,
+  );
 }
 
 /** Run every check. What this GitLab does not return cannot be set, so it is left out. */
