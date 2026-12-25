@@ -3,6 +3,7 @@
  * loader, the JSON schema and the reference tables are all derived from it.
  */
 
+import { WEBHOOK_EVENTS } from '../resources/webhooks/events.js';
 import type { MemberLevel, Setting, SettingShape, Shape } from '../types/index.js';
 
 const LEVEL_NAMES_LIST = ['no one', 'developers', 'maintainers', 'administrators'] as const;
@@ -301,6 +302,82 @@ export const LISTS = {
       state: STATE,
     },
   },
+  variables: {
+    kind: 'list',
+    doc: 'CI/CD variables.',
+    needs: [],
+    entries: 'variable',
+    fields: {
+      key: {
+        kind: 'text',
+        format: 'variable_key',
+        doc: 'Name of letters, digits and `_`.',
+      },
+      environment: {
+        kind: 'text',
+        format: 'name',
+        maxLength: 255,
+        doc: 'Environment scope. Default `*`.',
+      },
+      value_from: {
+        kind: 'text',
+        format: 'env',
+        doc: 'Environment variable that holds the value where Kitsuform runs.',
+      },
+      allow_empty: {
+        kind: 'boolean',
+        doc: 'Write an empty value when that variable is missing or empty.',
+      },
+      masked: { kind: 'boolean', doc: 'Hide the value in job logs.' },
+      hidden: { kind: 'boolean', doc: 'Never show the value again. Only at creation.' },
+      protected: { kind: 'boolean', doc: 'Only for protected branches and tags.' },
+      raw: { kind: 'boolean', doc: 'Do not expand `$` in the value.' },
+      type: { kind: 'choice', values: ['env_var', 'file'], doc: 'How jobs receive it.' },
+      description: { kind: 'text', maxLength: 255, doc: 'Description.' },
+      state: STATE,
+    },
+  },
+  webhooks: {
+    kind: 'list',
+    doc: 'Webhooks.',
+    needs: [],
+    entries: 'webhook',
+    fields: {
+      url: {
+        kind: 'text',
+        format: 'url',
+        doc: 'The exact address, which identifies the webhook.',
+      },
+      events: {
+        kind: 'texts',
+        values: Object.keys(WEBHOOK_EVENTS),
+        doc: 'The events that send it. A new webhook defaults to `push`.',
+      },
+      branch_filter: { kind: 'text', doc: 'Branches whose push events are sent.' },
+      ssl_verification: { kind: 'boolean', doc: 'Verify the certificate of the receiver.' },
+      token_from: {
+        kind: 'text',
+        format: 'env',
+        doc: 'Environment variable that holds the secret token.',
+      },
+      state: STATE,
+    },
+  },
+  deploy_keys: {
+    kind: 'list',
+    doc: 'Deploy keys of the project.',
+    needs: ['title'],
+    entries: 'deploy_key',
+    fields: {
+      key: { kind: 'text', format: 'ssh_key', doc: 'The public key.' },
+      title: { kind: 'text', format: 'name', maxLength: 255, doc: 'Title, needed to add it.' },
+      can_push: {
+        kind: 'boolean',
+        doc: 'Write access to the repository. A new key defaults to `false`.',
+      },
+      state: STATE,
+    },
+  },
 } as const satisfies Readonly<Record<string, Shape>>;
 
 const GRANT: Shape = {
@@ -349,6 +426,8 @@ const GROUP_POLICY_FIELDS: Readonly<Record<string, Shape>> = {
     ),
   },
   ...ACCESS_FIELDS,
+  variables: LISTS.variables,
+  webhooks: LISTS.webhooks,
 };
 
 /** The sections and lists of a project layer. Settings and lists accept `null`. */

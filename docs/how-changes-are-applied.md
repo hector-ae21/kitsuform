@@ -12,8 +12,8 @@ changes of that group is made.
 
 For each declared group:
 
-1. The group and then its subgroups, from the top down: settings, members and shares, and then
-   a wider visibility, only when all of that was applied.
+1. The group and then its subgroups, from the top down: settings, variables, webhooks, members
+   and shares, and then a wider visibility, only when all of that was applied.
 2. The projects.
 3. Visibility that becomes narrower, from the bottom up.
 
@@ -32,12 +32,16 @@ In each project:
 
 1. The settings, in one request. A visibility that becomes wider waits until the end.
 2. The default branch, in its own request.
-3. Protected branches.
-4. Protected tags.
-5. Labels.
-6. Members.
-7. Shared groups.
-8. A wider visibility, only when everything else in the project was applied. Otherwise it is
+3. Deploy keys that are added or given write access.
+4. Protected branches.
+5. Protected tags.
+6. Labels.
+7. CI/CD variables.
+8. Webhooks.
+9. Members.
+10. Shared groups.
+11. Write access taken from deploy keys, and keys that are removed.
+12. A wider visibility, only when everything else in the project was applied. Otherwise it is
    reported as `blocked.prerequisite`.
 
 Among protected branches, and among protected tags, rules are created and updated first. A rule
@@ -112,7 +116,8 @@ kitsuform apply --plan plan.json
 
 The file holds the version of Kitsuform, the address, the user of the token, a digest of the
 policy, the selectors, each change with its values before and after, and each blocked
-difference. It never holds the token: a plan whose texts contain it is not saved. The values and
+difference. It never holds the token or a [secret](secrets.md): a plan whose texts contain one
+is not saved. The values and
 messages come from the policy and from GitLab, and Kitsuform cannot know whether somebody wrote
 another secret in them, such as in a description. On Linux and macOS only its owner can read the
 file; Windows ignores that, so keep it in a folder only you can read. It follows

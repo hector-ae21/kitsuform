@@ -36,6 +36,12 @@ export const OPTIONS: Readonly<
   plan: { value: '<file>', help: 'Apply this saved plan, if GitLab still gives the same one' },
   yes: { help: 'Apply without asking' },
   'allow-destructive': { help: 'Also apply changes that remove what GitLab does not keep' },
+  'allow-missing-values': {
+    help: 'Do not compare values whose environment variable is absent; not with --out',
+  },
+  'rotate-secrets': {
+    help: 'Also write hidden variables and webhook tokens, which cannot be compared',
+  },
   help: { short: '-h', help: 'Show this help' },
   version: { short: '-v', help: 'Show the version' },
 };
@@ -56,11 +62,11 @@ export const COMMANDS: Readonly<
 > = {
   plan: {
     help: 'Show what differs from the policy',
-    options: [...READ_OPTIONS, 'out', 'expires-in'],
+    options: [...READ_OPTIONS, 'rotate-secrets', 'allow-missing-values', 'out', 'expires-in'],
   },
   apply: {
     help: 'Plan, ask, change GitLab and read it back',
-    options: [...READ_OPTIONS, 'plan', 'yes', 'allow-destructive'],
+    options: [...READ_OPTIONS, 'rotate-secrets', 'plan', 'yes', 'allow-destructive'],
   },
   audit: { help: 'Report projects that miss the audit rules', options: READ_OPTIONS },
   'config validate': {
@@ -177,11 +183,17 @@ export function parseArguments(argv: readonly string[]): CliArguments {
   }
 
   if (values.has('plan')) {
-    const chosen = (['group', 'project', 'type'] as const).filter((name) => values.has(name));
+    const chosen = (['group', 'project', 'type', 'rotate-secrets'] as const).filter((name) =>
+      values.has(name),
+    );
     if (chosen.length > 0) {
       const listed = chosen.map((name) => `--${name}`).join(', ');
       throw usage(`A saved plan has its own selection, so it takes no ${listed}.`, 'unused-option');
     }
+  }
+  if (values.has('allow-missing-values') && values.has('out')) {
+    const message = 'A plan with values that were not compared cannot be saved, so no --out.';
+    throw usage(message, 'unused-option');
   }
   if (values.has('expires-in') && !values.has('out')) {
     throw usage('--expires-in is only used with --out.', 'unused-option');
@@ -225,6 +237,8 @@ export function parseArguments(argv: readonly string[]): CliArguments {
     format,
     yes: values.has('yes'),
     allowDestructive: values.has('allow-destructive'),
+    rotateSecrets: values.has('rotate-secrets'),
+    allowMissingValues: values.has('allow-missing-values'),
     ...(out === undefined ? {} : { out }),
     ...(plan === undefined ? {} : { plan }),
     ...(expiresIn === undefined ? {} : { expiresIn }),

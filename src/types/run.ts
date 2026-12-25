@@ -10,6 +10,13 @@ export interface Selectors {
   readonly project?: string | undefined;
   /** Only the projects declared with this type. */
   readonly type?: string | undefined;
+  /** Also write the secrets that GitLab does not let be compared. */
+  readonly rotateSecrets?: boolean | undefined;
+  /**
+   * Plan without the values whose environment variables are absent. Such a plan
+   * is not meant to be saved or applied.
+   */
+  readonly allowMissingValues?: boolean | undefined;
 }
 
 /** A project as the walk over a group finds it. */
@@ -27,6 +34,8 @@ export interface Connection {
   readonly concurrency?: number | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly now?: (() => number) | undefined;
+  /** Values to remove from errors; the run adds those the policy reads. */
+  readonly secrets?: string[] | undefined;
 }
 
 /** What `planGroups` needs. */
@@ -37,6 +46,10 @@ export interface RunOptions extends Connection, Selectors {
 /** A checked connection, ready for requests. */
 export interface Session {
   readonly host: string;
+  /** Where the secrets the policy names are read from. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Values the run read from the environment, which errors never repeat. */
+  readonly secrets: string[];
   readonly reader: Reader;
   readonly instance: Instance;
   readonly token: TokenFacts;

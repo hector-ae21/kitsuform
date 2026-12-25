@@ -23,13 +23,16 @@ function unreadExit(exitCode: ExitCode, result: PlanResult): ExitCode {
 /**
  * Apply what was decided, project after project. Every planned change ends in
  * exactly one outcome.
+ *
+ * @param waiting - Told when a write has to wait for GitLab.
  */
 export async function executePlan(
   plan: BuiltPlan,
   decision: Decision,
+  waiting?: (message: string) => void,
 ): Promise<GroupOutcome<ApplyResult>[]> {
   const { reader, client, instance } = plan.session;
-  const writer = createWriter(client);
+  const writer = createWriter(waiting ? { ...client, waiting } : client);
 
   const execute = async (built: BuiltGroup): Promise<GroupOutcome<ApplyResult>> => {
     const { group, result, error, exitCode } = built.outcome;

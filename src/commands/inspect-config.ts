@@ -1,8 +1,10 @@
 import { loadConfig } from '../config/load.js';
 import { isExcluded, resolveGroupPolicy, resolvePolicy } from '../config/resolve.js';
+import { secretsOf, shownSource } from '../config/secrets.js';
 import { LISTS } from '../config/shape.js';
 import { KitsuformError } from '../errors.js';
 import { quote } from '../report/format.js';
+import { shownUrl } from '../resources/webhooks/url.js';
 import type {
   CliArguments,
   CommandResult,
@@ -32,6 +34,21 @@ function layerOf([first, second]: readonly string[]): string {
   return named ? `${first}.${second ?? ''}` : 'group';
 }
 
+/** A list as written, with the URLs of webhooks shown as reports show them. */
+function shownList(family: keyof ResourceLists, policy: ResolvedPolicy): unknown {
+  if (family === 'variables') {
+    return policy.variables?.map((rule) =>
+      rule.value_from === undefined ? rule : { ...rule, value_from: shownSource(rule.value_from) },
+    );
+  }
+  if (family !== 'webhooks') return policy[family];
+  return policy.webhooks?.map((rule) => ({
+    ...rule,
+    url: shownUrl(rule.url),
+    ...(rule.token_from === undefined ? {} : { token_from: shownSource(rule.token_from) }),
+  }));
+}
+
 /** Every managed key of a resolved policy, with where it was written. */
 function entriesOf(config: Config, group: GroupConfig, policy: ResolvedPolicy): PolicyEntry[] {
   const entry = (key: string, value: unknown): PolicyEntry => {
@@ -40,7 +57,7 @@ function entriesOf(config: Config, group: GroupConfig, policy: ResolvedPolicy): 
     return { key, value, layer: layerOf(origin), at };
   };
   const lists = (Object.keys(LISTS) as (keyof ResourceLists)[]).flatMap((family) =>
-    policy[family] === undefined ? [] : [entry(family, policy[family])],
+    policy[family] === undefined ? [] : [entry(family, shownList(family, policy))],
   );
   const access = (['members', 'shared_with'] as const).flatMap((family) => {
     const mode = `${family}_mode`;
@@ -57,7 +74,11 @@ function entriesOf(config: Config, group: GroupConfig, policy: ResolvedPolicy): 
   return [...settings, ...lists, ...access];
 }
 
-function reportOf(config: Config, args: CliArguments): PolicyReport {
+function reportOf(config: Config, args: CliArguments, runtime: Runtime): PolicyReport {
+  const conceal = (policy: ResolvedPolicy): ResolvedPolicy => {
+    runtime.secrets?.push(...secretsOf(policy, runtime.env).values);
+    return policy;
+  };
   const wanted = args.project ?? args.groups[0] ?? '';
   const place = placeOf(config, wanted);
   if (args.project !== undefined) {
@@ -68,7 +89,7 @@ function reportOf(config: Config, args: CliArguments): PolicyReport {
       );
     }
     const { group, below } = place;
-    const policy = resolvePolicy(group, below);
+    const policy = conceal(resolvePolicy(group, below));
     return {
       kind: 'project',
       path: wanted,
@@ -91,7 +112,7 @@ function reportOf(config: Config, args: CliArguments): PolicyReport {
     path: wanted,
     group: group.path,
     managed: true,
-    entries: policy ? entriesOf(config, group, policy) : [],
+    entries: policy ? entriesOf(config, group, conceal(policy)) : [],
   };
 }
 
@@ -104,5 +125,11 @@ export async function runInspectConfig(
   runtime: Runtime,
 ): Promise<CommandResult> {
   const config = loadConfig(args.config, (runtime.now ?? Date.now)());
-  return { host: null, exitCode: 0, groups: [], notes: [], policy: reportOf(config, args) };
+  return {
+    host: null,
+    exitCode: 0,
+    groups: [],
+    notes: [],
+    policy: reportOf(config, args, runtime),
+  };
 }

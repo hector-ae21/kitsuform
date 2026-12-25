@@ -148,7 +148,8 @@ export function resolveGroupPolicy(group: GroupConfig, path = ''): ResolvedPolic
   if (!layer) return undefined;
   const combined = combine([layer]);
   const known = ALL_GROUP_SETTINGS.some((setting) => combined.settings.has(setting.key));
-  if (!known && !combined.members && !combined.shared_with) return undefined;
+  const listed = combined.variables?.length || combined.webhooks?.length;
+  if (!known && !listed && !combined.members && !combined.shared_with) return undefined;
   return { ...combined, manage: true };
 }
 

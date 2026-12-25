@@ -5,6 +5,7 @@ import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { canonical } from '../canonical.js';
 import { KitsuformError } from '../errors.js';
 import { readCapped } from '../files.js';
+import { concealIn } from '../report/conceal.js';
 import { escapeJson, quote, redact } from '../report/format.js';
 import { planSchema } from '../report/schema.js';
 import type { BuiltPlan, Config, SavedPlan, Session } from '../types/index.js';
@@ -54,6 +55,7 @@ export function savedPlanOf(plan: BuiltPlan, minutes: number, now: number): Save
       groups: [...(selectors.groups ?? [])],
       ...(selectors.project === undefined ? {} : { project: selectors.project }),
       ...(selectors.type === undefined ? {} : { type: selectors.type }),
+      ...(selectors.rotateSecrets ? { rotateSecrets: true } : {}),
     },
     groups: groupsOf(plan),
   };
@@ -61,17 +63,26 @@ export function savedPlanOf(plan: BuiltPlan, minutes: number, now: number): Save
 
 /**
  * Write a plan with mode `0600`. An existing path is only replaced when it is a
- * regular file, and a plan whose texts hold the token is not written.
+ * regular file, and a plan whose texts hold the token or a value read from the
+ * environment is not written.
  *
  * @throws KitsuformError when it cannot be written.
  */
-export function writeSavedPlan(path: string, plan: SavedPlan, token: string): void {
+export function writeSavedPlan(
+  path: string,
+  plan: SavedPlan,
+  token: string,
+  secrets: readonly string[] = [],
+): void {
   const refuse = (why: string): never => {
     throw new KitsuformError(`Cannot save the plan to ${quote(path)}: ${why}.`, 'plan.unwritable');
   };
   const content = escapeJson(`${JSON.stringify(plan, null, 2)}\n`);
   if (redact(content, [token]) !== content) {
     refuse('a text that GitLab or the policy holds contains the token. Remove it from there');
+  }
+  if (canonical(concealIn(plan, secrets)) !== canonical(plan)) {
+    refuse('a text that GitLab or the policy holds contains a value read from the environment');
   }
   if (Buffer.byteLength(content) > MAX_BYTES) refuse('it is larger than 5 MB. Select fewer groups');
   if (lstatSync(path, { throwIfNoEntry: false })?.isFile() === false) {

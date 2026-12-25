@@ -38,7 +38,10 @@ function schemaOf(shape: Shape): Record<string, unknown> {
     case 'choice':
       return nullable({ enum: shape.values });
     case 'texts':
-      return nullable({ type: 'array', items: { type: 'string', minLength: 1 } });
+      return nullable({
+        type: 'array',
+        items: shape.values ? { enum: shape.values } : { type: 'string', minLength: 1 },
+      });
     case 'grant':
       return nullable({
         anyOf: [
@@ -60,7 +63,9 @@ function schemaOf(shape: Shape): Record<string, unknown> {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['name'],
+          required: [
+            shape.entries === undefined ? 'name' : shape.entries === 'webhook' ? 'url' : 'key',
+          ],
           properties: Object.fromEntries(
             Object.entries(shape.fields).map(([key, field]) => [key, schemaOf(field)]),
           ),

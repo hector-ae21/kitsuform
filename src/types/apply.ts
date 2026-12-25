@@ -15,6 +15,7 @@ export interface TargetPlan {
   readonly parts: readonly PlannedPart[];
   readonly blocked: readonly Blocked[];
   readonly ignored: readonly number[];
+  readonly notCompared: number;
 }
 
 /** One group of a built plan. */
@@ -33,6 +34,8 @@ export interface BuiltPlan {
   readonly config: Config;
   readonly selectors: Selectors;
   readonly groups: readonly BuiltGroup[];
+  /** Warnings about the secrets of the run. */
+  readonly notes: readonly string[];
 }
 
 /** A plan saved to a file, to be applied later. */
@@ -49,6 +52,7 @@ export interface SavedPlan {
     readonly groups: readonly string[];
     readonly project?: string;
     readonly type?: string;
+    readonly rotateSecrets?: boolean;
   };
   readonly groups: readonly {
     readonly path: string;
