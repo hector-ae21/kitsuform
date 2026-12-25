@@ -1,3 +1,1 @@
-reference/*.json text eol=lf
-reference/SHA256SUMS text eol=lf
-test/golden/** text eol=lf
+schema/*.json text eol=lf

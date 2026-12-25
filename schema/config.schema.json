@@ -1,0 +1,2204 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Kitsuform policy file",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "Version of the format. Required in every file.",
+      "const": 1
+    },
+    "host": {
+      "description": "The instance this policy is for. It is checked, never used as the address.",
+      "type": "string",
+      "minLength": 1
+    },
+    "imports": {
+      "description": "Files merged before this one, relative to this file.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "groups": {
+      "description": "Groups, by full path. Subgroups are included.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "audit": {
+            "description": "Checks that `audit` runs.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "require_description": {
+                "description": "Report projects without a description.",
+                "type": "boolean"
+              },
+              "require_topics": {
+                "description": "Report projects without topics.",
+                "type": "boolean"
+              },
+              "require_type": {
+                "description": "Report projects that the file gives no type.",
+                "type": "boolean"
+              },
+              "max_topics": {
+                "description": "Report projects with more topics than this.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            }
+          },
+          "exclude": {
+            "description": "Project paths below the group to leave out. `*` matches within a segment, `**` across.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "defaults": {
+            "description": "Settings of every project of the group.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "general": {
+                "description": "The general settings.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "description": "Description of the project.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "visibility": {
+                    "description": "Who can see the project.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "private",
+                          "internal",
+                          "public"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "topics": {
+                    "description": "Topics. Order and repeats that differ only in case are ignored.",
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "default_branch": {
+                    "description": "Default branch.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lfs": {
+                    "description": "Git LFS.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "request_access": {
+                    "description": "Users can request access.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "service_desk": {
+                    "description": "Service Desk.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "emails": {
+                    "description": "Email notifications.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "features": {
+                "description": "The features settings.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "issues": {
+                    "description": "Issues.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "merge_requests": {
+                    "description": "Merge requests.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "forks": {
+                    "description": "Forks.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "repository": {
+                    "description": "Repository.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "wiki": {
+                    "description": "Wiki.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "snippets": {
+                    "description": "Snippets.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ci_cd": {
+                    "description": "CI/CD.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "container_registry": {
+                    "description": "Container registry.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "analytics": {
+                    "description": "Analytics.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "releases": {
+                    "description": "Releases.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "environments": {
+                    "description": "Environments.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "feature_flags": {
+                    "description": "Feature flags.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "infrastructure": {
+                    "description": "Infrastructure.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monitor": {
+                    "description": "Monitor.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "model_experiments": {
+                    "description": "Model experiments.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "model_registry": {
+                    "description": "Model registry.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "security_and_compliance": {
+                    "description": "Security and compliance.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pages": {
+                    "description": "Pages.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "disabled",
+                          "private",
+                          "enabled",
+                          "public"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "merge": {
+                "description": "The merge settings.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "method": {
+                    "description": "Merge method.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "merge",
+                          "rebase_merge",
+                          "ff"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "squash": {
+                    "description": "Squash commits when merging.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "never",
+                          "always",
+                          "default_on",
+                          "default_off"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "delete_source_branch": {
+                    "description": "Delete the source branch by default.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pipelines_must_succeed": {
+                    "description": "Merge only if the pipeline succeeds.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "skipped_pipelines_succeed": {
+                    "description": "A skipped pipeline counts as successful.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "threads_must_be_resolved": {
+                    "description": "Merge only if all threads are resolved.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resolve_outdated_threads": {
+                    "description": "Resolve threads on lines that a push changed.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "show_create_link": {
+                    "description": "Show the link to create a merge request after a push.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "merge_commit_template": {
+                    "description": "Template of merge commit messages.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "squash_commit_template": {
+                    "description": "Template of squash commit messages.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "suggestion_commit_message": {
+                    "description": "Commit message of applied suggestions.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "merged_results_pipelines": {
+                    "description": "Merged results pipelines.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "merge_trains": {
+                    "description": "Merge trains.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "ci": {
+                "description": "The ci settings.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "config_path": {
+                    "description": "Path of the CI/CD configuration file.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "git_strategy": {
+                    "description": "How jobs get the code.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "fetch",
+                          "clone"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "git_depth": {
+                    "description": "Depth of the clone; 0 is unlimited.",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "timeout": {
+                    "description": "Job timeout in seconds.",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 600,
+                        "maximum": 2592000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "public_jobs": {
+                    "description": "Job logs and artifacts are visible without membership.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "shared_runners": {
+                    "description": "Instance runners.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "group_runners": {
+                    "description": "Group runners.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "auto_cancel_pending_pipelines": {
+                    "description": "Cancel redundant pending pipelines.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "prevent_outdated_deployments": {
+                    "description": "Prevent outdated deployment jobs.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "allow_rollback_deployments": {
+                    "description": "Allow job retries for rollbacks.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "separated_caches": {
+                    "description": "Separate caches for protected branches.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "keep_latest_artifact": {
+                    "description": "Keep the latest artifacts.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "auto_devops": {
+                    "description": "Auto DevOps.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "types": {
+            "description": "Named sets of settings.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "general": {
+                  "description": "The general settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "description": "Description of the project.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "visibility": {
+                      "description": "Who can see the project.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "private",
+                            "internal",
+                            "public"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "topics": {
+                      "description": "Topics. Order and repeats that differ only in case are ignored.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "default_branch": {
+                      "description": "Default branch.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lfs": {
+                      "description": "Git LFS.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "request_access": {
+                      "description": "Users can request access.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "service_desk": {
+                      "description": "Service Desk.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "emails": {
+                      "description": "Email notifications.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "features": {
+                  "description": "The features settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "issues": {
+                      "description": "Issues.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merge_requests": {
+                      "description": "Merge requests.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "forks": {
+                      "description": "Forks.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "repository": {
+                      "description": "Repository.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "wiki": {
+                      "description": "Wiki.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "snippets": {
+                      "description": "Snippets.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ci_cd": {
+                      "description": "CI/CD.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "container_registry": {
+                      "description": "Container registry.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "analytics": {
+                      "description": "Analytics.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "releases": {
+                      "description": "Releases.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "environments": {
+                      "description": "Environments.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "feature_flags": {
+                      "description": "Feature flags.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "infrastructure": {
+                      "description": "Infrastructure.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monitor": {
+                      "description": "Monitor.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "model_experiments": {
+                      "description": "Model experiments.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "model_registry": {
+                      "description": "Model registry.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "security_and_compliance": {
+                      "description": "Security and compliance.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pages": {
+                      "description": "Pages.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled",
+                            "public"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "merge": {
+                  "description": "The merge settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "method": {
+                      "description": "Merge method.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "merge",
+                            "rebase_merge",
+                            "ff"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "squash": {
+                      "description": "Squash commits when merging.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "never",
+                            "always",
+                            "default_on",
+                            "default_off"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "delete_source_branch": {
+                      "description": "Delete the source branch by default.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pipelines_must_succeed": {
+                      "description": "Merge only if the pipeline succeeds.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "skipped_pipelines_succeed": {
+                      "description": "A skipped pipeline counts as successful.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "threads_must_be_resolved": {
+                      "description": "Merge only if all threads are resolved.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resolve_outdated_threads": {
+                      "description": "Resolve threads on lines that a push changed.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "show_create_link": {
+                      "description": "Show the link to create a merge request after a push.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merge_commit_template": {
+                      "description": "Template of merge commit messages.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "squash_commit_template": {
+                      "description": "Template of squash commit messages.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "suggestion_commit_message": {
+                      "description": "Commit message of applied suggestions.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merged_results_pipelines": {
+                      "description": "Merged results pipelines.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merge_trains": {
+                      "description": "Merge trains.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "ci": {
+                  "description": "The ci settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "config_path": {
+                      "description": "Path of the CI/CD configuration file.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "git_strategy": {
+                      "description": "How jobs get the code.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "fetch",
+                            "clone"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "git_depth": {
+                      "description": "Depth of the clone; 0 is unlimited.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "timeout": {
+                      "description": "Job timeout in seconds.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 600,
+                          "maximum": 2592000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "public_jobs": {
+                      "description": "Job logs and artifacts are visible without membership.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "shared_runners": {
+                      "description": "Instance runners.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "group_runners": {
+                      "description": "Group runners.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "auto_cancel_pending_pipelines": {
+                      "description": "Cancel redundant pending pipelines.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "prevent_outdated_deployments": {
+                      "description": "Prevent outdated deployment jobs.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "allow_rollback_deployments": {
+                      "description": "Allow job retries for rollbacks.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "separated_caches": {
+                      "description": "Separate caches for protected branches.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "keep_latest_artifact": {
+                      "description": "Keep the latest artifacts.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "auto_devops": {
+                      "description": "Auto DevOps.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "projects": {
+            "description": "Single projects, by path below the group.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "description": "Name of one of the types of the group.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "manage": {
+                  "description": "`false` leaves the project alone. Default `true`.",
+                  "type": "boolean"
+                },
+                "general": {
+                  "description": "The general settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "description": "Description of the project.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "visibility": {
+                      "description": "Who can see the project.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "private",
+                            "internal",
+                            "public"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "topics": {
+                      "description": "Topics. Order and repeats that differ only in case are ignored.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "default_branch": {
+                      "description": "Default branch.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lfs": {
+                      "description": "Git LFS.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "request_access": {
+                      "description": "Users can request access.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "service_desk": {
+                      "description": "Service Desk.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "emails": {
+                      "description": "Email notifications.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "features": {
+                  "description": "The features settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "issues": {
+                      "description": "Issues.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merge_requests": {
+                      "description": "Merge requests.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "forks": {
+                      "description": "Forks.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "repository": {
+                      "description": "Repository.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "wiki": {
+                      "description": "Wiki.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "snippets": {
+                      "description": "Snippets.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ci_cd": {
+                      "description": "CI/CD.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "container_registry": {
+                      "description": "Container registry.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "analytics": {
+                      "description": "Analytics.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "releases": {
+                      "description": "Releases.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "environments": {
+                      "description": "Environments.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "feature_flags": {
+                      "description": "Feature flags.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "infrastructure": {
+                      "description": "Infrastructure.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monitor": {
+                      "description": "Monitor.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "model_experiments": {
+                      "description": "Model experiments.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "model_registry": {
+                      "description": "Model registry.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "security_and_compliance": {
+                      "description": "Security and compliance.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pages": {
+                      "description": "Pages.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "disabled",
+                            "private",
+                            "enabled",
+                            "public"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "merge": {
+                  "description": "The merge settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "method": {
+                      "description": "Merge method.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "merge",
+                            "rebase_merge",
+                            "ff"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "squash": {
+                      "description": "Squash commits when merging.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "never",
+                            "always",
+                            "default_on",
+                            "default_off"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "delete_source_branch": {
+                      "description": "Delete the source branch by default.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pipelines_must_succeed": {
+                      "description": "Merge only if the pipeline succeeds.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "skipped_pipelines_succeed": {
+                      "description": "A skipped pipeline counts as successful.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "threads_must_be_resolved": {
+                      "description": "Merge only if all threads are resolved.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resolve_outdated_threads": {
+                      "description": "Resolve threads on lines that a push changed.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "show_create_link": {
+                      "description": "Show the link to create a merge request after a push.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merge_commit_template": {
+                      "description": "Template of merge commit messages.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "squash_commit_template": {
+                      "description": "Template of squash commit messages.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "suggestion_commit_message": {
+                      "description": "Commit message of applied suggestions.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merged_results_pipelines": {
+                      "description": "Merged results pipelines.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merge_trains": {
+                      "description": "Merge trains.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "ci": {
+                  "description": "The ci settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "config_path": {
+                      "description": "Path of the CI/CD configuration file.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "git_strategy": {
+                      "description": "How jobs get the code.",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "fetch",
+                            "clone"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "git_depth": {
+                      "description": "Depth of the clone; 0 is unlimited.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "timeout": {
+                      "description": "Job timeout in seconds.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 600,
+                          "maximum": 2592000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "public_jobs": {
+                      "description": "Job logs and artifacts are visible without membership.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "shared_runners": {
+                      "description": "Instance runners.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "group_runners": {
+                      "description": "Group runners.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "auto_cancel_pending_pipelines": {
+                      "description": "Cancel redundant pending pipelines.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "prevent_outdated_deployments": {
+                      "description": "Prevent outdated deployment jobs.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "allow_rollback_deployments": {
+                      "description": "Allow job retries for rollbacks.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "separated_caches": {
+                      "description": "Separate caches for protected branches.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "keep_latest_artifact": {
+                      "description": "Keep the latest artifacts.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "auto_devops": {
+                      "description": "Auto DevOps.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "version"
+  ]
+}
