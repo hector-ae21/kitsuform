@@ -5,6 +5,8 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { GROUP_DEFAULTS, editGroup, memberRoute, shareRoute, userRoute } from './fake-groups.js';
+import type { Account, Contents, Member } from './fake-groups.js';
 import { emptyResources, graphql, missing, resourceRoute } from './fake-resources.js';
 import type { Label, Resources } from './fake-resources.js';
 
@@ -55,6 +57,8 @@ export class FakeGitLab {
   readonly requests: Received[] = [];
   readonly groups: Attributes[] = [];
   readonly projects: Attributes[] = [];
+  readonly accounts: Account[] = [];
+  readonly members = new Map<unknown, Member[]>();
   pageSize = 100;
   metadata: Attributes = { version: '19.7.0', revision: 'abc', enterprise: false, plan: 'free' };
   tokenFacts: Attributes = {
@@ -105,15 +109,41 @@ export class FakeGitLab {
   }
 
   group(fullPath: string, attributes: Attributes = {}): Attributes {
-    const group = {
+    const parent = this.findGroup(fullPath.split('/').slice(0, -1).join('/'));
+    const group: Attributes = {
       ...structuredClone(GROUP),
+      ...structuredClone(GROUP_DEFAULTS),
       id: this.nextId++,
       full_path: fullPath,
       visibility: 'public',
+      parent_id: parent?.['id'] ?? null,
+      shared_with_groups: [],
       ...attributes,
     };
+    if (parent) delete group['prevent_sharing_groups_outside_hierarchy'];
     this.groups.push(group);
     return group;
+  }
+
+  /** Add a user of the instance. */
+  account(username: string, options: Partial<Account> = {}): Account {
+    const id = 100 + this.nextId++;
+    const account = { id, username, bot: false, state: 'active', ...options };
+    this.accounts.push(account);
+    return account;
+  }
+
+  /** Make a user a direct member of a group or project. */
+  member(target: Attributes, account: Account, level: number, expires: string | null = null): void {
+    const { id, username, state } = account;
+    const member = { id, username, state, access_level: level, expires_at: expires };
+    this.members.set(target['id'], [...(this.members.get(target['id']) ?? []), member]);
+  }
+
+  /** The direct members of a group or project, as `username:level`. */
+  membersOf(target: Attributes): string[] {
+    const held = this.members.get(target['id']) ?? [];
+    return held.map((member) => `${member.username}:${member.access_level}`).sort();
   }
 
   /** Add a project, creating the groups above it. */
@@ -130,6 +160,7 @@ export class FakeGitLab {
       path: parts.at(-1),
       path_with_namespace: fullPath,
       namespace: { id: this.findGroup(namespace)?.['id'], full_path: namespace, kind: 'group' },
+      shared_with_groups: [],
       ...attributes,
     };
     for (const key of without) delete project[key];
@@ -211,10 +242,17 @@ export class FakeGitLab {
     if (path === '/personal_access_tokens/self') return { status: 200, body: this.tokenFacts };
     if (path === '/user') return { status: 200, body: this.user };
 
-    const [, kind, id = '', child, key] = path.split('/');
+    const contents: Contents = this;
+    const answered = (found: Forced | { list: unknown[] }): Forced =>
+      'list' in found ? this.page(found.list, url) : found;
+
+    const [, kind, id = '', child, key, user] = path.split('/');
+    if (kind === 'users') return answered(userRoute(contents, received, id || undefined));
     if (kind === 'projects') {
       const project = this.projects.find((entry) => String(entry['id']) === id);
       if (!project) return missing();
+      if (child === 'members') return answered(memberRoute(contents, project, received, key, user));
+      if (child === 'share') return shareRoute(contents, project, received, key);
       if (child) {
         const found = resourceRoute(this.of(project), this.inherited(project), received, [
           child,
@@ -226,9 +264,24 @@ export class FakeGitLab {
       return method === 'GET' ? { status: 200, body: project } : missing();
     }
     const group = kind === 'groups' ? this.findGroup(decodeURIComponent(id)) : undefined;
-    if (!group || method !== 'GET') return missing();
+    if (!group) return missing();
+    if (child === 'members') return answered(memberRoute(contents, group, received, key, user));
+    if (child === 'share') return shareRoute(contents, group, received, key);
+    if (!child && method === 'PUT') {
+      return editGroup(contents, group, received.body as Attributes);
+    }
+    if (method !== 'GET') return missing();
     if (!child) return { status: 200, body: group };
     const fullPath = String(group['full_path']);
+    if (child === 'subgroups' || child === 'descendant_groups') {
+      const direct = child === 'subgroups';
+      const inside = this.groups.filter((entry) => {
+        const path = String(entry['full_path']);
+        if (direct) return entry['parent_id'] === group['id'];
+        return path.startsWith(`${fullPath}/`);
+      });
+      return this.page(inside, url);
+    }
     if (child === 'labels') return this.page(this.groupLabels.get(fullPath) ?? [], url);
     const below = this.projects.filter((project) =>
       String(project['path_with_namespace']).startsWith(`${fullPath}/`),

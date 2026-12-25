@@ -24,9 +24,16 @@ import { LEVELS, levelName, sideOf, width } from '../levels.js';
 import type { Side } from '../levels.js';
 import { confirm } from '../write.js';
 
-interface TagRecord {
+/** A protected tag as GitLab holds it. */
+export interface TagRecord {
   readonly name: string;
   readonly create: Side;
+}
+
+/** A declared rule that a leftover belongs to, with its level unless it must go. */
+interface Claim {
+  readonly name: string;
+  readonly level?: number | undefined;
 }
 
 /** The tag rules of a project. */
@@ -39,13 +46,17 @@ export interface TagWrite {
   readonly name: string;
   /** Absent when the rule is removed. */
   readonly level?: number;
-  /** For a leftover temporary rule: the rules that must be as asked before it goes. */
-  readonly after?: readonly { readonly name: string; readonly level: number }[];
+  /**
+   * For a leftover temporary rule: the rules that must be as asked before it
+   * goes, without a level when they must be gone.
+   */
+  readonly after?: readonly Claim[];
 }
 
 const family = 'protected_tags';
 
-async function listRules(reader: Reader, id: number): Promise<TagRecord[]> {
+/** The protected tags of a project. */
+export async function listRules(reader: Reader, id: number): Promise<TagRecord[]> {
   const path = `/projects/${id}/protected_tags`;
   return (await reader.getAll(path)).map((item) => {
     const body = record(item, path);
@@ -54,7 +65,7 @@ async function listRules(reader: Reader, id: number): Promise<TagRecord[]> {
 }
 
 /** The single role level of a rule, if that is all it holds. */
-function singleLevel({ create }: TagRecord): number | undefined {
+export function singleLevel({ create }: TagRecord): number | undefined {
   const plain = !create.other && create.keys.length === 0 && create.roles.length === 1;
   return plain ? create.roles[0] : undefined;
 }
@@ -175,7 +186,7 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
   return {
     family,
 
-    async read(reader, { project, policy }) {
+    async read(reader, { resource: project, policy }) {
       if (!policy.protected_tags?.length) return { rules: [] };
       return { rules: await listRules(reader, project.id) };
     },
@@ -205,8 +216,8 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
 
       const names = declared.map((rule) => rule.name);
       /** Each leftover to remove, with the rules that claim it, or none if one is blocked. */
-      const stale = new Map<TagRecord, { name: string; level: number }[] | undefined>();
-      const claim = (name: string, level: number, usable: boolean) => {
+      const stale = new Map<TagRecord, Claim[] | undefined>();
+      const claim = (name: string, level: number | undefined, usable: boolean) => {
         for (const left of leftovers(rules, name, names)) {
           const claimed = stale.has(left) ? stale.get(left) : [];
           stale.set(left, usable && claimed ? [...claimed, { name, level }] : undefined);
@@ -216,6 +227,7 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
       for (const { name, create, state } of declared) {
         const current = rules.find((rule) => rule.name === name);
         if (state === 'absent') {
+          claim(name, undefined, true);
           if (current) remove(current, { name });
           continue;
         }
@@ -251,7 +263,7 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
 
     async apply({ reader, writer, target }, planned) {
       const failures = new Map<string, WriteFailure>();
-      const id = target.project.id;
+      const id = target.resource.id;
       const io = {
         writer,
         base: `/projects/${id}/protected_tags`,
@@ -262,10 +274,11 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
         const { name, level, after } = data;
         let failure: WriteFailure | undefined;
         const rules = after ? await io.list() : [];
-        const missing = after?.find(
-          (needed) =>
-            !rules.some((rule) => rule.name === needed.name && singleLevel(rule) === needed.level),
-        );
+        const missing = after?.find((needed) => {
+          const held = rules.find((rule) => rule.name === needed.name);
+          if (needed.level === undefined) return held !== undefined;
+          return !held || singleLevel(held) !== needed.level;
+        });
         if (missing) {
           const message = `The rule ${quote(missing.name)} is not as asked, so the temporary one stays.`;
           failure = { code: 'blocked.prerequisite', message, blocked: true };
@@ -282,7 +295,7 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
       return failures;
     },
 
-    async verify(reader, { project }, planned) {
+    async verify(reader, { resource: project }, planned) {
       const rules = await listRules(reader, project.id);
       const mismatches = new Map<string, string>();
       for (const { change, data } of planned) {

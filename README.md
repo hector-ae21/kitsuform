@@ -65,7 +65,14 @@ kitsuform apply --plan plan.json
 ```
 
 Besides settings, a policy can declare
-[protected branches, protected tags and labels](docs/configuration.md#protected-branches-tags-and-labels).
+[protected branches, protected tags and labels](docs/configuration.md#protected-branches-tags-and-labels),
+and [group settings, members and sharing](docs/groups-and-members.md).
+
+To start from what a group has now instead of writing the file by hand:
+
+```bash
+kitsuform init --group my-company --out kitsuform.yml
+```
 
 For gitlab.com nothing else is needed. For another instance add
 `--host https://gitlab.example.com`, or set `KITSUFORM_HOST`. In a GitLab CI job the
@@ -74,7 +81,7 @@ address is taken from `CI_SERVER_URL`.
 ## The token
 
 Use a group access token with the `Maintainer` role. It covers the group and its
-subgroups. The `read_api` scope is enough for every command that reads; `apply` needs the
+subgroups. Group settings, members and shares of groups need the `Owner` role. The `read_api` scope is enough for every command that reads; `apply` needs the
 `api` scope, and refuses to start without it. With a lower role GitLab does not return every setting: those
 under `ci` are reported as blocked, and more of them for a Guest. A setting GitLab does not
 return is never reported as unchanged.
@@ -86,6 +93,7 @@ from the environment and never prints it.
 
 - [Commands, exit codes and JSON output](docs/commands.md)
 - [The policy file](docs/configuration.md)
+- [Groups, members and sharing](docs/groups-and-members.md)
 - [How changes are applied](docs/how-changes-are-applied.md)
 - [Compatibility](docs/compatibility.md)
 - [Changelog](CHANGELOG.md)

@@ -1,6 +1,7 @@
 /** Labels of a project. Those inherited from a group are left to the group. */
 
 import { record } from '../../gitlab/body.js';
+import { readGroup } from '../../gitlab/discover.js';
 import { GitLabError } from '../../gitlab/errors.js';
 import { printable, quote } from '../../report/format.js';
 import type {
@@ -16,7 +17,8 @@ import { blockedOf, changeOf } from '../change.js';
 import { attempt } from '../write.js';
 import { normalizeColor } from './colors.js';
 
-interface Label {
+/** A label as GitLab holds it. */
+export interface Label {
   readonly id: number;
   readonly name: string;
   readonly color: string;
@@ -40,7 +42,8 @@ export interface LabelWrite {
 
 const family = 'labels';
 
-async function listLabels(reader: Reader, id: number): Promise<Label[]> {
+/** The labels of a project, inherited ones included. */
+export async function listLabels(reader: Reader, id: number): Promise<Label[]> {
   const path = `/projects/${id}/labels`;
   return (await reader.getAll(path)).map((item) => {
     const body = record(item, path);
@@ -77,11 +80,13 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
   const labelsOf = (reader: Reader, path: string): Promise<ReadonlySet<string>> => {
     let found = groups.get(path);
     if (!found) {
-      found = reader
-        .getAll(`/groups/${encodeURIComponent(path)}/labels`, {
-          only_group_labels: true,
-          include_ancestor_groups: false,
-        })
+      found = readGroup(reader, path)
+        .then(({ id }) =>
+          reader.getAll(`/groups/${id}/labels`, {
+            only_group_labels: true,
+            include_ancestor_groups: false,
+          }),
+        )
         .then((items) => new Set(items.map((item) => String(record(item, path)['name']))))
         .catch((error: unknown) => {
           if (error instanceof GitLabError) return new Set<string>();
@@ -105,7 +110,7 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
   return {
     family,
 
-    async read(reader, { project, policy }) {
+    async read(reader, { resource: project, policy }) {
       const owners = new Map<string, string>();
       if (!policy.labels?.length) return { labels: [], owners };
       const labels = await listLabels(reader, project.id);
@@ -135,7 +140,8 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
           if (current && !current.own) inherited(rule, current.name);
           else if (current) {
             const change = changeOf(target, key, 'delete', formOf(current), null, 'destructive');
-            planned.push({ change, data: { id: current.id }, identity: current.id });
+            const subject = { ...change, subjectId: current.id };
+            planned.push({ change: subject, data: { id: current.id }, identity: current.id });
           }
           continue;
         }
@@ -158,14 +164,18 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
         if (matches(existing, after)) continue;
         const to = { description: existing.description, ...after };
         const change = changeOf(target, key, 'update', formOf(existing), to);
-        planned.push({ change, data: { id: existing.id, after }, identity: existing.id });
+        planned.push({
+          change: { ...change, subjectId: existing.id },
+          data: { id: existing.id, after },
+          identity: existing.id,
+        });
       }
       return { planned, blocked };
     },
 
     async apply({ writer, target }, planned) {
       const failures = new Map<string, WriteFailure>();
-      const base = `/projects/${target.project.id}/labels`;
+      const base = `/projects/${target.resource.id}/labels`;
       for (const { change, data } of planned) {
         const { id, after } = data;
         const failure = await attempt(() => {
@@ -180,7 +190,7 @@ export function labelsAdapter(): ResourceAdapter<LabelState, LabelWrite> {
       return failures;
     },
 
-    async verify(reader, { project }, planned) {
+    async verify(reader, { resource: project }, planned) {
       const labels = await listLabels(reader, project.id);
       const mismatches = new Map<string, string>();
       for (const { change, data } of planned) {

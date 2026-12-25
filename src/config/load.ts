@@ -7,10 +7,16 @@ import { KitsuformError } from '../errors.js';
 import { readCapped } from '../files.js';
 import { parseAddress } from '../gitlab/address.js';
 import { printable, quote } from '../report/format.js';
-import type { Config, GroupConfig, PolicyLayer, ProjectDeclaration } from '../types/index.js';
+import type {
+  Config,
+  GroupConfig,
+  PolicyLayer,
+  ProjectDeclaration,
+  SubgroupDeclaration,
+} from '../types/index.js';
 import { tokenLine } from './credential-scan.js';
 import { mergeByShape } from './merge.js';
-import { FILE_SHAPE, PROJECT_FIELDS } from './shape.js';
+import { ACCESS_FIELDS, FILE_SHAPE, PROJECT_FIELDS } from './shape.js';
 import { isMapping, validate } from './validate.js';
 import { readYaml } from './yaml.js';
 import type { YamlFile } from './yaml.js';
@@ -35,15 +41,18 @@ interface Loading {
   readonly sources: Source[];
   readonly problems: string[];
   reads: number;
+  /** `YYYY-MM-DD`: no access may expire before it. */
+  readonly today: string;
 }
 
 /**
  * Load a policy file with its imports.
  *
  * @param path - The entry file.
+ * @param now - Milliseconds since the epoch, to refuse dates that have passed.
  * @throws KitsuformError listing every problem of every file.
  */
-export function loadConfig(path: string): Config {
+export function loadConfig(path: string, now = Date.now()): Config {
   const entry = resolve(path);
   let root: string;
   try {
@@ -55,7 +64,8 @@ export function loadConfig(path: string): Config {
       'config.unreadable',
     );
   }
-  const loading: Loading = { root, sources: [], problems: [], reads: 0 };
+  const today = new Date(now).toISOString().slice(0, 10);
+  const loading: Loading = { root, sources: [], problems: [], reads: 0, today };
   read(loading, entry, path, []);
   refuseIfAny(loading.problems);
 
@@ -72,9 +82,10 @@ export function loadConfig(path: string): Config {
   const groups = Object.entries((merged['groups'] ?? {}) as Record<string, unknown>).map(
     ([name, group]) => groupOf(name, group as Record<string, unknown>),
   );
-  refuseIfAny(crossProblems(groups, loading.sources, path));
+  const where = locator(loading.sources, path);
+  refuseIfAny(crossProblems(groups, where, path));
   const sources = loading.sources.map(({ file, sha256 }) => ({ file, sha256 }));
-  return { version: 1, path, hosts, groups, sources };
+  return { version: 1, path, hosts, groups, sources, where };
 }
 
 function refuseIfAny(problems: readonly string[]): void {
@@ -124,7 +135,7 @@ function read(loading: Loading, file: string, name: string, chain: readonly stri
     loading.problems.push(...yaml.problems.map((problem) => `${shown}:${problem}`));
     return;
   }
-  const problems = validate(FILE_SHAPE, yaml.value);
+  const problems = validate(FILE_SHAPE, yaml.value, [], loading.today);
   if (isMapping(yaml.value) && !Object.hasOwn(yaml.value, 'version')) {
     problems.push({ path: [], message: '"version" is missing. Add "version: 1"' });
   }
@@ -185,8 +196,21 @@ function groupOf(path: string, group: Record<string, unknown>): GroupConfig {
       ];
     },
   );
+  const subgroups = Object.entries((group['subgroups'] ?? {}) as Record<string, object>).map(
+    ([name, entry]): [string, SubgroupDeclaration] => [
+      name.toLowerCase(),
+      { path: name, policy: entry as PolicyLayer },
+    ],
+  );
+  const own = Object.fromEntries(
+    Object.entries(group).filter(
+      ([key]) => key === 'settings' || Object.hasOwn(ACCESS_FIELDS, key),
+    ),
+  );
   return {
     path,
+    own,
+    subgroups: new Map(subgroups),
     audit: (group['audit'] ?? {}) as GroupConfig['audit'],
     exclude: (group['exclude'] ?? []) as string[],
     defaults: (group['defaults'] ?? {}) as PolicyLayer,
@@ -195,18 +219,22 @@ function groupOf(path: string, group: Record<string, unknown>): GroupConfig {
   };
 }
 
-/** What only the merged policy can show. */
-function crossProblems(
-  groups: readonly GroupConfig[],
-  sources: readonly Source[],
-  entry: string,
-): string[] {
-  const problems: string[] = [];
-  const at = (path: readonly string[]): string => {
+/** Where a path of keys was last written. */
+function locator(sources: readonly Source[], entry: string): Config['where'] {
+  return (path) => {
     const source =
       [...sources].reverse().find(({ yaml }) => holds(yaml.value, path)) ?? sources.at(-1);
     return source ? `${source.name}:${source.yaml.lineOf(path)}` : printable(entry);
   };
+}
+
+/** What only the merged policy can show. */
+function crossProblems(
+  groups: readonly GroupConfig[],
+  at: Config['where'],
+  entry: string,
+): string[] {
+  const problems: string[] = [];
 
   if (groups.length === 0) {
     problems.push(`${printable(entry)}: declares no group. Add one under "groups"`);

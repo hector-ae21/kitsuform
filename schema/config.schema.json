@@ -28,6 +28,506 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "settings": {
+            "description": "The group itself.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "description": "Description of the group.",
+                "type": "string",
+                "maxLength": 500
+              },
+              "visibility": {
+                "description": "Who can see the group.",
+                "enum": [
+                  "private",
+                  "internal",
+                  "public"
+                ]
+              },
+              "request_access": {
+                "description": "Users can request access.",
+                "type": "boolean"
+              },
+              "project_creation": {
+                "description": "Who can create projects.",
+                "enum": [
+                  "noone",
+                  "owner",
+                  "maintainer",
+                  "developer",
+                  "administrator"
+                ]
+              },
+              "subgroup_creation": {
+                "description": "Who can create subgroups.",
+                "enum": [
+                  "owner",
+                  "maintainer"
+                ]
+              },
+              "two_factor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "required": {
+                    "description": "Members must use two-factor.",
+                    "type": "boolean"
+                  },
+                  "grace_period": {
+                    "description": "Hours before two-factor is enforced.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  }
+                }
+              },
+              "lfs": {
+                "description": "Git LFS.",
+                "type": "boolean"
+              },
+              "emails": {
+                "description": "Email notifications.",
+                "type": "boolean"
+              },
+              "mentions": {
+                "description": "The group can be mentioned.",
+                "type": "boolean"
+              },
+              "lock_sharing": {
+                "description": "Projects cannot be shared with other groups.",
+                "type": "boolean"
+              },
+              "prevent_outside_sharing": {
+                "description": "Only groups of the hierarchy can be invited. Top-level groups only.",
+                "type": "boolean"
+              },
+              "shared_runners": {
+                "description": "Instance runners.",
+                "enum": [
+                  "enabled",
+                  "disabled_and_overridable",
+                  "disabled_and_unoverridable"
+                ]
+              },
+              "default_branch": {
+                "description": "Default branch of new projects.",
+                "type": "string"
+              },
+              "default_branch_protection": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "push": {
+                    "description": "Who may push to it in new projects.",
+                    "enum": [
+                      "no one",
+                      "developers",
+                      "maintainers",
+                      "administrators"
+                    ]
+                  },
+                  "merge": {
+                    "description": "Who may merge into it.",
+                    "enum": [
+                      "no one",
+                      "developers",
+                      "maintainers",
+                      "administrators"
+                    ]
+                  },
+                  "allow_force_push": {
+                    "description": "Force push.",
+                    "type": "boolean"
+                  },
+                  "developers_can_initial_push": {
+                    "description": "Developers may make the first push.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          "members": {
+            "description": "Direct members, by username.",
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "guest",
+                            "planner",
+                            "reporter",
+                            "developer",
+                            "maintainer",
+                            "owner"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "level"
+                          ],
+                          "properties": {
+                            "level": {
+                              "enum": [
+                                "guest",
+                                "planner",
+                                "reporter",
+                                "developer",
+                                "maintainer",
+                                "owner"
+                              ]
+                            },
+                            "expires": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "members_mode": {
+            "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+            "enum": [
+              "additive",
+              "exact"
+            ]
+          },
+          "shared_with": {
+            "description": "Groups it is shared with, by full path.",
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "guest",
+                            "planner",
+                            "reporter",
+                            "developer",
+                            "maintainer",
+                            "owner"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "level"
+                          ],
+                          "properties": {
+                            "level": {
+                              "enum": [
+                                "guest",
+                                "planner",
+                                "reporter",
+                                "developer",
+                                "maintainer",
+                                "owner"
+                              ]
+                            },
+                            "expires": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared_with_mode": {
+            "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+            "enum": [
+              "additive",
+              "exact"
+            ]
+          },
+          "subgroups": {
+            "description": "Subgroups, by path below the group.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "settings": {
+                  "description": "The group itself.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "description": "Description of the group.",
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "visibility": {
+                      "description": "Who can see the group.",
+                      "enum": [
+                        "private",
+                        "internal",
+                        "public"
+                      ]
+                    },
+                    "request_access": {
+                      "description": "Users can request access.",
+                      "type": "boolean"
+                    },
+                    "project_creation": {
+                      "description": "Who can create projects.",
+                      "enum": [
+                        "noone",
+                        "owner",
+                        "maintainer",
+                        "developer",
+                        "administrator"
+                      ]
+                    },
+                    "subgroup_creation": {
+                      "description": "Who can create subgroups.",
+                      "enum": [
+                        "owner",
+                        "maintainer"
+                      ]
+                    },
+                    "two_factor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "required": {
+                          "description": "Members must use two-factor.",
+                          "type": "boolean"
+                        },
+                        "grace_period": {
+                          "description": "Hours before two-factor is enforced.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        }
+                      }
+                    },
+                    "lfs": {
+                      "description": "Git LFS.",
+                      "type": "boolean"
+                    },
+                    "emails": {
+                      "description": "Email notifications.",
+                      "type": "boolean"
+                    },
+                    "mentions": {
+                      "description": "The group can be mentioned.",
+                      "type": "boolean"
+                    },
+                    "lock_sharing": {
+                      "description": "Projects cannot be shared with other groups.",
+                      "type": "boolean"
+                    },
+                    "prevent_outside_sharing": {
+                      "description": "Only groups of the hierarchy can be invited. Top-level groups only.",
+                      "type": "boolean"
+                    },
+                    "shared_runners": {
+                      "description": "Instance runners.",
+                      "enum": [
+                        "enabled",
+                        "disabled_and_overridable",
+                        "disabled_and_unoverridable"
+                      ]
+                    },
+                    "default_branch": {
+                      "description": "Default branch of new projects.",
+                      "type": "string"
+                    },
+                    "default_branch_protection": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "push": {
+                          "description": "Who may push to it in new projects.",
+                          "enum": [
+                            "no one",
+                            "developers",
+                            "maintainers",
+                            "administrators"
+                          ]
+                        },
+                        "merge": {
+                          "description": "Who may merge into it.",
+                          "enum": [
+                            "no one",
+                            "developers",
+                            "maintainers",
+                            "administrators"
+                          ]
+                        },
+                        "allow_force_push": {
+                          "description": "Force push.",
+                          "type": "boolean"
+                        },
+                        "developers_can_initial_push": {
+                          "description": "Developers may make the first push.",
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                },
+                "members": {
+                  "description": "Direct members, by username.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "guest",
+                                  "planner",
+                                  "reporter",
+                                  "developer",
+                                  "maintainer",
+                                  "owner"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "level"
+                                ],
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "guest",
+                                      "planner",
+                                      "reporter",
+                                      "developer",
+                                      "maintainer",
+                                      "owner"
+                                    ]
+                                  },
+                                  "expires": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "members_mode": {
+                  "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                  "enum": [
+                    "additive",
+                    "exact"
+                  ]
+                },
+                "shared_with": {
+                  "description": "Groups it is shared with, by full path.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "guest",
+                                  "planner",
+                                  "reporter",
+                                  "developer",
+                                  "maintainer",
+                                  "owner"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "level"
+                                ],
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "guest",
+                                      "planner",
+                                      "reporter",
+                                      "developer",
+                                      "maintainer",
+                                      "owner"
+                                    ]
+                                  },
+                                  "expires": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "shared_with_mode": {
+                  "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                  "enum": [
+                    "additive",
+                    "exact"
+                  ]
+                }
+              }
+            }
+          },
           "audit": {
             "description": "Checks that `audit` runs.",
             "type": "object",
@@ -66,6 +566,130 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "members": {
+                "description": "Direct members, by username.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "guest",
+                                "planner",
+                                "reporter",
+                                "developer",
+                                "maintainer",
+                                "owner"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "level"
+                              ],
+                              "properties": {
+                                "level": {
+                                  "enum": [
+                                    "guest",
+                                    "planner",
+                                    "reporter",
+                                    "developer",
+                                    "maintainer",
+                                    "owner"
+                                  ]
+                                },
+                                "expires": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "members_mode": {
+                "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                "enum": [
+                  "additive",
+                  "exact"
+                ]
+              },
+              "shared_with": {
+                "description": "Groups it is shared with, by full path.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "guest",
+                                "planner",
+                                "reporter",
+                                "developer",
+                                "maintainer",
+                                "owner"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "level"
+                              ],
+                              "properties": {
+                                "level": {
+                                  "enum": [
+                                    "guest",
+                                    "planner",
+                                    "reporter",
+                                    "developer",
+                                    "maintainer",
+                                    "owner"
+                                  ]
+                                },
+                                "expires": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "shared_with_mode": {
+                "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                "enum": [
+                  "additive",
+                  "exact"
+                ]
+              },
               "general": {
                 "description": "The general settings.",
                 "type": "object",
@@ -943,6 +1567,130 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "members": {
+                  "description": "Direct members, by username.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "guest",
+                                  "planner",
+                                  "reporter",
+                                  "developer",
+                                  "maintainer",
+                                  "owner"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "level"
+                                ],
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "guest",
+                                      "planner",
+                                      "reporter",
+                                      "developer",
+                                      "maintainer",
+                                      "owner"
+                                    ]
+                                  },
+                                  "expires": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "members_mode": {
+                  "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                  "enum": [
+                    "additive",
+                    "exact"
+                  ]
+                },
+                "shared_with": {
+                  "description": "Groups it is shared with, by full path.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "guest",
+                                  "planner",
+                                  "reporter",
+                                  "developer",
+                                  "maintainer",
+                                  "owner"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "level"
+                                ],
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "guest",
+                                      "planner",
+                                      "reporter",
+                                      "developer",
+                                      "maintainer",
+                                      "owner"
+                                    ]
+                                  },
+                                  "expires": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "shared_with_mode": {
+                  "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                  "enum": [
+                    "additive",
+                    "exact"
+                  ]
+                },
                 "general": {
                   "description": "The general settings.",
                   "type": "object",
@@ -1829,6 +2577,130 @@
                 "manage": {
                   "description": "`false` leaves the project alone. Default `true`.",
                   "type": "boolean"
+                },
+                "members": {
+                  "description": "Direct members, by username.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "guest",
+                                  "planner",
+                                  "reporter",
+                                  "developer",
+                                  "maintainer",
+                                  "owner"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "level"
+                                ],
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "guest",
+                                      "planner",
+                                      "reporter",
+                                      "developer",
+                                      "maintainer",
+                                      "owner"
+                                    ]
+                                  },
+                                  "expires": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "members_mode": {
+                  "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                  "enum": [
+                    "additive",
+                    "exact"
+                  ]
+                },
+                "shared_with": {
+                  "description": "Groups it is shared with, by full path.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "guest",
+                                  "planner",
+                                  "reporter",
+                                  "developer",
+                                  "maintainer",
+                                  "owner"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "level"
+                                ],
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "guest",
+                                      "planner",
+                                      "reporter",
+                                      "developer",
+                                      "maintainer",
+                                      "owner"
+                                    ]
+                                  },
+                                  "expires": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "shared_with_mode": {
+                  "description": "`exact` also removes direct access that is not listed. Default `additive`.",
+                  "enum": [
+                    "additive",
+                    "exact"
+                  ]
                 },
                 "general": {
                   "description": "The general settings.",

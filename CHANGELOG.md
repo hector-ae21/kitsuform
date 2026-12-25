@@ -7,6 +7,30 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+It now manages groups, members and sharing, and can start a policy from what exists.
+
+### Added
+
+- `settings`, `members` and `shared_with` for a group and its `subgroups`, and `members` and
+  `shared_with` for projects. `members_mode` and `shared_with_mode` set to `exact` also remove
+  direct access that is not listed.
+- `inspect config` shows what applies to a group or project, and the file and line of each value.
+- `init` writes a policy from what a group has now.
+
+### Changed
+
+- **Breaking for readers of JSON and saved plans:** changes, blocked differences and outcomes have
+  `kind` and `path` instead of `project`, `targetId` instead of `projectId`, and errors have
+  `kind` and `path`. Plans and results count the `ignored` bot members.
+- A write answered with 429 is sent again after the time GitLab asks for, at most 60 seconds,
+  up to four attempts.
+- Changes of members, shares and labels carry `subjectId`, so a saved plan, or a recheck, does
+  not apply to another user, group or label that took the same name.
+- A group or project that moved since the plan was shown is not written.
+- `state: absent` on a protected tag also removes temporary rules left for it.
+
 ## [0.2.0] - 2026-12-25
 
 It can now change GitLab.

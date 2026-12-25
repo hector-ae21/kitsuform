@@ -35,6 +35,9 @@ groups:
 
 ## Groups and projects
 
+A group can also declare its own settings, members and shares, and those of its subgroups. See
+[groups, members and sharing](groups-and-members.md).
+
 A group is named by its full path, such as `my-company` or `my-company/platform`. It
 includes the projects of all its subgroups. Projects that are only shared with the group
 are not included. Two declared groups cannot contain one another.
@@ -50,6 +53,9 @@ last one that writes the key wins. Lists are replaced, not joined.
 
 `null` removes a value set by an earlier layer, so Kitsuform does not manage that setting
 for that project. To empty a text, such as a commit template, write `""`.
+
+`members` and `shared_with` are the exception to the lists: the maps of the layers are merged
+name by name, without regard to case, and `null` as a value removes a name.
 
 A setting that no layer writes is not managed: Kitsuform does not look at it.
 
@@ -143,6 +149,12 @@ use the YAML language server can read it from a first line such as:
 
 | Key | Values | Meaning |
 | --- | --- | --- |
+| `settings` | mapping | The group itself. |
+| `members` | mapping | Direct members, by username. |
+| `members_mode` | `additive`, `exact` | `exact` also removes direct access that is not listed. Default `additive`. |
+| `shared_with` | mapping | Groups it is shared with, by full path. |
+| `shared_with_mode` | `additive`, `exact` | `exact` also removes direct access that is not listed. Default `additive`. |
+| `subgroups` | mapping | Subgroups, by path below the group. |
 | `audit` | mapping | Checks that `audit` runs. |
 | `exclude` | list of texts | Project paths below the group to leave out. `*` matches within a segment, `**` across. |
 | `defaults` | mapping | Settings of every project of the group. |
@@ -164,6 +176,29 @@ use the YAML language server can read it from a first line such as:
 | --- | --- | --- |
 | `type` | text | Name of one of the types of the group. |
 | `manage` | `true`, `false` | `false` leaves the project alone. Default `true`. |
+
+### Group settings
+
+| Key | GitLab attribute | Values | Meaning |
+| --- | --- | --- | --- |
+| `description` | `description` | text, at most 500 characters | Description of the group. |
+| `visibility` | `visibility` | `private`, `internal`, `public` | Who can see the group. |
+| `request_access` | `request_access_enabled` | `true`, `false` | Users can request access. |
+| `project_creation` | `project_creation_level` | `noone`, `owner`, `maintainer`, `developer`, `administrator` | Who can create projects. |
+| `subgroup_creation` | `subgroup_creation_level` | `owner`, `maintainer` | Who can create subgroups. |
+| `two_factor.required` | `require_two_factor_authentication` | `true`, `false` | Members must use two-factor. |
+| `two_factor.grace_period` | `two_factor_grace_period` | 0 to 100000 | Hours before two-factor is enforced. |
+| `lfs` | `lfs_enabled` | `true`, `false` | Git LFS. |
+| `emails` | `emails_enabled` | `true`, `false` | Email notifications. |
+| `mentions` | `mentions_disabled` | `true`, `false` | The group can be mentioned. |
+| `lock_sharing` | `share_with_group_lock` | `true`, `false` | Projects cannot be shared with other groups. |
+| `prevent_outside_sharing` | `prevent_sharing_groups_outside_hierarchy` | `true`, `false` | Only groups of the hierarchy can be invited. Top-level groups only. |
+| `shared_runners` | `shared_runners_setting` | `enabled`, `disabled_and_overridable`, `disabled_and_unoverridable` | Instance runners. |
+| `default_branch` | `default_branch` | text | Default branch of new projects. |
+| `default_branch_protection.push` | `default_branch_protection_defaults.allowed_to_push` | `no one`, `developers`, `maintainers`, `administrators` | Who may push to it in new projects. |
+| `default_branch_protection.merge` | `default_branch_protection_defaults.allowed_to_merge` | `no one`, `developers`, `maintainers`, `administrators` | Who may merge into it. |
+| `default_branch_protection.allow_force_push` | `default_branch_protection_defaults.allow_force_push` | `true`, `false` | Force push. |
+| `default_branch_protection.developers_can_initial_push` | `default_branch_protection_defaults.developer_can_initial_push` | `true`, `false` | Developers may make the first push. |
 
 ### Settings: `general`
 

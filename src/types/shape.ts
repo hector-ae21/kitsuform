@@ -20,6 +20,8 @@ export type ValueShape =
   | { readonly kind: 'integer'; readonly minimum: number; readonly maximum: number }
   | { readonly kind: 'choice'; readonly values: readonly string[] }
   | { readonly kind: 'texts' }
+  /** Access given to a user or a group: a level, or a level with an expiry date. */
+  | { readonly kind: 'grant'; readonly levels: readonly string[] }
   | {
       /** A list of named entries, such as protected branches. */
       readonly kind: 'list';
@@ -33,19 +35,21 @@ export type ValueShape =
       readonly values: Shape;
       /** Whether keys that differ only in case name the same entry. */
       readonly foldsCase: boolean;
+      /** What the keys are, when not every text is one. */
+      readonly names?: 'username' | 'path';
     };
 
 /** A setting of a project, and the GitLab attribute that holds it. */
 export type SettingShape = Shape & {
   readonly attribute: string;
   readonly doc: string;
-  /** What GitLab stores for `true` and `false`, when it is not a boolean. */
-  readonly encoding?: { readonly on: string; readonly off: string };
+  /** What GitLab stores for `true` and `false`, when it is not those. */
+  readonly encoding?: { readonly on: string | boolean; readonly off: string | boolean };
 };
 
 /** A setting with its place in the file. */
 export interface Setting {
-  /** `section.name`, as it appears in changes and their ids. */
+  /** `section.name`, as it appears in changes and their ids. The name may have dots. */
   readonly key: string;
   readonly section: string;
   readonly name: string;
