@@ -30,6 +30,7 @@ Only `apply` changes anything in GitLab.
 | `--expires-in <minutes>` | `plan` | With `--out`: how long it is valid, 1 to 10080. Default 60. |
 | `--plan <file>` | `apply` | Apply a saved plan. Not with `--group`, `--project`, `--type` or `--rotate-secrets`. |
 | `--rotate-secrets` | `plan`, `apply` | Also write hidden variables and webhook tokens, which cannot be compared. |
+| `--allow-missing-values` | `plan` | Do not compare values whose environment variable is absent. Not with `--out`. |
 | `--yes` | `apply` | Do not ask. |
 | `--allow-destructive` | `apply` | Also apply destructive changes. |
 
@@ -95,7 +96,9 @@ file is never overwritten.
   label. `incomplete.rule` means a new branch protection lacks `push` or `merge`.
   `unknown.deploy-key` means a title that does not name exactly one deploy key with write
   access. A rule that holds users or groups on a side the policy declares is a
-  `conflict.access-levels` too. Variables, webhooks and deploy keys add `missing.value`,
+  `conflict.access-levels` too, and so is the removal of a branch or tag rule that holds users,
+  groups, custom roles or anything else a plan cannot show: remove it by hand. Variables,
+  webhooks and deploy keys add `missing.value`,
   `conflict.hidden`, `conflict.masked`, `conflict.duplicate` and `conflict.shared-title`.
 - **Not read**: a project that could not be read.
 - **Skipped**: a project that is archived, marked for deletion or has `manage: false`.

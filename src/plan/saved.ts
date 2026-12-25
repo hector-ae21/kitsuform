@@ -5,7 +5,8 @@ import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { canonical } from '../canonical.js';
 import { KitsuformError } from '../errors.js';
 import { readCapped } from '../files.js';
-import { escapeJson, isConcealable, quote, redact } from '../report/format.js';
+import { concealIn } from '../report/conceal.js';
+import { escapeJson, quote, redact } from '../report/format.js';
 import { planSchema } from '../report/schema.js';
 import type { BuiltPlan, Config, SavedPlan, Session } from '../types/index.js';
 import { version } from '../version.js';
@@ -27,13 +28,6 @@ function groupsOf(plan: BuiltPlan): SavedPlan['groups'] {
     changes: outcome.result?.changes ?? [],
     blocked: outcome.result?.blocked ?? [],
   }));
-}
-
-/** Whether a text of a value, at any depth, contains a secret. Keys are not looked at. */
-function holds(value: unknown, secret: string): boolean {
-  if (typeof value === 'string') return redact(value, [secret]) !== value;
-  if (typeof value !== 'object' || value === null) return false;
-  return Object.values(value).some((item) => holds(item, secret));
 }
 
 /** Whether every selected group and project could be read. */
@@ -87,7 +81,7 @@ export function writeSavedPlan(
   if (redact(content, [token]) !== content) {
     refuse('a text that GitLab or the policy holds contains the token. Remove it from there');
   }
-  if (secrets.some((secret) => isConcealable(secret) && holds(plan, secret))) {
+  if (canonical(concealIn(plan, secrets)) !== canonical(plan)) {
     refuse('a text that GitLab or the policy holds contains a value read from the environment');
   }
   if (Buffer.byteLength(content) > MAX_BYTES) refuse('it is larger than 5 MB. Select fewer groups');

@@ -74,6 +74,8 @@ export interface AdapterPlan<Data = unknown> {
   readonly blocked: readonly Blocked[];
   /** Ids of the bot users that are left alone. */
   readonly ignored?: readonly number[];
+  /** Secrets that were not compared because their environment variable is absent. */
+  readonly notCompared?: number;
 }
 
 /** Why a change was not made. */

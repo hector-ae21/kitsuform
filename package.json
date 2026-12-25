@@ -65,7 +65,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "yaml": "^2.5.0"
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@microsoft/tsdoc": "^0.17.0",

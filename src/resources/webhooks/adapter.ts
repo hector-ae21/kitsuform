@@ -3,6 +3,7 @@
  * which reports show without what may be secret in it.
  */
 
+import { shownSource } from '../../config/secrets.js';
 import { record } from '../../gitlab/body.js';
 import { GitLabError } from '../../gitlab/errors.js';
 import { quote } from '../../report/format.js';
@@ -28,7 +29,8 @@ export interface HeldHook {
   readonly events: readonly string[];
   readonly branchFilter: string;
   readonly ssl: boolean;
-  readonly hasToken: boolean;
+  /** `undefined` when GitLab does not say. */
+  readonly hasToken: boolean | undefined;
 }
 
 /** The declared webhooks, or that the instance has none for this kind of target. */
@@ -78,7 +80,7 @@ async function listHooks(reader: Reader, target: Target): Promise<HookState> {
         events,
         branchFilter: String(body['push_events_branch_filter'] ?? ''),
         ssl: body['enable_ssl_verification'] !== false,
-        hasToken: body['token_present'] === true,
+        hasToken: typeof body['token_present'] === 'boolean' ? body['token_present'] : undefined,
       },
     ];
   });
@@ -162,10 +164,23 @@ function labels(rules: readonly WebhookRule[]) {
   };
 }
 
+/** What reports say of the token GitLab holds. */
+const presence = ({ hasToken }: HeldHook) => hasToken ?? 'unknown';
+
+/** What a blocked webhook was asked to be, field by field. */
+const askedOf = (rule: WebhookRule) => ({
+  url: shownUrl(rule.url),
+  ...(rule.events === undefined ? {} : { events: rule.events }),
+  ...(rule.branch_filter === undefined ? {} : { branch_filter: rule.branch_filter }),
+  ...(rule.ssl_verification === undefined ? {} : { ssl_verification: rule.ssl_verification }),
+  ...(rule.token_from === undefined ? {} : { token_from: shownSource(rule.token_from) }),
+});
+
 /** Create the adapter. */
 export function webhooksAdapter({
   env,
   rotate,
+  allowMissing,
 }: SecretOptions): ResourceAdapter<HookState, HookWrite> {
   return {
     family,
@@ -178,6 +193,7 @@ export function webhooksAdapter({
       const rules = target.policy.webhooks ?? [];
       const labelOf = labels(rules);
       const seen = new Set<string>();
+      let notCompared = 0;
       for (const rule of rules) {
         const { url } = rule;
         if (seen.has(url)) continue;
@@ -186,7 +202,7 @@ export function webhooksAdapter({
         const [current] = found;
         const absent = rule.state === 'absent';
         const stop = (code: Blocked['code'], reason: string) => {
-          const to = absent ? null : { ...rule, url: shownUrl(url) };
+          const to = absent ? null : askedOf(rule);
           blocked.push(blockedOf(target, labelOf(url, current?.id), to, code, reason));
         };
         if (unavailable) {
@@ -210,7 +226,11 @@ export function webhooksAdapter({
         const key = labelOf(url, current?.id);
         if (absent) {
           if (!current) continue;
-          const from = { url: shownUrl(url), ...factsOf(current), token_present: current.hasToken };
+          const from = {
+            url: shownUrl(url),
+            ...factsOf(current),
+            token_present: presence(current),
+          };
           const change = {
             ...changeOf(target, key, 'delete', from, null, 'destructive'),
             subjectId: current.id,
@@ -221,29 +241,42 @@ export function webhooksAdapter({
         }
         const after = wanted(rule, current);
         const writesToken =
-          rule.token_from !== undefined && (!current || !current.hasToken || rotate);
-        if (current && !writesToken && sameFacts(factsOf(current), after)) continue;
-        if (writesToken && tokenOf(rule, env) === undefined) {
+          rule.token_from !== undefined && (!current || current.hasToken === false || rotate);
+        const unseen = allowMissing && writesToken && env[rule.token_from ?? ''] === undefined;
+        if (unseen) notCompared += 1;
+        /** A token that GitLab already has, and cannot be read here, is not a difference. */
+        const nothing = !writesToken || (unseen && current?.hasToken !== false);
+        if (current && nothing && sameFacts(factsOf(current), after)) continue;
+        if (writesToken && !unseen && tokenOf(rule, env) === undefined) {
           stop('missing.value', MISSING_TOKEN);
           continue;
         }
         const to = {
           url: shownUrl(url),
           ...after,
-          ...(writesToken ? { token: current?.hasToken ? 'replaced' : 'set' } : {}),
+          ...(writesToken
+            ? {
+                token: unseen
+                  ? 'not compared'
+                  : current && current.hasToken !== false
+                    ? 'replaced'
+                    : 'set',
+                token_from: shownSource(rule.token_from ?? ''),
+              }
+            : {}),
         };
         if (!current) {
           const change = changeOf(target, key, 'create', null, to, 'sensitive');
           planned.push({ change, data: { rule, writesToken } });
           continue;
         }
-        const replaces = writesToken && current.hasToken;
+        const replaces = writesToken && current.hasToken !== false;
         const risk = replaces
           ? 'destructive'
-          : exposes(url, factsOf(current), after)
+          : writesToken || exposes(url, factsOf(current), after)
             ? 'sensitive'
             : 'normal';
-        const from = { url: shownUrl(url), ...factsOf(current), token_present: current.hasToken };
+        const from = { url: shownUrl(url), ...factsOf(current), token_present: presence(current) };
         const note = replaces ? 'GitLab does not keep the token it replaces.' : undefined;
         planned.push({
           change: {
@@ -254,7 +287,7 @@ export function webhooksAdapter({
           identity: current,
         });
       }
-      return { planned, blocked };
+      return { planned, blocked, notCompared };
     },
 
     async apply({ writer, target }, planned) {
@@ -310,7 +343,7 @@ export function webhooksAdapter({
           mismatches.set(change.id, `GitLab holds no webhook for ${quote(shownUrl(rule.url))}.`);
         } else if (!sameFacts(factsOf(held), change.to as Facts)) {
           mismatches.set(change.id, `GitLab holds ${JSON.stringify(factsOf(held))}.`);
-        } else if (writesToken && !held.hasToken) {
+        } else if (writesToken && held.hasToken === false) {
           mismatches.set(change.id, 'GitLab holds no token.');
         }
       }

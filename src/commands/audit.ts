@@ -1,5 +1,4 @@
 import { loadConfig } from '../config/load.js';
-import { declaredSecrets } from '../config/secrets.js';
 import { KitsuformError } from '../errors.js';
 import { worstExit } from '../exit.js';
 import { checkHostStatements } from '../gitlab/address.js';
@@ -19,7 +18,6 @@ import type {
 /** `audit`: which projects do not meet the rules of their group. */
 export async function runAudit(args: CliArguments, runtime: Runtime): Promise<CommandResult> {
   const config = loadConfig(args.config);
-  runtime.conceal?.(declaredSecrets(config, runtime.env));
   const { host, reader, notes } = await openSession(
     { host: args.host, concurrency: args.concurrency, env: runtime.env, now: runtime.now },
     (address) => checkHostStatements(config.hosts, address),

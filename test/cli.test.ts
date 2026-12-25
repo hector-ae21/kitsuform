@@ -232,7 +232,7 @@ test('a policy for another host makes no request', async () => {
   for (const command of ['plan', 'audit']) {
     const { code, stderr } = await run([command, '--config', file], fake);
     assert.equal(code, 2);
-    assert.match(stderr, /pass --host "https:\/\/evil\.example"/);
+    assert.ok(stderr.includes('pass --host "https://evil.example"'), stderr);
   }
   assert.equal(fake.requests.length, 0);
   const same = policy(`version: 1\nhost: ${fake.url}/\ngroups: {lab: {}}\n`);

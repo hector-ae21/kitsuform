@@ -1,8 +1,9 @@
 # Variables, webhooks and deploy keys
 
 No secret is written in the policy. The file names the environment variable that holds it, where
-Kitsuform runs, and Kitsuform writes what it finds there to GitLab. No command prints, saves or
-puts in an error the value of a variable or the token of a webhook.
+Kitsuform runs, and Kitsuform sends what it finds there to GitLab as the value of a variable, or
+as the token of a webhook, which GitLab sends to the address of the webhook. No command prints,
+saves or puts in an error the value of a variable or the token of a webhook.
 
 The three families are lists. Each identifies its entries in its own way and leaves alone
 everything it does not name. A key left out of an entry is not managed.
@@ -26,11 +27,14 @@ An entry is the variable with that `key` and that `environment` scope (`*` when 
 
 - **The value** is read from the environment variable `value_from` names, and compared with what
   GitLab holds. The plan says `"value": "differs"`, and nothing else about it. A new variable
-  says `"value": "set"`. Spaces and line ends are kept, also at the end of a file.
+  says `"value": "set"`. Spaces and line ends are kept, also at the end of a file. The plan also
+  shows `value_from`, so that a change of source is seen.
 - Without `value_from` only the attributes are managed. A new variable then cannot be made.
 - A missing or empty environment variable blocks the entry (`missing.value`), unless
   `allow_empty: true`, which then writes an empty value.
 - `value_from` cannot name `KITSUFORM_TOKEN` or `GITLAB_TOKEN`, in any case of letters.
+- A name in `value_from` or `token_from` that is not written in capitals, digits and `_` may be a
+  secret written by mistake: it is shown as `not shown`.
 - **Writing over a value is `destructive`**: GitLab does not keep the one it replaces. It needs
   `--allow-destructive`, or the path of the group typed. So does a removal.
 - Taking off `masked` or `protected` is `sensitive`. So is a new variable whose environment scope
@@ -71,7 +75,10 @@ turned off.
 - The same URL declared twice, or held twice by GitLab, is `conflict.duplicate`.
 - **The token** comes from `token_from`. GitLab only says whether there is one, so it is written
   when the webhook is created, when it has none, or with `--rotate-secrets`. Writing over one is
-  `destructive`.
+  `destructive`, and the first one of an existing webhook is `sensitive`. When GitLab does not
+  say whether there is one, it is only written with `--rotate-secrets`, as `destructive`.
+- A webhook address that is itself a secret has to be written in the policy. There is no other
+  way yet, so do not manage such a webhook with Kitsuform.
 - A new webhook is `sensitive`, because it sends data out. So is a change that adds events,
   changes the branch filter, or leaves it sent over `http` or without `ssl_verification`.
 - GitLab limits how often webhooks are created. Kitsuform waits as long as GitLab asks, at most
@@ -111,13 +118,34 @@ kitsuform apply --rotate-secrets --allow-destructive
 read are compared anyway, and need no flag. When GitLab does not answer such a write, the change
 is `failed`, because nothing can tell whether it happened: run it again.
 
+## Planning without the secrets
+
+```bash
+kitsuform plan --allow-missing-values
+```
+
+A value whose environment variable is absent is not compared and does not block its entry. An
+entry that differs only in what cannot be known is not a change. One that would be created, or
+whose attributes differ, is shown with `"value": "not compared"`, or `"token"` for a webhook.
+The run says how many values were not compared. An empty variable is not absent. The option
+cannot be used with `--out`, and `apply` does not accept it.
+
 ## What is hidden in output
 
-Every value that `value_from` or `token_from` names, if it has at least 4 characters, is replaced
-with `[redacted]` wherever it appears in what Kitsuform writes, also in texts that are not
-secrets. A value such as `main` or `true` is therefore hidden everywhere. A plan in which GitLab
-or the policy holds such a value, in a description for instance, is not saved. In the errors of
-requests about variables, webhooks and deploy keys, what GitLab says is not quoted.
+The values that `value_from` and `token_from` name in the entries that apply to the run, if they
+have at least 4 characters, are replaced with `[redacted]` in free text: messages, notes, names
+and the values of a change. A value such as `main` is therefore hidden in every such text. Fields
+that a program reads, such as `action`, `risk`, `code` and `status`, are never changed. An `id`
+or `key` that contains a value is redacted too, and ids that would become equal end in `~2`,
+`~3` and so on.
+
+A value shorter than 8 characters is too short to be hidden safely, and the run says so. Hiding a
+value that can be guessed can confirm it: whoever sees `[redacted]` where they wrote a guess
+learns that the guess was right.
+
+A plan in which GitLab or the policy holds such a value, in a description for instance, is not
+saved. In the errors of requests about variables, webhooks and deploy keys, what GitLab says is
+not quoted. When the policy does not load, only the token is known and hidden.
 
 A saved plan holds no value. If the environment variable changes between `plan` and `apply`, the
 new value is the one written, and Kitsuform cannot notice.

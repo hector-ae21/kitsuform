@@ -23,16 +23,33 @@ can change `.gitlab-ci.yml` and make the job print or send any variable it recei
   you trust everybody who can push to the project, with a project access token of the Reporter
   role at most, which cannot change settings.
 
-The secrets that the policy names with `value_from` and `token_from` must be in the environment
-of the jobs that plan or apply them. Whoever can change the policy that is applied can have any
-variable of that job written to GitLab, so protect the default branch and review its changes.
+## Secrets of the policy
+
+The secrets that the policy names with `value_from` and `token_from` belong to the jobs that
+apply it, and only to them. **Declare them as protected variables. Never make them available to
+merge request jobs**: whoever pushes to the branch can print them. The plan of a merge request
+runs without them, with `--allow-missing-values`, and says how many values it did not compare.
+
+Whoever can change the policy that is applied can have any variable of the apply job sent to
+GitLab as the value of a variable, or to any address as the token of a webhook. Protect the
+default branch and review its changes.
 
 ## Plan in merge requests
 
 [`templates/plan.yml`](../templates/plan.yml) is a CI/CD component. It installs the package in a
-directory of its own, runs `plan`, keeps the JSON as an artifact for one week, and fails when the
-exit code is 2 or higher (wrong policy, refused token, blocked or unread, GitLab failed). Pending
-changes, exit code 1, do not fail it.
+directory of its own, runs `plan --allow-missing-values`, prints the counts, keeps the JSON as an
+artifact, and fails when the exit code is 2 or higher (wrong policy, refused token, blocked or
+unread, GitLab failed). Pending changes, exit code 1, do not fail it. `npm install` gets no
+variable of the job other than `PATH`, `HOME` and those of a proxy and of a registry.
+
+The artifact holds names and settings of the groups, so only members with the Developer role or
+higher may download it. It is set to expire in one week, but GitLab by default keeps the
+artifacts of the latest pipeline of each branch and of the latest successful one, whatever
+`expire_in` says. To have them expire, clear **Keep artifacts from most recent successful jobs**
+in the CI/CD settings of the project.
+
+**In a public project**, and in one whose pipelines anybody may see, do not plan private groups:
+job logs and the comment are read by whoever reads the project.
 
 GitLab includes a component from a project on the same instance, so copy this repository there
 first. Then:
@@ -54,14 +71,15 @@ or include the file itself with `include: remote`, or copy the job.
 | `image` | Node 24, pinned by digest | Image of the job. |
 | `args` | none | Further options of `plan`, separated by spaces. Quotes are not read. |
 
-With `KITSUFORM_COMMENT_TOKEN` set, a merge request pipeline writes one comment with the changes
-and updates it in later pipelines.
+With `KITSUFORM_COMMENT_TOKEN` set, a merge request pipeline writes one comment and updates it in
+later pipelines. It shows destructive changes first, then sensitive ones, the rest, and what is
+blocked or failed. When it does not fit, it says how many lines are missing.
 
 ## Apply on the default branch
 
 ```yaml
 kitsuform-apply:
-  image: node:24-alpine
+  image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
   environment: governance
   resource_group: governance
   rules:
@@ -82,7 +100,7 @@ them:
 
 ```yaml
 kitsuform-enforce:
-  image: node:24-alpine
+  image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
   environment: governance
   resource_group: governance
   rules:

@@ -59,7 +59,8 @@ function transport(options: ClientOptions) {
       detail && SEALED.test(path)
         ? SAFE_DETAILS.find(([pattern]) => pattern.test(detail))?.[1]
         : detail;
-    const extra = said ? `: ${printable(redact(said, [options.token])).slice(0, MESSAGE_CAP)}` : '';
+    const secrets = [options.token, ...(options.secrets ?? [])];
+    const extra = said ? `: ${printable(redact(said, secrets)).slice(0, MESSAGE_CAP)}` : '';
     const code = status === undefined ? '' : ` (HTTP ${status})`;
     const message = `${method} ${printable(path)}${code}: ${REASONS[kind]}${extra}.`;
     return new GitLabError(kind, path, message, status);

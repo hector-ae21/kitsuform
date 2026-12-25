@@ -147,7 +147,7 @@ test('no command shows a secret when GitLab accepts everything', async () => {
   const fake = await world();
   const seen = await everyCommand(policy(POLICY), fake, 'accepted');
   assert.match(seen, /variables\.MASKED/);
-  assert.match(seen, /hooks\.example\.com\/services\/\.\.\.\?\.\.\./);
+  assert.ok(seen.includes('https://hooks.example.com/services/...?...'));
 });
 
 for (const [label, methods] of [

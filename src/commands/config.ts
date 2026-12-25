@@ -1,14 +1,9 @@
 import { loadConfig } from '../config/load.js';
-import { declaredSecrets } from '../config/secrets.js';
-import type { CliArguments, CommandResult, Runtime } from '../types/index.js';
+import type { CliArguments, CommandResult } from '../types/index.js';
 
 /** `config validate`: check the policy without contacting GitLab. */
-export async function runConfigValidate(
-  args: CliArguments,
-  runtime: Runtime,
-): Promise<CommandResult> {
+export async function runConfigValidate(args: CliArguments): Promise<CommandResult> {
   const config = loadConfig(args.config);
-  runtime.conceal?.(declaredSecrets(config, runtime.env));
   return {
     host: null,
     exitCode: 0,

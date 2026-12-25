@@ -48,8 +48,10 @@ export async function openSession(
   const address = resolveAddress(connection.host, env);
   check(address);
   const { concurrency } = connection;
+  const secrets = connection.secrets ?? [];
   const client: ClientOptions = {
     address,
+    secrets,
     token: tokenOf(connection, env),
     ...(concurrency === undefined ? {} : { concurrency }),
   };
@@ -65,5 +67,5 @@ export async function openSession(
   const instance = await readInstance(reader);
   const warning = expiryWarning(token, (connection.now ?? Date.now)());
   const notes = warning ? [warning] : [];
-  return { host: address.base, env, reader, instance, token, client, notes };
+  return { host: address.base, env, secrets, reader, instance, token, client, notes };
 }

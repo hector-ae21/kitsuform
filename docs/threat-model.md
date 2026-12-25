@@ -23,17 +23,23 @@ Names, descriptions and other texts that GitLab returns are not trusted.
 | --- | --- |
 | Policy | Unknown keys and values, a GitLab token written in it, a secret written in clear, a private key, a URL with a user or a password, an import outside its directory, a `value_from` that names the token. |
 | Address | Redirects, a next page on another origin, a path that would reach another address, a policy that names another host. |
-| Output | Control and invisible characters are written as escapes. The token and the values read from the environment are removed. |
+| Output | Control and invisible characters are written as escapes. The token and the values read from the environment are replaced with `[redacted]` in free text. |
 | Errors | What GitLab answers about variables, webhooks and deploy keys is not quoted. |
-| Writing | Anything that changed since it was shown, anything in a group or project that moved, a saved plan that no longer matches. |
+| Writing | An entry whose shown state, or what identifies it, changed since it was shown; anything in a group or project that moved; a saved plan that no longer matches. |
 | Losses | Destructive changes without their flag or confirmation; removals when another change of their family failed. |
 
 ## What is not covered
 
 - A secret that somebody wrote in a description, a name or a title in GitLab or in the policy is
   shown and saved, unless it is also a value the run reads from the environment.
-- A value shorter than 4 characters is not removed from output. It never appears there by the
-  hand of Kitsuform, but another text may hold it.
+- A value shorter than 4 characters is not replaced in output. Kitsuform does not put it there,
+  but another text may hold it. One shorter than 8 characters is too short to be hidden safely.
+- Replacing a value that can be guessed can confirm the guess.
+- What a plan does not show is not checked before writing. A saved plan holds no value and no
+  fingerprint of a deploy key: a key swapped for another with the same title between
+  `plan --out` and `apply --plan` is not noticed.
+- A webhook address that is itself a secret has to be written in the policy. Do not manage such
+  a webhook with Kitsuform until there is another way.
 - A value that changes in the environment between `plan` and `apply` is written as it is then.
 - A change made in GitLab between the check just before a write and the write itself is
   overwritten.

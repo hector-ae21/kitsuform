@@ -31,6 +31,8 @@ export interface Rule {
   readonly force: boolean;
   /** Set by a group, so a project cannot change it. */
   readonly inherited: boolean;
+  /** Whether it holds protections that reports cannot show, such as who may remove it. */
+  readonly hidden?: boolean;
 }
 
 /** The rules of a project, and its deploy keys when a rule involves them. */
@@ -62,6 +64,22 @@ const RULE_IDS = `query($path: ID!, $after: String) {
 
 const ruleFamily = 'protected_branches';
 
+/** Whether who may remove a protection is anything but the default of GitLab. */
+function restricts(body: Record<string, unknown>): boolean {
+  const held = body['unprotect_access_levels'];
+  if (held === undefined) return false;
+  const { roles, keys, other } = sideOf(held);
+  return other || keys.length > 0 || roles.some((role) => role !== LEVELS.maintainers);
+}
+
+/** Whether removing a rule would lose something a report does not show. */
+const unshown = ({ push, merge, hidden }: Rule): boolean =>
+  push.other || merge.other || merge.keys.length > 0 || hidden === true;
+
+/** The fingerprints of the keys that may push, so that a key is not another by its title. */
+const fingerprints = (rule: Rule, keys: readonly DeployKey[]): string[] =>
+  rule.push.keys.map((id) => keys.find((key) => key.id === id)?.fingerprint ?? `#${id}`).sort();
+
 /** The protected branches of a project. */
 export async function listRules(reader: Reader, id: number): Promise<Rule[]> {
   const path = `/projects/${id}/protected_branches`;
@@ -73,6 +91,7 @@ export async function listRules(reader: Reader, id: number): Promise<Rule[]> {
       merge: sideOf(body['merge_access_levels']),
       force: body['allow_force_push'] === true,
       inherited: body['inherited'] === true,
+      hidden: body['code_owner_approval_required'] === true || restricts(body),
     };
   });
 }
@@ -300,8 +319,16 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
           continue;
         }
         if (absent && current) {
+          if (unshown(current)) {
+            stop(
+              'conflict.access-levels',
+              'The rule holds users, groups, roles or protections that the plan cannot show. Remove it by hand.',
+            );
+            continue;
+          }
           const change = changeOf(target, key, 'delete', formOf(current, keys), null, 'sensitive');
-          planned.push({ change, data: { name }, removal: true, identity: current });
+          const identity = [current, fingerprints(current, keys)];
+          planned.push({ change, data: { name }, removal: true, identity });
           continue;
         }
         const resolved = declared.deploy_keys && keyIds(declared.deploy_keys, future);
@@ -334,7 +361,13 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
             )
           : changeOf(target, key, 'create', null, formOf(after, named), creationRisk(after, rules));
         const needs = keyChanges(target.resource.fullPath, resolved?.ids ?? [], keys, future);
-        planned.push({ change, data: { name, after }, ...(needs.length > 0 ? { needs } : {}) });
+        const identity = [current ? fingerprints(current, keys) : [], fingerprints(after, named)];
+        planned.push({
+          change,
+          data: { name, after },
+          identity,
+          ...(needs.length > 0 ? { needs } : {}),
+        });
       }
       planned.sort((left, right) => Number(!!left.removal) - Number(!!right.removal));
       return { planned, blocked };

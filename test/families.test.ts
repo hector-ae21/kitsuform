@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadConfig } from '../src/config/load.js';
-import { declaredSecrets } from '../src/config/secrets.js';
+import { resolvePolicy } from '../src/config/resolve.js';
+import { secretsOf } from '../src/config/secrets.js';
 import { createClient, createWriter } from '../src/gitlab/client.js';
 import { fingerprintOf } from '../src/resources/deploy-keys/public-key.js';
 import { shownUrl } from '../src/resources/webhooks/url.js';
@@ -275,7 +276,12 @@ test('a plan holding a value from the environment is not saved', async () => {
   const done = await run(['plan', '--config', file, '--out', out], fake, settings);
   assert.equal(done.code, 2);
   assert.match(done.stderr, /value read from the environment/);
-  assert.deepEqual(declaredSecrets(loadConfig(file), settings.env), ['marker']);
+  const [group] = loadConfig(file).groups;
+  assert.ok(group);
+  assert.deepEqual(secretsOf(resolvePolicy(group, 'p'), settings.env), {
+    values: ['marker'],
+    short: ['SOURCE'],
+  });
 });
 
 const PATH = 'https://hooks.example.com/services/Zx81Secret';
@@ -458,7 +464,7 @@ test('inspect config shows no more of a webhook URL, and init leaves the familie
   state.variables.push(heldVariable('A', 'value-0123456789'));
   const file = defaults(HOOKS);
   const shown = await run(['inspect', 'config', '--project', 'g/p', '--config', file], fake);
-  assert.match(shown.stdout, /hooks\.example\.com\/services\/\.\.\./);
+  assert.ok(shown.stdout.includes('"url":"https://hooks.example.com/services/..."'), shown.stdout);
   assert.ok(!shown.stdout.includes('Zx81'));
   const written = await run(['init', '--group', 'g'], fake);
   assert.match(written.stdout, /deploy keys and anything else/);

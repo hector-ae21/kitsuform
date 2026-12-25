@@ -36,6 +36,9 @@ export const OPTIONS: Readonly<
   plan: { value: '<file>', help: 'Apply this saved plan, if GitLab still gives the same one' },
   yes: { help: 'Apply without asking' },
   'allow-destructive': { help: 'Also apply changes that remove what GitLab does not keep' },
+  'allow-missing-values': {
+    help: 'Do not compare values whose environment variable is absent; not with --out',
+  },
   'rotate-secrets': {
     help: 'Also write hidden variables and webhook tokens, which cannot be compared',
   },
@@ -59,7 +62,7 @@ export const COMMANDS: Readonly<
 > = {
   plan: {
     help: 'Show what differs from the policy',
-    options: [...READ_OPTIONS, 'rotate-secrets', 'out', 'expires-in'],
+    options: [...READ_OPTIONS, 'rotate-secrets', 'allow-missing-values', 'out', 'expires-in'],
   },
   apply: {
     help: 'Plan, ask, change GitLab and read it back',
@@ -188,6 +191,10 @@ export function parseArguments(argv: readonly string[]): CliArguments {
       throw usage(`A saved plan has its own selection, so it takes no ${listed}.`, 'unused-option');
     }
   }
+  if (values.has('allow-missing-values') && values.has('out')) {
+    const message = 'A plan with values that were not compared cannot be saved, so no --out.';
+    throw usage(message, 'unused-option');
+  }
   if (values.has('expires-in') && !values.has('out')) {
     throw usage('--expires-in is only used with --out.', 'unused-option');
   }
@@ -231,6 +238,7 @@ export function parseArguments(argv: readonly string[]): CliArguments {
     yes: values.has('yes'),
     allowDestructive: values.has('allow-destructive'),
     rotateSecrets: values.has('rotate-secrets'),
+    allowMissingValues: values.has('allow-missing-values'),
     ...(out === undefined ? {} : { out }),
     ...(plan === undefined ? {} : { plan }),
     ...(expiresIn === undefined ? {} : { expiresIn }),

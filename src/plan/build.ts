@@ -1,5 +1,6 @@
 /** Building the plan of every selected group, with what applying it needs. */
 
+import { secretsOf } from '../config/secrets.js';
 import { projectFailureOf, worstExit } from '../exit.js';
 import { createAdapters } from '../resources/registry.js';
 import type {
@@ -32,18 +33,20 @@ async function planTarget(
   const parts = [];
   const blocked = [];
   const ignored = [];
+  let notCompared = 0;
   for (const adapter of adapters) {
     const state = await adapter.read(reader, target);
     const found = adapter.plan(target, state, instance);
     blocked.push(...found.blocked);
     ignored.push(...(found.ignored ?? []));
+    notCompared += found.notCompared ?? 0;
     /** A change of visibility may have to wait for the one above or below it. */
     const planned = found.planned.map((item) =>
       needs.length > 0 && (item.phase !== undefined || item.last) ? { ...item, needs } : item,
     );
     parts.push({ adapter, planned });
   }
-  return { target, parts, blocked, ignored };
+  return { target, parts, blocked, ignored, notCompared };
 }
 
 const exitOf = ({ parts, blocked }: TargetPlan): ExitCode => {
@@ -65,7 +68,18 @@ export async function buildPlan(
   selectors: Selectors,
 ): Promise<BuiltPlan> {
   const { reader, instance, token } = session;
-  const secrets = { env: session.env, rotate: selectors.rotateSecrets === true };
+  const secrets = {
+    env: session.env,
+    rotate: selectors.rotateSecrets === true,
+    allowMissing: selectors.allowMissingValues === true,
+  };
+  const short = new Set<string>();
+  /** What a target reads is hidden before GitLab is asked anything about it. */
+  const conceal = ({ policy }: Target): void => {
+    const found = secretsOf(policy, session.env);
+    session.secrets.push(...found.values.filter((value) => !session.secrets.includes(value)));
+    for (const name of found.short) short.add(name);
+  };
   const adapters = createAdapters(token.userId, secrets);
   const built = new Map<string, Omit<BuiltPlan['groups'][number], 'outcome'>>();
   const trees = new Map<string, Planned>();
@@ -79,6 +93,7 @@ export async function buildPlan(
     for (const target of tree.targets) {
       const path = target.resource.fullPath;
       try {
+        conceal(target);
         const needs = tree.needsOf(path);
         const plan = await planTarget(reader, instance, adapters.group, target, needs);
         groups.push(plan);
@@ -103,6 +118,7 @@ export async function buildPlan(
         const bounds = tree?.boundsOf(project.resource);
         const target = bounds ? { ...project, bounds } : project;
         const needs = tree?.needsOf(project.resource.fullPath) ?? [];
+        conceal(target);
         const plan = await planTarget(reader, instance, adapters.project, target, needs);
         return { items: [plan], exitCode: exitOf(plan) };
       };
@@ -134,5 +150,17 @@ export async function buildPlan(
     projects: [],
     ...built.get(outcome.group),
   }));
-  return { session, config, selectors, groups };
+  const notCompared = [...built.values()]
+    .flatMap((group) => [...group.groups, ...group.projects])
+    .reduce((total, plan) => total + plan.notCompared, 0);
+  const notes = [
+    ...(notCompared > 0
+      ? [`${notCompared} value(s) were not compared: their environment variables are absent.`]
+      : []),
+    ...[...short].map((name) => {
+      const which = name === 'not shown' ? 'an environment variable' : `"${name}"`;
+      return `The value of ${which} is shorter than 8 characters, too short to be hidden safely.`;
+    }),
+  ];
+  return { session, config, selectors, groups, notes };
 }

@@ -4,6 +4,7 @@
  */
 
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { shownSource } from '../../config/secrets.js';
 import { record } from '../../gitlab/body.js';
 import { quote } from '../../report/format.js';
 import type {
@@ -55,6 +56,8 @@ export interface VariableWrite {
 export interface SecretOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly rotate: boolean;
+  /** Whether a value whose environment variable is absent is left uncompared. */
+  readonly allowMissing: boolean;
 }
 
 const family = 'variables';
@@ -181,9 +184,10 @@ function declaredBody(rule: VariableRule): Record<string, unknown> {
 function missingValue(rule: VariableRule): string {
   const name = rule.value_from;
   if (name === undefined) return 'A new variable needs "value_from".';
-  const named = /^[A-Z_][A-Z0-9_]*$/.test(name)
-    ? `The environment variable ${quote(name)}`
-    : 'The environment variable that "value_from" names';
+  const named =
+    shownSource(name) === name
+      ? `The environment variable ${quote(name)}`
+      : 'The environment variable that "value_from" names';
   return `${named} is missing or empty. Set it, or declare "allow_empty: true".`;
 }
 
@@ -191,6 +195,7 @@ function missingValue(rule: VariableRule): string {
 export function variablesAdapter({
   env,
   rotate,
+  allowMissing,
 }: SecretOptions): ResourceAdapter<VariableState, VariableWrite> {
   return {
     family,
@@ -202,6 +207,7 @@ export function variablesAdapter({
     plan(target: Target, { held, scopes }) {
       const planned: Planned<VariableWrite>[] = [];
       const blocked: Blocked[] = [];
+      let notCompared = 0;
       for (const rule of target.policy.variables ?? []) {
         const key = keyOf(rule);
         const environment = environmentOf(rule);
@@ -219,8 +225,11 @@ export function variablesAdapter({
         const stop = (code: Blocked['code'], reason: string) =>
           blocked.push(blockedOf(target, key, formOf(environment, after), code, reason));
         const after = wanted(rule, current);
-        const value = valueOf(rule, env);
-        if (value === null || (!current && value === undefined)) {
+        const unseen =
+          allowMissing && rule.value_from !== undefined && env[rule.value_from] === undefined;
+        if (unseen) notCompared += 1;
+        const value = unseen ? undefined : valueOf(rule, env);
+        if (value === null || (!current && value === undefined && !unseen)) {
           stop('missing.value', missingValue(rule));
           continue;
         }
@@ -242,6 +251,7 @@ export function variablesAdapter({
         if (!writesValue && !changed) continue;
         const heldFlaw = current?.flaws[after.raw ? 'raw' : 'expanded'];
         const flaw =
+          !unseen &&
           after.masked &&
           (writesValue && typeof value === 'string' ? maskFlaw(value, after.raw) : heldFlaw);
         if (flaw) {
@@ -249,9 +259,14 @@ export function variablesAdapter({
           continue;
         }
         const data = { rule, writesValue };
+        /** What the value is, and where it would be read from. */
+        const source = (state: string) => ({
+          value: state,
+          value_from: shownSource(rule.value_from ?? ''),
+        });
         if (!current) {
           const widens = (scopes.get(rule.key) ?? []).some((scope) => covers(environment, scope));
-          const to = { ...formOf(environment, after), value: 'set' };
+          const to = { ...formOf(environment, after), ...source(unseen ? 'not compared' : 'set') };
           const risk: Risk = widens ? 'sensitive' : 'normal';
           planned.push({ change: changeOf(target, key, 'create', null, to, risk), data });
           continue;
@@ -262,7 +277,8 @@ export function variablesAdapter({
         const from = formOf(environment, current);
         const to = {
           ...formOf(environment, after),
-          ...(writesValue ? { value: current.value } : {}),
+          ...(writesValue ? source(current.value) : {}),
+          ...(unseen ? source('not compared') : {}),
         };
         const note = writesValue ? 'GitLab does not keep the value it replaces.' : undefined;
         planned.push({
@@ -271,7 +287,7 @@ export function variablesAdapter({
           identity: [from, current.value],
         });
       }
-      return { planned, blocked };
+      return { planned, blocked, notCompared };
     },
 
     async apply({ writer, target }, planned) {

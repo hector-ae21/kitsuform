@@ -227,8 +227,17 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
       for (const { name, create, state } of declared) {
         const current = rules.find((rule) => rule.name === name);
         if (state === 'absent') {
-          claim(name, undefined, true);
-          if (current) remove(current, { name });
+          /** The plan shows the roles of a tag rule, so nothing else may be in one it removes. */
+          const unshown =
+            current !== undefined && (current.create.other || current.create.keys.length > 0);
+          claim(name, undefined, !unshown);
+          if (unshown) {
+            const reason =
+              'The rule holds users, groups, roles or deploy keys that the plan cannot show. Remove it by hand.';
+            blocked.push(
+              blockedOf(target, `${family}.${name}`, null, 'conflict.access-levels', reason),
+            );
+          } else if (current) remove(current, { name });
           continue;
         }
         const level = LEVELS[create as Level];

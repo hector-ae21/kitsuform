@@ -40,7 +40,12 @@ kitsuform-plan:
       tool="$(mktemp -d)"
       (
         cd "$tool"
-        env -u KITSUFORM_TOKEN -u GITLAB_TOKEN -u KITSUFORM_COMMENT_TOKEN \
+        env -i PATH="$PATH" HOME="$HOME" \
+          ${HTTP_PROXY:+"HTTP_PROXY=$HTTP_PROXY"} ${http_proxy:+"http_proxy=$http_proxy"} \
+          ${HTTPS_PROXY:+"HTTPS_PROXY=$HTTPS_PROXY"} ${https_proxy:+"https_proxy=$https_proxy"} \
+          ${NO_PROXY:+"NO_PROXY=$NO_PROXY"} ${no_proxy:+"no_proxy=$no_proxy"} \
+          ${npm_config_registry:+"npm_config_registry=$npm_config_registry"} \
+          ${NPM_CONFIG_REGISTRY:+"NPM_CONFIG_REGISTRY=$NPM_CONFIG_REGISTRY"} \
           npm install --prefix "$tool" --ignore-scripts --no-audit --no-fund \
           "@hector21/kitsuform@$KITSUFORM_PLAN_VERSION"
       )
@@ -55,34 +60,68 @@ kitsuform-plan:
         set -f
         set -- $KITSUFORM_PLAN_ARGS
         unset KITSUFORM_COMMENT_TOKEN
-        "$tool/node_modules/.bin/kitsuform" plan --config "$config" --format json "$@"
+        "$tool/node_modules/.bin/kitsuform" plan --config "$config" --allow-missing-values \
+          --format json "$@"
       ) > "$CI_PROJECT_DIR/kitsuform-plan.json" || code=$?
-      cat "$CI_PROJECT_DIR/kitsuform-plan.json"
-      if [ -n "${KITSUFORM_COMMENT_TOKEN:-}" ] && [ -n "${CI_MERGE_REQUEST_IID:-}" ]; then
-        cat > "$tool/comment.mjs" <<'SCRIPT'
+      cat > "$tool/report.mjs" <<'SCRIPT'
       import { readFileSync } from 'node:fs';
 
       const env = process.env;
       const marker = '<!-- kitsuform-plan -->';
-      const plan = JSON.parse(readFileSync(`${env.CI_PROJECT_DIR}/kitsuform-plan.json`, 'utf8'));
-      const lines = plan.error ? [plan.error.message] : [];
-      for (const { group, result, error } of plan.groups) {
-        lines.push(group);
-        if (error) lines.push(`  error: ${error.message}`);
-        for (const { id, action, risk, from, to } of result?.changes ?? []) {
-          lines.push(`  ${action} ${id} [${risk}] ${JSON.stringify(from)} -> ${JSON.stringify(to)}`);
-        }
-        for (const { id, code, reason } of result?.blocked ?? []) {
-          lines.push(`  blocked ${id} [${code}] ${reason}`);
-        }
-        for (const { path, message } of result?.errors ?? []) {
-          lines.push(`  not read ${path}: ${message}`);
-        }
+      const LONGEST = 60000;
+      const unseen =
+        /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+      const escaped = (line) =>
+        line.replace(unseen, (character) => `\\u{${character.codePointAt(0).toString(16)}}`);
+
+      let plan;
+      try {
+        plan = JSON.parse(readFileSync(`${env.CI_PROJECT_DIR}/kitsuform-plan.json`, 'utf8'));
+      } catch {
+        console.log('There is no plan to report.');
+        process.exit(0);
       }
-      const text = lines.join('\n').slice(0, 60000);
-      const runs = text.match(/`+/g) ?? [];
-      const fence = '`'.repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
-      const body = `${marker}\n**Kitsuform plan** (exit ${plan.exitCode})\n\n${fence}text\n${text}\n${fence}`;
+      const all = (field) => plan.groups.flatMap(({ result }) => result?.[field] ?? []);
+      const [changes, blocked, unread] = [all('changes'), all('blocked'), all('errors')];
+      const failed = plan.groups.filter(({ error }) => error);
+      const count = (risk) => changes.filter((change) => change.risk === risk).length;
+      const errors = unread.length + failed.length + (plan.error ? 1 : 0);
+      console.log(
+        `Plan: ${changes.length} changes (${count('destructive')} destructive, ${count('sensitive')} sensitive), ${blocked.length} blocked, ${errors} errors.`,
+      );
+
+      if (env.KITSUFORM_COMMENT_TOKEN && env.CI_MERGE_REQUEST_IID) await comment();
+
+      function body() {
+        const rank = { destructive: 0, sensitive: 1 };
+        const sorted = [...changes].sort((a, b) => (rank[a.risk] ?? 2) - (rank[b.risk] ?? 2));
+        const failure = (what, message) => String(message).split('\n').map((line) => `${what}: ${line}`);
+        const lines = [
+          ...sorted.map(
+            ({ id, action, risk, from, to }) =>
+              `${action} ${id} [${risk}] ${JSON.stringify(from)} -> ${JSON.stringify(to)}`,
+          ),
+          ...blocked.map(({ id, code, reason }) => `blocked ${id} [${code}] ${reason}`),
+          ...unread.flatMap(({ path, message }) => failure(`not read ${path}`, message)),
+          ...failed.flatMap(({ group, error }) => failure(`error ${group}`, error.message)),
+          ...(plan.error ? failure('error', plan.error.message) : []),
+        ].map(escaped);
+        const shown = [];
+        let size = 0;
+        for (const line of lines) {
+          size += line.length + 1;
+          if (size > LONGEST) break;
+          shown.push(line);
+        }
+        const missing = lines.length - shown.length;
+        const rest = missing
+          ? `\n\n${missing} more lines are not shown. The whole plan is in kitsuform-plan.json, in the artifacts of ${env.CI_JOB_URL}.`
+          : '';
+        const text = shown.join('\n');
+        const runs = text.match(/`+/g) ?? [];
+        const fence = '`'.repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+        return `${marker}\n**Kitsuform plan** (exit ${plan.exitCode})\n\n${fence}text\n${text}\n${fence}${rest}`;
+      }
 
       async function api(path, method = 'GET', sent) {
         const response = await fetch(`${env.CI_API_V4_URL}${path}`, {
@@ -98,20 +137,22 @@ kitsuform-plan:
         return { data: await response.json(), next: response.headers.get('x-next-page') };
       }
 
-      const notes = `/projects/${env.CI_MERGE_REQUEST_PROJECT_ID}/merge_requests/${env.CI_MERGE_REQUEST_IID}/notes`;
-      const { id: author } = (await api('/user')).data;
-      let found;
-      for (let page = '1'; page && !found; ) {
-        const { data, next } = await api(`${notes}?per_page=100&page=${page}`);
-        found = data.find((note) => note.author.id === author && note.body.startsWith(marker));
-        page = next;
+      async function comment() {
+        const notes = `/projects/${env.CI_MERGE_REQUEST_PROJECT_ID}/merge_requests/${env.CI_MERGE_REQUEST_IID}/notes`;
+        const { id: author } = (await api('/user')).data;
+        let found;
+        for (let page = '1'; page && !found; ) {
+          const { data, next } = await api(`${notes}?per_page=100&page=${page}`);
+          found = data.find((note) => note.author.id === author && note.body.startsWith(marker));
+          page = next;
+        }
+        await api(found ? `${notes}/${found.id}` : notes, found ? 'PUT' : 'POST', { body: body() });
       }
-      await api(found ? `${notes}/${found.id}` : notes, found ? 'PUT' : 'POST', { body });
       SCRIPT
-        node "$tool/comment.mjs" || echo "The comment could not be written."
-      fi
+      node "$tool/report.mjs" || echo "The comment could not be written."
       if [ "$code" -ge 2 ]; then exit "$code"; fi
   artifacts:
+    access: developer
     when: always
     expire_in: 1 week
     paths:

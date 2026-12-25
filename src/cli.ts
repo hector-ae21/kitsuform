@@ -12,7 +12,8 @@ import { runInspectInstance } from './commands/inspect.js';
 import { runPlan } from './commands/plan.js';
 import { failureOf } from './exit.js';
 import { TOKEN_VARIABLES } from './config/secrets.js';
-import { escapeJson, isConcealable, printableLines, redact } from './report/format.js';
+import { concealIn } from './report/conceal.js';
+import { escapeJson, printableLines, redact } from './report/format.js';
 import { groupLines, instanceLines, policyLines } from './report/text.js';
 import type {
   CliArguments,
@@ -52,15 +53,13 @@ const PROCESS: Runtime = {
  */
 export async function main(argv: readonly string[], runtime: Runtime = PROCESS): Promise<number> {
   const tokens = TOKEN_VARIABLES.map((name) => runtime.env[name]);
-  const concealed: string[] = [];
-  const conceal = (values: readonly string[]): void => {
-    concealed.push(...values.filter(isConcealable));
-    /** A longer value goes first, so that no part of it is left by a shorter one. */
-    concealed.sort((left, right) => right.length - left.length);
-  };
-  const run: Runtime = { ...runtime, conceal };
-  const out = (text: string): void => runtime.stdout(redact(text, [...tokens, ...concealed]));
-  const err = (text: string): void => runtime.stderr(redact(text, [...tokens, ...concealed]));
+  const secrets: string[] = [];
+  const run: Runtime = { ...runtime, secrets };
+  const all = (): (string | undefined)[] => [...tokens, ...secrets];
+  /** Each text is cleaned once, where it comes from, so that no word of a report is lost. */
+  const clean = <T>(value: T): T => concealIn(value, all());
+  const out = (text: string): void => runtime.stdout(text);
+  const err = (text: string): void => runtime.stderr(text);
 
   let json = asksForJson(argv);
   let command = typedCommand(argv);
@@ -79,37 +78,37 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
     command = Object.keys(COMMANDS).find((name) => name === args.command) ?? command;
     const name = args.command as CommandName;
     /** With JSON, standard output holds the one document, so the plan goes to the other. */
-    const gate = createGate(args, run, { show: json ? err : out, note: err });
+    const gate = createGate(args, run, { show: json ? err : out, note: err, clean });
+    const waiting = (message: string): void => err(redact(message, all()));
     result =
-      name === 'apply' ? await runApply(args, run, gate, err) : await RUNNERS[name](args, run);
+      name === 'apply' ? await runApply(args, run, gate, waiting) : await RUNNERS[name](args, run);
   } catch (error) {
     const { failure, exitCode } = failureOf(error);
     result = { host: null, exitCode, groups: [], notes: [], error: failure };
   }
 
   const { notes, text, ...rest } = result;
-  for (const note of notes) err(printableLines(note));
+  for (const note of notes) err(printableLines(redact(note, all())));
+  const shown = clean(rest);
   if (json) {
+    const known = Object.hasOwn(COMMANDS, command) ? command : redact(command, all());
     const document: ReportDocument = {
       schemaVersion: 1,
       kitsuformVersion: version(),
-      command,
-      ...rest,
+      command: known,
+      ...shown,
     };
-    /** Values are removed inside each text, so that the document stays JSON. */
-    const clean = (_: string, value: unknown): unknown =>
-      typeof value === 'string' ? redact(value, concealed) : value;
-    runtime.stdout(redact(escapeJson(JSON.stringify(document, clean, 2)), tokens));
-  } else if (result.error) {
-    err(printableLines(result.error.message));
-  } else if (result.instance) {
-    out(instanceLines(result.host ?? '', result.instance).join('\n'));
-  } else if (result.policy) {
-    out(policyLines(result.policy).join('\n'));
+    out(escapeJson(JSON.stringify(document, null, 2)));
+  } else if (shown.error) {
+    err(printableLines(shown.error.message));
+  } else if (shown.instance) {
+    out(instanceLines(shown.host ?? '', shown.instance).join('\n'));
+  } else if (shown.policy) {
+    out(policyLines(shown.policy).join('\n'));
   } else if (text !== undefined) {
-    out(text);
-  } else if (result.groups.length > 0) {
-    out(groupLines(result.groups).join('\n'));
+    out(redact(text, all()));
+  } else if (shown.groups.length > 0) {
+    out(groupLines(shown.groups).join('\n'));
   }
   return result.exitCode;
 }

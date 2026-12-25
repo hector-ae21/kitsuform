@@ -57,23 +57,46 @@ export function quote(value: string): string {
   return `"${printable(value)}"`;
 }
 
-/** A value shorter than this is too common in ordinary text to be removed from it. */
-const SHORTEST_CONCEALED = 4;
+const inJson = (text: string): string => JSON.stringify(text).slice(1, -1);
 
-/** Whether a value read from the environment is long enough to be removed from texts. */
-export function isConcealable(value: string): boolean {
-  return value.trim().length >= SHORTEST_CONCEALED;
+/** Every way a secret may be written in a text: as it is, escaped and JSON-escaped. */
+function formsOf(secret: string): string[] {
+  const json = inJson(secret);
+  return [
+    secret,
+    json,
+    escapeJson(json),
+    printable(secret),
+    printableLines(secret),
+    printable(json),
+    inJson(printable(secret)),
+  ];
 }
 
-/** Remove every secret from a text, in its plain, escaped and JSON-escaped forms. */
+/**
+ * Remove every secret from a text in one pass, in all its forms. Where two
+ * overlap, or one holds another, all of both is removed.
+ */
 export function redact(text: string, secrets: readonly (string | undefined)[]): string {
-  let clean = text;
-  for (const secret of secrets) {
-    const trimmed = secret?.trim();
-    if (!trimmed) continue;
-    for (const form of [trimmed, JSON.stringify(trimmed).slice(1, -1), printable(trimmed)]) {
-      clean = clean.split(form).join('[redacted]');
+  const forms = new Set(
+    secrets.flatMap((secret) => {
+      const trimmed = secret?.trim();
+      return trimmed ? formsOf(trimmed) : [];
+    }),
+  );
+  const spans: [number, number][] = [];
+  for (const form of forms) {
+    for (let at = text.indexOf(form); at >= 0; at = text.indexOf(form, at + 1)) {
+      spans.push([at, at + form.length]);
     }
   }
-  return clean;
+  if (spans.length === 0) return text;
+  spans.sort(([left], [right]) => left - right);
+  let clean = '';
+  let end = 0;
+  for (const [from, to] of spans) {
+    if (from >= end) clean += `${text.slice(end, from)}[redacted]`;
+    end = Math.max(end, to);
+  }
+  return clean + text.slice(end);
 }
