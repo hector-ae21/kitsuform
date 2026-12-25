@@ -12,11 +12,15 @@ export async function runInspectInstance(
     env: runtime.env,
     now: runtime.now,
   });
+  const { name, scopes, expiresAt } = token;
   return {
     host,
     exitCode: 0,
     groups: [],
     notes,
-    instance: { ...instance, token: { kind: await readTokenKind(reader), ...token } },
+    instance: {
+      ...instance,
+      token: { kind: await readTokenKind(reader), name, scopes, expiresAt },
+    },
   };
 }

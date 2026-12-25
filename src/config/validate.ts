@@ -1,6 +1,7 @@
 /** Checking parsed data against the shape of the file. */
 
 import { quote } from '../report/format.js';
+import { normalizeColor } from '../resources/labels/colors.js';
 import type { Shape } from '../types/index.js';
 
 /** A problem, and the keys that lead to it. */
@@ -27,13 +28,17 @@ export function validate(shape: Shape, value: unknown, path: readonly string[] =
   switch (shape.kind) {
     case 'const':
       return expect(value === shape.value, String(shape.value));
-    case 'text':
-      return expect(
-        typeof value === 'string' &&
-          [...value].length >= (shape.minLength ?? 0) &&
-          [...value].length <= (shape.maxLength ?? Infinity),
-        textRule(shape.minLength, shape.maxLength),
-      );
+    case 'text': {
+      const length = typeof value === 'string' ? [...value].length : -1;
+      if (length < (shape.minLength ?? 0) || length > (shape.maxLength ?? Infinity)) {
+        return expect(false, textRule(shape.minLength, shape.maxLength));
+      }
+      const rule = shape.format && FORMATS[shape.format];
+      return rule ? expect(rule.holds(value as string), rule.what) : [];
+    }
+    case 'list':
+      if (!Array.isArray(value)) return expect(false, 'a list');
+      return [...validateEntries(shape, value, path), ...repeatedNames(value, path)];
     case 'boolean':
       return expect(typeof value === 'boolean', 'true or false');
     case 'integer':
@@ -84,6 +89,64 @@ export function validate(shape: Shape, value: unknown, path: readonly string[] =
       });
     }
   }
+}
+
+const FORMATS = {
+  name: {
+    holds: (text: string) => text !== '' && text.trim() === text,
+    what: 'a name without spaces at either end',
+  },
+  label: {
+    holds: (text: string) => text !== '' && text.trim() === text && !text.includes(','),
+    what: 'a name without commas or spaces at either end',
+  },
+  color: {
+    holds: (text: string) => normalizeColor(text) !== undefined,
+    what: '"#RGB", "#RRGGBB" or a CSS color name that GitLab knows',
+  },
+};
+
+type ListShape = Extract<Shape, { kind: 'list' }>;
+
+/** Check each entry of a list: its keys, and what its state requires. */
+function validateEntries(
+  shape: ListShape,
+  entries: readonly unknown[],
+  path: readonly string[],
+): Problem[] {
+  return entries.flatMap((entry, index) => {
+    const at = [...path, String(index)];
+    const problems = validate({ kind: 'object', fields: shape.fields }, entry, at);
+    if (!isMapping(entry)) return problems;
+    const absent = entry['state'] === 'absent';
+    for (const key of ['name', ...(absent ? [] : shape.needs)]) {
+      if (Object.hasOwn(entry, key)) continue;
+      problems.push({ path: at, message: `${quote(at.join('.'))} needs "${key}"` });
+    }
+    const extra = Object.keys(entry).filter((key) => key !== 'name' && key !== 'state');
+    if (absent && extra.length > 0) {
+      const message = `${quote(at.join('.'))} is "state: absent", so it takes only "name"`;
+      problems.push({ path: at, message });
+    }
+    return problems;
+  });
+}
+
+/** Two entries about one thing, by name or by former name. */
+function repeatedNames(entries: readonly unknown[], path: readonly string[]): Problem[] {
+  const seen = new Set<unknown>();
+  return entries.flatMap((entry, index) => {
+    if (!isMapping(entry)) return [];
+    return ['name', 'renamed_from'].flatMap((key) => {
+      const name = entry[key];
+      if (typeof name !== 'string') return [];
+      const repeated = seen.has(name);
+      seen.add(name);
+      if (!repeated) return [];
+      const at = [...path, String(index), key];
+      return [{ path: at, message: `${quote(path.join('.'))} names ${quote(name)} twice` }];
+    });
+  });
 }
 
 function textRule(minimum?: number, maximum?: number): string {

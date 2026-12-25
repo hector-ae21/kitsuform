@@ -6,10 +6,11 @@ import {
   AUDIT_FIELDS,
   FILE_FIELDS,
   GROUP_FIELDS,
+  LISTS,
   PROJECT_FIELDS,
   SETTINGS,
 } from '../dist/config/shape.js';
-import { outputSchema } from '../dist/report/schema.js';
+import { outputSchema, planSchema } from '../dist/report/schema.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const check = process.argv.includes('--check');
@@ -24,6 +25,7 @@ if (from < 0 || to < from) throw new Error('docs/configuration.md has lost its k
 const outputs = {
   'schema/config.schema.json': `${JSON.stringify(configSchema(), null, 2)}\n`,
   'schema/output.schema.json': `${JSON.stringify(outputSchema(), null, 2)}\n`,
+  'schema/plan.schema.json': `${JSON.stringify(planSchema(), null, 2)}\n`,
   'docs/configuration.md': `${documentation.slice(0, from + start.length)}\n${tables()}\n${documentation.slice(to)}`,
 };
 
@@ -56,6 +58,7 @@ function values(shape) {
   if (shape.kind === 'integer') return `${shape.minimum} to ${shape.maximum}`;
   if (shape.kind === 'const') return `\`${shape.value}\``;
   if (shape.kind === 'texts') return 'list of texts';
+  if (shape.kind === 'list') return 'list of entries';
   if (shape.kind === 'text') {
     return shape.maxLength ? `text, at most ${shape.maxLength} characters` : 'text';
   }
@@ -82,6 +85,7 @@ function tables() {
     ...Object.entries(SETTINGS).map(([section, fields]) =>
       table(`Settings: \`${section}\``, fields, true),
     ),
+    ...Object.entries(LISTS).map(([name, shape]) => table(`Entries of \`${name}\``, shape.fields)),
     '',
   ].join('\n');
 }

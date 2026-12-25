@@ -36,6 +36,18 @@ function schemaOf(shape: Shape): Record<string, unknown> {
       return nullable({ enum: shape.values });
     case 'texts':
       return nullable({ type: 'array', items: { type: 'string', minLength: 1 } });
+    case 'list':
+      return nullable({
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name'],
+          properties: Object.fromEntries(
+            Object.entries(shape.fields).map(([key, field]) => [key, schemaOf(field)]),
+          ),
+        },
+      });
     case 'object':
       return nullable({
         type: 'object',

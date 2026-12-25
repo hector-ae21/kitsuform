@@ -41,7 +41,7 @@ test('the executable plans against a server and sets the exit code', async () =>
   assert.match(text.stdout, /merge\.method: "merge" -> "ff"/);
 
   assert.equal((await cli(['config', 'validate', '--config', file], {})).code, 0);
-  assert.equal((await cli(['--version'], {})).stdout.trim(), '0.1.0');
+  assert.equal((await cli(['--version'], {})).stdout.trim(), '0.2.0');
   assert.equal((await cli(['nope'], {})).code, 2);
 });
 

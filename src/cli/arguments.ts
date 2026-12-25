@@ -6,6 +6,7 @@ import { quote } from '../report/format.js';
 import type { CliArguments, CommandName, OptionName } from '../types/index.js';
 
 const MAX_CONCURRENCY = 16;
+const MAX_EXPIRY_MINUTES = 10_080;
 
 /** Every option, with the placeholder of its value when it takes one. */
 export const OPTIONS: Readonly<
@@ -24,6 +25,14 @@ export const OPTIONS: Readonly<
     help: `Requests at once, 1 to ${MAX_CONCURRENCY} (default: ${DEFAULT_CONCURRENCY})`,
   },
   format: { value: 'text|json', help: 'Output format (default: text)' },
+  out: { value: '<file>', help: 'Save the plan to a file, to apply it later' },
+  'expires-in': {
+    value: '<minutes>',
+    help: `How long the saved plan is valid, 1 to ${MAX_EXPIRY_MINUTES} (default: 60)`,
+  },
+  plan: { value: '<file>', help: 'Apply this saved plan, if GitLab still gives the same one' },
+  yes: { help: 'Apply without asking' },
+  'allow-destructive': { help: 'Also apply changes that remove what GitLab does not keep' },
   help: { short: '-h', help: 'Show this help' },
   version: { short: '-v', help: 'Show the version' },
 };
@@ -42,7 +51,14 @@ const READ_OPTIONS: readonly OptionName[] = [
 export const COMMANDS: Readonly<
   Record<CommandName, { readonly help: string; readonly options: readonly OptionName[] }>
 > = {
-  plan: { help: 'Show what differs from the policy', options: READ_OPTIONS },
+  plan: {
+    help: 'Show what differs from the policy',
+    options: [...READ_OPTIONS, 'out', 'expires-in'],
+  },
+  apply: {
+    help: 'Plan, ask, change GitLab and read it back',
+    options: [...READ_OPTIONS, 'plan', 'yes', 'allow-destructive'],
+  },
   audit: { help: 'Report projects that miss the audit rules', options: READ_OPTIONS },
   'config validate': {
     help: 'Check the policy file, without contacting GitLab',
@@ -60,7 +76,7 @@ export function helpText(): string {
   return [
     'Usage: kitsuform <command> [options]',
     '',
-    'Compare GitLab projects with a YAML policy. This version only reads.',
+    'Keep GitLab projects the way a YAML policy says. Only "apply" changes anything.',
     '',
     'Commands:',
     ...Object.entries(COMMANDS).map(([name, { help }]) => row(`kitsuform ${name}`, help)),
@@ -149,20 +165,34 @@ export function parseArguments(argv: readonly string[]): CliArguments {
     }
   }
 
+  if (values.has('plan')) {
+    const chosen = (['group', 'project', 'type'] as const).filter((name) => values.has(name));
+    if (chosen.length > 0) {
+      const listed = chosen.map((name) => `--${name}`).join(', ');
+      throw usage(`A saved plan has its own selection, so it takes no ${listed}.`, 'unused-option');
+    }
+  }
+  if (values.has('expires-in') && !values.has('out')) {
+    throw usage('--expires-in is only used with --out.', 'unused-option');
+  }
+
   const format = one('format') ?? 'text';
   if (format !== 'text' && format !== 'json') {
     throw usage('--format must be text or json.', 'invalid-value');
   }
-  const written = one('concurrency');
-  const concurrency = written === undefined ? undefined : Number(written);
-  if (
-    concurrency !== undefined &&
-    !(Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= MAX_CONCURRENCY)
-  ) {
-    const message = `--concurrency must be a whole number from 1 to ${MAX_CONCURRENCY}.`;
-    throw usage(message, 'invalid-value');
-  }
+  /** A whole number from 1 to `maximum`, when the option is given. */
+  const count = (name: OptionName, maximum: number): number | undefined => {
+    const written = one(name);
+    if (written === undefined) return undefined;
+    const number = Number(written);
+    if (Number.isInteger(number) && number >= 1 && number <= maximum) return number;
+    throw usage(`--${name} must be a whole number from 1 to ${maximum}.`, 'invalid-value');
+  };
+  const concurrency = count('concurrency', MAX_CONCURRENCY);
+  const expiresIn = count('expires-in', MAX_EXPIRY_MINUTES);
 
+  const out = one('out');
+  const plan = one('plan');
   const host = one('host');
   const project = one('project');
   const type = one('type');
@@ -173,6 +203,11 @@ export function parseArguments(argv: readonly string[]): CliArguments {
     config: one('config') ?? 'kitsuform.yml',
     groups: values.get('group') ?? [],
     format,
+    yes: values.has('yes'),
+    allowDestructive: values.has('allow-destructive'),
+    ...(out === undefined ? {} : { out }),
+    ...(plan === undefined ? {} : { plan }),
+    ...(expiresIn === undefined ? {} : { expiresIn }),
     ...(host === undefined ? {} : { host }),
     ...(project === undefined ? {} : { project }),
     ...(type === undefined ? {} : { type }),

@@ -764,6 +764,151 @@
                     ]
                   }
                 }
+              },
+              "protected_branches": {
+                "description": "Protected branches.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "description": "Name; `*` is a wildcard.",
+                          "type": "string"
+                        },
+                        "push": {
+                          "description": "Who may push. Needed to protect a new branch.",
+                          "enum": [
+                            "no one",
+                            "developers",
+                            "maintainers",
+                            "administrators"
+                          ]
+                        },
+                        "merge": {
+                          "description": "Who may merge. Needed to protect a new branch.",
+                          "enum": [
+                            "no one",
+                            "developers",
+                            "maintainers",
+                            "administrators"
+                          ]
+                        },
+                        "allow_force_push": {
+                          "description": "Force push. A new protection defaults to `false`.",
+                          "type": "boolean"
+                        },
+                        "deploy_keys": {
+                          "description": "Titles of the deploy keys that may push.",
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "protected_tags": {
+                "description": "Protected tags.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "description": "Name; `*` is a wildcard.",
+                          "type": "string"
+                        },
+                        "create": {
+                          "description": "Who may create a matching tag.",
+                          "enum": [
+                            "no one",
+                            "developers",
+                            "maintainers",
+                            "administrators"
+                          ]
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "labels": {
+                "description": "Labels of the project.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "description": "Name, without commas.",
+                          "type": "string"
+                        },
+                        "color": {
+                          "description": "`#RGB`, `#RRGGBB` or a CSS color name.",
+                          "type": "string"
+                        },
+                        "description": {
+                          "description": "Description.",
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "renamed_from": {
+                          "description": "The former name, to rename that label instead of creating one.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           },
@@ -1472,6 +1617,151 @@
                       ]
                     }
                   }
+                },
+                "protected_branches": {
+                  "description": "Protected branches.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name; `*` is a wildcard.",
+                            "type": "string"
+                          },
+                          "push": {
+                            "description": "Who may push. Needed to protect a new branch.",
+                            "enum": [
+                              "no one",
+                              "developers",
+                              "maintainers",
+                              "administrators"
+                            ]
+                          },
+                          "merge": {
+                            "description": "Who may merge. Needed to protect a new branch.",
+                            "enum": [
+                              "no one",
+                              "developers",
+                              "maintainers",
+                              "administrators"
+                            ]
+                          },
+                          "allow_force_push": {
+                            "description": "Force push. A new protection defaults to `false`.",
+                            "type": "boolean"
+                          },
+                          "deploy_keys": {
+                            "description": "Titles of the deploy keys that may push.",
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "protected_tags": {
+                  "description": "Protected tags.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name; `*` is a wildcard.",
+                            "type": "string"
+                          },
+                          "create": {
+                            "description": "Who may create a matching tag.",
+                            "enum": [
+                              "no one",
+                              "developers",
+                              "maintainers",
+                              "administrators"
+                            ]
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "labels": {
+                  "description": "Labels of the project.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name, without commas.",
+                            "type": "string"
+                          },
+                          "color": {
+                            "description": "`#RGB`, `#RRGGBB` or a CSS color name.",
+                            "type": "string"
+                          },
+                          "description": {
+                            "description": "Description.",
+                            "type": "string",
+                            "maxLength": 255
+                          },
+                          "renamed_from": {
+                            "description": "The former name, to rename that label instead of creating one.",
+                            "type": "string"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -2190,6 +2480,151 @@
                       ]
                     }
                   }
+                },
+                "protected_branches": {
+                  "description": "Protected branches.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name; `*` is a wildcard.",
+                            "type": "string"
+                          },
+                          "push": {
+                            "description": "Who may push. Needed to protect a new branch.",
+                            "enum": [
+                              "no one",
+                              "developers",
+                              "maintainers",
+                              "administrators"
+                            ]
+                          },
+                          "merge": {
+                            "description": "Who may merge. Needed to protect a new branch.",
+                            "enum": [
+                              "no one",
+                              "developers",
+                              "maintainers",
+                              "administrators"
+                            ]
+                          },
+                          "allow_force_push": {
+                            "description": "Force push. A new protection defaults to `false`.",
+                            "type": "boolean"
+                          },
+                          "deploy_keys": {
+                            "description": "Titles of the deploy keys that may push.",
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "protected_tags": {
+                  "description": "Protected tags.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name; `*` is a wildcard.",
+                            "type": "string"
+                          },
+                          "create": {
+                            "description": "Who may create a matching tag.",
+                            "enum": [
+                              "no one",
+                              "developers",
+                              "maintainers",
+                              "administrators"
+                            ]
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "labels": {
+                  "description": "Labels of the project.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name, without commas.",
+                            "type": "string"
+                          },
+                          "color": {
+                            "description": "`#RGB`, `#RRGGBB` or a CSS color name.",
+                            "type": "string"
+                          },
+                          "description": {
+                            "description": "Description.",
+                            "type": "string",
+                            "maxLength": 255
+                          },
+                          "renamed_from": {
+                            "description": "The former name, to rename that label instead of creating one.",
+                            "type": "string"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }

@@ -7,6 +7,28 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+It can now change GitLab.
+
+### Added
+
+- `apply` shows the plan, asks, writes and reads back every value. Destructive changes also
+  need `--allow-destructive` or the path of their group typed.
+- Saved plans: `plan --out` writes one, with an expiry, and `apply --plan` applies it only if
+  GitLab still gives the same plan. Its format is published in `schema/plan.schema.json`.
+- Protected branches, protected tags and labels in the policy, for every layer.
+- A protected tag is changed through a temporary rule that lets no one create, such as
+  `v**` for `v*`. One left by a run that stopped is removed by the next `apply`. A rule in
+  that form, at that level and not declared in the policy, is considered Kitsuform's own.
+- `scripts/live-test.mjs` checks the CLI against a real GitLab.
+
+### Changed
+
+- Every change in a plan has an `action` (`create`, `update` or `delete`) and a `projectId`, and
+  its `risk` can also be `destructive`.
+- `apply` needs a token with the `api` scope. The other commands work with `read_api`.
+
 ## [0.1.0] - 2026-12-25
 
 First version. It only reads.

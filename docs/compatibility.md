@@ -10,8 +10,9 @@ reported as blocked (`unavailable.setting`), not guessed.
 
 ## The role of the token
 
-Use a group access token with the `Maintainer` role and only the `read_api` scope. Measured
-with group tokens of that scope: a Guest, Reporter or Developer token does not get the CI
+Use a group access token with the `Maintainer` role. The `read_api` scope is enough to read;
+`apply` needs `api`. Measured
+with group tokens of the `read_api` scope: a Guest, Reporter or Developer token does not get the CI
 settings, so everything under `ci` is reported as blocked, and a Guest gets even less. A
 Maintainer token gets every setting.
 

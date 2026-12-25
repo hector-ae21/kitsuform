@@ -70,6 +70,48 @@ that order. When `host` names another instance, the run stops before any request
 The address must use `https`. `http` is accepted only for `localhost`, `127.0.0.1` and
 `[::1]`.
 
+## Protected branches, tags and labels
+
+`protected_branches`, `protected_tags` and `labels` are lists, written in `defaults`, in a type
+or in a project. A later layer replaces the whole list, and `null` removes it. What the list
+does not name is left as it is; `state: absent` removes something.
+
+```yaml
+defaults:
+  protected_branches:
+    - name: main
+      push: no one
+      merge: maintainers
+      deploy_keys: [release]
+    - name: old/*
+      state: absent
+  protected_tags:
+    - name: v*
+      create: maintainers
+  labels:
+    - name: defect
+      color: "#d9534f"
+      description: Something is broken
+      renamed_from: bug
+```
+
+### Protected branches
+
+A rule is matched by its name, wildcards included. A key you do not write keeps what GitLab
+has. Protecting a new branch needs `push` and `merge`. `deploy_keys` names, by title, keys of
+the project that have write access; `[]` removes them all.
+
+### Protected tags
+
+`create` says who may create a tag that matches the name. A rule that allows users, groups or
+several roles is not replaced.
+
+### Labels
+
+Only labels of the project are managed. One that a group above already has is reported as
+blocked: change it in the group. `renamed_from` renames a label, keeping it on its issues and
+merge requests. Colors are compared after turning names and short forms into `#rrggbb`.
+
 ## Errors
 
 Unknown keys, wrong values, duplicate keys, undefined types and anything that looks like a
@@ -194,5 +236,34 @@ use the YAML language server can read it from a first line such as:
 | `separated_caches` | `ci_separated_caches` | `true`, `false` | Separate caches for protected branches. |
 | `keep_latest_artifact` | `keep_latest_artifact` | `true`, `false` | Keep the latest artifacts. |
 | `auto_devops` | `auto_devops_enabled` | `true`, `false` | Auto DevOps. |
+
+### Entries of `protected_branches`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `name` | text | Name; `*` is a wildcard. |
+| `push` | `no one`, `developers`, `maintainers`, `administrators` | Who may push. Needed to protect a new branch. |
+| `merge` | `no one`, `developers`, `maintainers`, `administrators` | Who may merge. Needed to protect a new branch. |
+| `allow_force_push` | `true`, `false` | Force push. A new protection defaults to `false`. |
+| `deploy_keys` | list of texts | Titles of the deploy keys that may push. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
+
+### Entries of `protected_tags`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `name` | text | Name; `*` is a wildcard. |
+| `create` | `no one`, `developers`, `maintainers`, `administrators` | Who may create a matching tag. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
+
+### Entries of `labels`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `name` | text | Name, without commas. |
+| `color` | text | `#RGB`, `#RRGGBB` or a CSS color name. |
+| `description` | text, at most 255 characters | Description. |
+| `renamed_from` | text | The former name, to rename that label instead of creating one. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
 
 <!-- keys:end -->

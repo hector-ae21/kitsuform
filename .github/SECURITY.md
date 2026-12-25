@@ -21,7 +21,8 @@ reasonable time for a fix before you publish it.
 
 These are the promises that matter most. A way to break one is a vulnerability:
 
-- A command that only reads never sends anything but `GET` requests.
+- Only `apply` changes GitLab. A command that only reads never sends anything but `GET`
+  requests.
 - The configuration file cannot choose where the token is sent.
 - The token, and the value of a secret, never appear in any output or saved file.
 - Text that comes from GitLab cannot change what the terminal shows.

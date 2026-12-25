@@ -45,13 +45,15 @@ export interface Run {
 export interface Settings {
   env?: Record<string, string | undefined>;
   now?: number;
+  /** Answers to the questions, in order. Without it there is no terminal. */
+  ask?: (question: string) => Promise<string>;
 }
 
 /** Run a command against a fake server. No output may hold a secret. */
 export async function run(
   argv: string[],
   fake?: FakeGitLab,
-  { env, now }: Settings = {},
+  { env, now, ask }: Settings = {},
 ): Promise<Run> {
   const out: string[] = [];
   const err: string[] = [];
@@ -60,6 +62,7 @@ export async function run(
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),
     ...(now === undefined ? {} : { now: () => now }),
+    ...(ask ? { ask } : {}),
   });
   const result = { code, stdout: out.join('\n'), stderr: err.join('\n') };
   assertNoSecrets(result.stdout + result.stderr);

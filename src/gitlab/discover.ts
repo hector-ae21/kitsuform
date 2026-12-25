@@ -19,9 +19,12 @@ export async function readGroup(reader: Reader, id: string | number): Promise<Gr
  * List every project of a group and of its subgroups, archived ones included.
  * Projects only shared with the group belong elsewhere and are not listed.
  *
- * @returns The projects, ordered by path.
+ * @returns The id of the group, and its projects ordered by path.
  */
-export async function discoverProjects(reader: Reader, groupPath: string): Promise<ProjectRef[]> {
+export async function discoverProjects(
+  reader: Reader,
+  groupPath: string,
+): Promise<{ id: number; projects: ProjectRef[] }> {
   const group = await readGroup(reader, groupPath);
   const path = `/groups/${group.id}/projects`;
   const listed = await reader.getAll(path, {
@@ -31,9 +34,10 @@ export async function discoverProjects(reader: Reader, groupPath: string): Promi
     sort: 'asc',
   });
   const prefix = `${group.fullPath}/`.toLowerCase();
-  return listed
+  const projects = listed
     .map((item) => projectOf(record(item, path), prefix, path))
     .sort((left, right) => left.fullPath.localeCompare(right.fullPath, 'en'));
+  return { id: group.id, projects };
 }
 
 function projectOf(body: Record<string, unknown>, prefix: string, path: string): ProjectRef {
