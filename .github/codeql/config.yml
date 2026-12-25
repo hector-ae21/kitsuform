@@ -1,0 +1,13 @@
+name: Kitsuform CodeQL configuration
+
+queries:
+  - uses: security-extended
+
+# Kitsuform reads a file that names GitLab groups and projects and asks one
+# GitLab instance about exactly those names. js/file-access-to-http reports that
+# flow as a possible leak, and here every instance of it is the purpose of the
+# tool. What it would stand for is tested instead: the file cannot choose where
+# the token is sent, and a value that looks like a token is refused.
+query-filters:
+  - exclude:
+      id: js/file-access-to-http

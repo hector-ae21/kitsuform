@@ -1,0 +1,50 @@
+/** The JSON schema of the policy file, derived from its shape. */
+
+import type { Shape } from '../types/index.js';
+import { FILE_SHAPE } from './shape.js';
+
+/** The published schema of the policy file. */
+export function configSchema(): Record<string, unknown> {
+  return {
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    title: 'Kitsuform policy file',
+    ...schemaOf(FILE_SHAPE),
+    required: ['version'],
+  };
+}
+
+function schemaOf(shape: Shape): Record<string, unknown> {
+  const described = shape.doc ? { description: shape.doc } : {};
+  const nullable = (schema: Record<string, unknown>): Record<string, unknown> =>
+    shape.nullable
+      ? { ...described, anyOf: [schema, { type: 'null' }] }
+      : { ...described, ...schema };
+  switch (shape.kind) {
+    case 'const':
+      return nullable({ const: shape.value });
+    case 'text':
+      return nullable({
+        type: 'string',
+        ...(shape.minLength === undefined ? {} : { minLength: shape.minLength }),
+        ...(shape.maxLength === undefined ? {} : { maxLength: shape.maxLength }),
+      });
+    case 'boolean':
+      return nullable({ type: 'boolean' });
+    case 'integer':
+      return nullable({ type: 'integer', minimum: shape.minimum, maximum: shape.maximum });
+    case 'choice':
+      return nullable({ enum: shape.values });
+    case 'texts':
+      return nullable({ type: 'array', items: { type: 'string', minLength: 1 } });
+    case 'object':
+      return nullable({
+        type: 'object',
+        additionalProperties: false,
+        properties: Object.fromEntries(
+          Object.entries(shape.fields).map(([key, field]) => [key, schemaOf(field)]),
+        ),
+      });
+    case 'map':
+      return nullable({ type: 'object', additionalProperties: schemaOf(shape.values) });
+  }
+}

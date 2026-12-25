@@ -1,0 +1,52 @@
+# Contributing to Kitsuform
+
+Thanks for taking the time to contribute.
+
+## The one rule about the code
+
+Kitsuform must never know about one company, platform or language. If a change needs an
+`if` for one of them, the configuration is missing a way to say it: fix that instead.
+
+## Setting up
+
+You need Node.js 24 or newer.
+
+```bash
+git clone https://github.com/hector-ae21/kitsuform.git
+cd kitsuform
+npm install
+npm run build      # compiles src/ to dist/
+npm run verify     # everything a pull request has to pass
+npm run coverage   # the tests, with their coverage against the floor
+npm run generate   # refreshes the JSON schemas and the tables of the documentation
+```
+
+`npm run verify` never changes a tracked file. Pull requests run it on Node.js 24 and 26.
+
+## Code
+
+- The only comments are TSDoc on declarations, saying what the caller can rely on.
+- Shared types live in `src/types/`.
+- `src/config/shape.ts` is the only list of configuration keys. The loader, the JSON
+  schema and the documentation come from it.
+- Only `src/gitlab/client.ts` talks to GitLab. Reading and writing are separate there.
+- Tests live in `test/` and use a local server that behaves like GitLab. What was
+  learned from a real GitLab goes in the test that depends on it.
+
+## Making a change
+
+1. Branch as `type/short-description`: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`,
+   `chore/` or `ci/`.
+2. Commit with [Conventional Commits](https://www.conventionalcommits.org).
+3. Add or update tests and documentation in the same pull request.
+4. Update [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]` if a user can see the change.
+5. Open the pull request against `v0.x`, the default branch. While a version made of
+   several changes is being prepared, a `release/X.Y.Z` branch collects them. Merging a
+   new version into `v0.x` tags it and publishes it.
+
+## Security
+
+See [SECURITY.md](.github/SECURITY.md). Please do not open a public issue for a
+vulnerability.
+
+By taking part you accept the [Code of Conduct](CODE_OF_CONDUCT.md).

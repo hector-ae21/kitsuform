@@ -1,0 +1,426 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Kitsuform report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kitsuformVersion",
+    "command",
+    "host",
+    "exitCode",
+    "groups"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kitsuformVersion": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "host": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "exitCode": {
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group",
+          "exitCode"
+        ],
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "exitCode": {
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "changes",
+                  "blocked",
+                  "errors",
+                  "skipped",
+                  "scanned",
+                  "excluded"
+                ],
+                "properties": {
+                  "changes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "group",
+                        "project",
+                        "key",
+                        "from",
+                        "to",
+                        "risk"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "string"
+                        },
+                        "project": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "from": {},
+                        "to": {},
+                        "risk": {
+                          "enum": [
+                            "normal",
+                            "sensitive"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "blocked": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "group",
+                        "project",
+                        "key",
+                        "to",
+                        "code",
+                        "reason"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "string"
+                        },
+                        "project": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "to": {},
+                        "code": {
+                          "enum": [
+                            "unavailable.setting",
+                            "conflict.visibility"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "errors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "project",
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "project": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "skipped": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "project",
+                        "reason"
+                      ],
+                      "properties": {
+                        "project": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "enum": [
+                            "archived",
+                            "pending-deletion",
+                            "unmanaged"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "scanned": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "excluded": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "findings",
+                  "errors",
+                  "skipped",
+                  "scanned",
+                  "excluded"
+                ],
+                "properties": {
+                  "findings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "project",
+                        "rule",
+                        "message"
+                      ],
+                      "properties": {
+                        "project": {
+                          "type": "string"
+                        },
+                        "rule": {
+                          "enum": [
+                            "require_description",
+                            "require_topics",
+                            "require_type",
+                            "max_topics"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "errors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "project",
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "project": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "skipped": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "project",
+                        "reason"
+                      ],
+                      "properties": {
+                        "project": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "enum": [
+                            "archived",
+                            "pending-deletion",
+                            "unmanaged"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "scanned": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "excluded": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "types",
+                  "projects"
+                ],
+                "properties": {
+                  "types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "projects": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "instance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "edition",
+        "token"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "edition": {
+          "enum": [
+            "CE",
+            "EE",
+            "unknown"
+          ]
+        },
+        "tier": {
+          "type": "string"
+        },
+        "token": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "scopes",
+            "expiresAt"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "personal",
+                "project",
+                "group",
+                "bot",
+                "unknown"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "expiresAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

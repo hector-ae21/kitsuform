@@ -1,0 +1,6 @@
+.test-build/
+dist/
+node_modules/
+schema/
+package-lock.json
+*.md
