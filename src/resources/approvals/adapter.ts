@@ -22,6 +22,7 @@ export const approvalsAdapter = () =>
     family: 'approvals',
     endpoint: 'approvals',
     noun: 'merge request approval settings',
+    mayBeUnset: false,
     riskOf,
     conflict: (after) =>
       after.get('reset_on_push') === true && after.get('reset_code_owners') === true

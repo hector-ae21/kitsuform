@@ -251,13 +251,18 @@ function branches(
     }
     return { list: state.branches.map((rule) => ({ ...rule, id: rule.rule })) };
   }
-  if (method === 'POST' && sent['allowed_to_merge'] !== undefined) {
+  if (method === 'POST') {
+    const side = (part: 'push' | 'merge') => {
+      const level = sent[`${part}_access_level`] as number | undefined;
+      const plain = level === undefined ? [] : [{ access_level: level }];
+      return withIds([...plain, ...((sent[`allowed_to_${part}`] ?? []) as Access[])]);
+    };
     const rule = {
       rule: nextId(),
       name: String(sent['name']),
       allow_force_push: sent['allow_force_push'] === true,
-      push_access_levels: withIds([...(sent['allowed_to_push'] as Access[])]),
-      merge_access_levels: withIds([...(sent['allowed_to_merge'] as Access[])]),
+      push_access_levels: side('push'),
+      merge_access_levels: side('merge'),
     };
     state.branches.push(rule);
     return found(rule, 201);

@@ -35,8 +35,24 @@ export interface Side {
   readonly entries?: readonly SideEntry[];
 }
 
-/** What GitLab writes in place of a group or deploy key the token cannot see. */
-const UNSEEN = ['Group', 'Deploy key'];
+/** How GitLab describes an entry that is a role alone, by level. */
+const ROLE_TEXTS: Readonly<Record<number, readonly string[]>> = {
+  0: ['No one', 'No One'],
+  30: ['Developers + Maintainers'],
+  40: ['Maintainers'],
+  60: ['Instance admins'],
+};
+
+/**
+ * Whether an entry that names no user, group or key is a role alone. GitLab
+ * can describe a group or a key the token cannot see in its own words, so any
+ * description that is not that of the level makes it something else.
+ */
+export function isRole(level: unknown, description: unknown): level is number {
+  if (typeof level !== 'number') return false;
+  if (description === undefined || description === null) return true;
+  return ROLE_TEXTS[level]?.includes(String(description)) === true;
+}
 
 function entryOf(entry: Record<string, unknown>): Omit<SideEntry, 'id'> | undefined {
   const { user_id, group_id, member_role_id, deploy_key_id, access_level } = entry;
@@ -44,8 +60,8 @@ function entryOf(entry: Record<string, unknown>): Omit<SideEntry, 'id'> | undefi
   if (typeof user_id === 'number') return { kind: 'user', value: user_id };
   if (typeof group_id === 'number') return { kind: 'group', value: group_id };
   if (typeof deploy_key_id === 'number') return { kind: 'key', value: deploy_key_id };
-  if (UNSEEN.includes(String(entry['access_level_description']))) return undefined;
-  return typeof access_level === 'number' ? { kind: 'level', value: access_level } : undefined;
+  const role = isRole(access_level, entry['access_level_description']);
+  return role ? { kind: 'level', value: access_level } : undefined;
 }
 
 /** Sort the access level entries GitLab returns. */

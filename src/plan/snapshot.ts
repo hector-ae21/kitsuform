@@ -189,6 +189,10 @@ async function mapsOf(reading: Reading, id: number, where: string) {
   for (const { family, endpoint, noun } of MAPS) {
     const held = await offered(reading, noun, () => readDocument(reading.reader, id, endpoint));
     if (held) values.push(...settingsOf(held, mapSettings(family), where, reading));
+    /** Push rules may never have been configured; approval settings always exist. */
+    if (held === null && family === 'approvals') {
+      reading.omit(where, `${noun}: GitLab returned none`);
+    }
   }
   return values;
 }

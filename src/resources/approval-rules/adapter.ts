@@ -4,6 +4,7 @@
  * users and groups of a rule with those of each write, so both are sent whole.
  */
 
+import { KitsuformError } from '../../errors.js';
 import { record } from '../../gitlab/body.js';
 import { printable, quote } from '../../report/format.js';
 import type {
@@ -19,7 +20,7 @@ import type {
   Target,
   WriteFailure,
 } from '../../types/index.js';
-import { blockedOf, changeOf } from '../change.js';
+import { blockedOf, changeOf, pinsOf } from '../change.js';
 import { NOBODY, groupIds, groupName, readPeople, userIds, userName } from '../people.js';
 import { unlessUnoffered, unofferedReason } from '../premium.js';
 import { listRules as listBranches } from '../protected-branches/adapter.js';
@@ -79,6 +80,11 @@ export async function listApprovalRules(reader: Reader, id: number) {
     const invited = listed(body['groups']).map((group) => personOf(group, path, 'full_path'));
     users.push(...own);
     groups.push(...invited);
+    const hidden = body['contains_hidden_groups'];
+    if (typeof hidden !== 'boolean') {
+      const message = `GET ${path}: GitLab did not say whether a rule has hidden groups.`;
+      throw new KitsuformError(message, 'gitlab.unreadable', 4);
+    }
     return {
       id: Number(body['id']),
       name: String(body['name']),
@@ -90,7 +96,7 @@ export async function listApprovalRules(reader: Reader, id: number) {
       branches: listed(body['protected_branches']).map((branch) =>
         String(record(branch, path)['name']),
       ),
-      hiddenGroups: body['contains_hidden_groups'] === true,
+      hiddenGroups: hidden,
     };
   });
   return { rules, users, groups };
@@ -125,6 +131,7 @@ const sameBranches = (left: HeldRule, right: HeldRule): boolean =>
 
 const same = (left: HeldRule, right: HeldRule): boolean =>
   left.name === right.name &&
+  left.type === right.type &&
   left.required === right.required &&
   sameSet(left.users, right.users) &&
   sameSet(left.groups, right.groups) &&
@@ -134,9 +141,22 @@ const same = (left: HeldRule, right: HeldRule): boolean =>
 const rankOf = ({ allProtected, branches }: HeldRule): number =>
   allProtected ? 1 : branches.length === 0 ? 0 : 2;
 
-/** Whether a change asks fewer approvals, of more people, or on fewer branches. */
-function riskOf(before: HeldRule, after: HeldRule): Risk {
+/**
+ * Whether a rule has no group left and too few users to give the approvals it
+ * asks for.
+ */
+const shortOfApprovers = ({ type, required, users, groups, hiddenGroups }: HeldRule): boolean =>
+  type !== ANY && !hiddenGroups && groups.length === 0 && users.length < required;
+
+/**
+ * Whether a change asks fewer approvals, of more people, on fewer branches, or
+ * leaves too few who can approve.
+ */
+function riskOf(before: HeldRule | undefined, after: HeldRule): Risk {
+  if (shortOfApprovers(after)) return 'sensitive';
+  if (!before) return 'normal';
   const loosens =
+    (before.groups.length > 0 && after.groups.length === 0) ||
     after.required < before.required ||
     after.users.some((id) => !before.users.includes(id)) ||
     after.groups.some((id) => !before.groups.includes(id)) ||
@@ -150,13 +170,22 @@ function riskOf(before: HeldRule, after: HeldRule): Risk {
 const refusal = (code: Refusal['code'], reason: string): Refusal => ({ code, reason });
 
 /** Why the rules GitLab holds under a declared entry cannot be changed. */
-function heldRefusal(declared: ApprovalRule, found: readonly HeldRule[]): Refusal | undefined {
+function heldRefusal(
+  declared: ApprovalRule,
+  found: readonly HeldRule[],
+  rules: readonly HeldRule[],
+): Refusal | undefined {
   const [current] = found;
   if (found.length > 1) {
     return refusal(
       'conflict.duplicate',
       'GitLab holds several rules with this name. Remove all but one by hand.',
     );
+  }
+  const taken = rules.some((rule) => rule.name === declared.name && rule.type !== ANY);
+  if (declared.any === true && taken) {
+    const reason = 'GitLab holds a regular rule with this name. Rename one of the two.';
+    return refusal('conflict.rule-type', reason);
   }
   if (!current) return undefined;
   if (!MANAGED.includes(current.type)) {
@@ -187,7 +216,7 @@ function wanted(
   const any = declared.any === true;
   const users = declared.users && userIds(declared.users, people, 10);
   if (users && 'code' in users) return users;
-  const groups = declared.groups && groupIds(declared.groups, people);
+  const groups = declared.groups && groupIds(declared.groups, people, true);
   if (groups && 'code' in groups) return groups;
   if (groups && current?.hiddenGroups && !sameSet(groups.ids, current.groups)) {
     const reason =
@@ -198,7 +227,9 @@ function wanted(
   if (required === undefined) {
     return refusal('incomplete.rule', 'A new approval rule needs "required".');
   }
-  const { branches } = declared;
+  const branches = Array.isArray(declared.branches)
+    ? [...new Set(declared.branches)]
+    : declared.branches;
   const all = branches === 'all protected';
   return {
     after: {
@@ -213,6 +244,30 @@ function wanted(
       hiddenGroups: current?.hiddenGroups ?? false,
     },
   };
+}
+
+/**
+ * Why a rule cannot be written as asked: users it keeps without being declared
+ * are dropped by GitLab when they are not members, and a regular rule that asks
+ * for approvals needs someone to give them.
+ */
+function approverRefusal(
+  declared: ApprovalRule,
+  after: HeldRule,
+  people: People,
+): Refusal | undefined {
+  const kept = declared.users === undefined && after.type !== ANY ? after.users : [];
+  const stranger = kept.find((id) => (people.members.get(id) ?? 0) < 10);
+  if (stranger !== undefined) {
+    const reason = `${quote(userName(people, stranger))} is not a member of the project, so GitLab would drop them from the rule. Declare "users", or add them first.`;
+    return refusal('conflict.not-member', reason);
+  }
+  const nobody = after.users.length === 0 && shortOfApprovers(after);
+  if (nobody && after.required > 0) {
+    const reason = 'A rule that asks for approvals needs "users" or "groups".';
+    return refusal('incomplete.rule', reason);
+  }
+  return undefined;
 }
 
 /** The branches a rule names that the same run protects, or why it cannot name them. */
@@ -269,9 +324,15 @@ export function approvalRulesAdapter(): ResourceAdapter<ApprovalState, ApprovalW
       if (declared.length === 0) return nothing;
       const held = await unlessUnoffered(() => listApprovalRules(reader, project.id));
       if (!held) return { protectedNames: [], people: NOBODY };
+      /** Users a write would send back because the policy does not declare them. */
+      const kept = declared
+        .filter((entry) => entry.users === undefined && entry.state !== 'absent')
+        .flatMap((entry) => matching(entry, held.rules).flatMap((rule) => rule.users));
       const people = await readPeople(reader, project.id, {
         users: declared.flatMap((rule) => rule.users ?? []),
         groups: declared.flatMap((rule) => rule.groups ?? []),
+        memberIds: kept,
+        shares: policy.shared_with?.entries.map((entry) => entry.name),
         known: { users: held.users, groups: held.groups },
       });
       const names = declared.some((rule) => Array.isArray(rule.branches));
@@ -297,7 +358,7 @@ export function approvalRulesAdapter(): ResourceAdapter<ApprovalState, ApprovalW
         const found = matching(declared, rules);
         const [current] = found;
         if (absent && !current) continue;
-        const refused = heldRefusal(declared, found);
+        const refused = heldRefusal(declared, found, rules);
         if (refused) {
           stop(refused);
           continue;
@@ -317,6 +378,7 @@ export function approvalRulesAdapter(): ResourceAdapter<ApprovalState, ApprovalW
             data: { id: current.id },
             removal: true,
             identity: current,
+            pinned: pinsOf('from', current),
           });
           continue;
         }
@@ -327,7 +389,12 @@ export function approvalRulesAdapter(): ResourceAdapter<ApprovalState, ApprovalW
         }
         const { after } = asked;
         if (current && same(current, after)) continue;
-        const branches = Array.isArray(declared.branches) ? declared.branches : [];
+        const short = approverRefusal(declared, after, people);
+        if (short) {
+          stop(short);
+          continue;
+        }
+        const branches = Array.isArray(declared.branches) ? after.branches : [];
         const needed = branchNeeds(target, branches, protectedNames);
         if ('code' in needed) {
           stop(needed);
@@ -346,11 +413,12 @@ export function approvalRulesAdapter(): ResourceAdapter<ApprovalState, ApprovalW
               ),
               subjectId: current.id,
             }
-          : changeOf(target, key, 'create', null, to);
+          : changeOf(target, key, 'create', null, to, riskOf(undefined, after));
         planned.push({
           change,
           data: { id: after.id, after },
           identity: [current ?? null, after.users, after.groups],
+          pinned: [...(current ? pinsOf('from', current) : []), ...pinsOf('to', after)],
           ...(needed.needs.length > 0 ? { needs: needed.needs } : {}),
         });
       }

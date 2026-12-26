@@ -12,7 +12,8 @@ reported as blocked (`unavailable.setting`), not guessed.
 
 [Push rules, approvals and protected environments](approvals-and-environments.md), and users or
 groups in protected branches and tags, need GitLab Premium. They were developed against the API
-reference of GitLab 19.7 and have not been tried on a Premium instance.
+reference of GitLab 19.7 and tried on GitLab EE 19.7 without a license and against a local
+stand-in for the Premium endpoints, not on Premium.
 
 ## The role of the token
 

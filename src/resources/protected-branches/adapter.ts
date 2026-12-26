@@ -17,11 +17,11 @@ import type {
   WriteFailure,
   Writer,
 } from '../../types/index.js';
-import { blockedOf, changeOf } from '../change.js';
+import { blockedOf, changeOf, pinsOf } from '../change.js';
 import { deployKeyOf, listKeys } from '../deploy-keys/adapter.js';
 import type { DeployKey } from '../deploy-keys/adapter.js';
 import { fingerprintOf } from '../deploy-keys/public-key.js';
-import { accessBody, accessChanges, formOfSide, namedIn, sideFor } from '../access.js';
+import { accessBody, accessChanges, formOfSide, namedIn, premiumNeed, sideFor } from '../access.js';
 import { LEVELS, allowing, hasPeople, rolesOnly, sameSide, sideOf, widened } from '../levels.js';
 import type { Side } from '../levels.js';
 import { NOBODY, readPeople } from '../people.js';
@@ -110,6 +110,12 @@ export async function listRules(reader: Reader, id: number): Promise<Rule[]> {
     };
   });
 }
+
+/** The users, groups and keys of one state of a rule, by id. */
+const pins = (place: string, rule: Rule, keys: readonly DeployKey[]): string[] => [
+  ...pinsOf(`${place}.push`, { ...rule.push, keys: fingerprints(rule, keys) }),
+  ...pinsOf(`${place}.merge`, { users: rule.merge.users, groups: rule.merge.groups }),
+];
 
 function same(left: Rule, right: Rule): boolean {
   return (
@@ -276,6 +282,20 @@ function levelsInput(side: Side): Record<string, unknown>[] {
   return [...(roles.length > 0 ? roles : [0]).map((accessLevel) => ({ accessLevel })), ...keys];
 }
 
+/**
+ * One side of a new rule: the plain form for one role, which every tier takes,
+ * and a list of entries for users, groups or several roles.
+ */
+function creationBody(part: 'push' | 'merge', side: Side): Record<string, unknown> {
+  const roles = allowing(side.roles);
+  if (hasPeople(side) || roles.length > 1) return { [`allowed_to_${part}`]: accessBody(side) };
+  const keys = side.keys.map((id) => ({ deploy_key_id: id }));
+  return {
+    [`${part}_access_level`]: roles[0] ?? 0,
+    ...(keys.length > 0 ? { [`allowed_to_${part}`]: keys } : {}),
+  };
+}
+
 /** The id of each rule in GraphQL, by name. */
 async function ruleIds(writer: Writer, path: string): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
@@ -342,6 +362,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
       const named = namedIn(declared.flatMap((entry) => [entry.push, entry.merge]));
       const people = await readPeople(reader, project.id, {
         ...named,
+        shares: policy.shared_with?.entries.map((entry) => entry.name),
         userIds: sides.flatMap((side) => side.users),
         groupIds: sides.flatMap((side) => side.groups),
       });
@@ -376,7 +397,8 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
           const from = formOf(current, keys, people);
           const change = changeOf(target, key, 'delete', from, null, 'sensitive');
           const identity = [current, fingerprints(current, keys)];
-          planned.push({ change, data: { name }, removal: true, identity });
+          const pinned = pins('from', current, keys);
+          planned.push({ change, data: { name }, removal: true, identity, pinned });
           continue;
         }
         const resolved = declared.deploy_keys && keyIds(declared.deploy_keys, future);
@@ -389,9 +411,10 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
           continue;
         }
         const listed = isListed(declared);
-        const { users, groups } = namedIn([declared.push, declared.merge]);
-        if (instance.edition === 'CE' && users.length + groups.length > 0) {
-          stop('unavailable.setting', 'Users and groups in a rule need GitLab Premium.');
+        const unlicensed =
+          instance.edition === 'CE' ? premiumNeed([declared.push, declared.merge]) : undefined;
+        if (unlicensed) {
+          stop('unavailable.setting', unlicensed);
           continue;
         }
         const asked = wanted(declared, current, resolved?.ids, people);
@@ -427,7 +450,10 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
               creationRisk(after, rules),
             );
         const needs = keyChanges(target.resource.fullPath, resolved?.ids ?? [], keys, future);
-        const identity = [current ? fingerprints(current, keys) : [], fingerprints(after, named)];
+        const pinned = [
+          ...(current ? pins('from', current, keys) : []),
+          ...pins('to', after, named),
+        ];
         planned.push({
           change,
           data: {
@@ -435,7 +461,8 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
             after,
             ...(listed ? { listed: current ? { before: current } : {} } : {}),
           },
-          identity,
+          identity: pinned,
+          pinned,
           ...(needs.length > 0 ? { needs } : {}),
         });
       }
@@ -452,13 +479,13 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
         let failure: WriteFailure | undefined;
         if (change.action === 'delete') {
           failure = await attempt(() => writer.delete(`${base}/${encodeURIComponent(name)}`));
-        } else if (change.action === 'create' && after && listed) {
+        } else if (change.action === 'create' && after) {
           failure = await attempt(() =>
             writer.post(base, {
               name,
               allow_force_push: after.force,
-              allowed_to_push: accessBody(after.push),
-              allowed_to_merge: accessBody(after.merge),
+              ...creationBody('push', after.push),
+              ...creationBody('merge', after.merge),
             }),
           );
         } else if (after && listed?.before) {

@@ -160,6 +160,12 @@
                 },
                 "note": {
                   "type": "string"
+                },
+                "identity": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             }

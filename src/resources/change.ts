@@ -27,6 +27,22 @@ export function changeOf(
   };
 }
 
+/** What one side of a change names, by id; deploy keys by their fingerprint. */
+interface Named {
+  readonly users?: readonly number[];
+  readonly groups?: readonly number[];
+  readonly keys?: readonly (number | string)[];
+}
+
+/** The ids one side of a change names, as a saved plan keeps them. */
+export function pinsOf(place: string, { users = [], groups = [], keys = [] }: Named): string[] {
+  return [
+    ...users.map((id) => `${place}.user:${id}`),
+    ...groups.map((id) => `${place}.group:${id}`),
+    ...keys.map((id) => `${place}.key:${id}`),
+  ].sort();
+}
+
 /** A difference that will not be applied. */
 export function blockedOf(
   target: Target,

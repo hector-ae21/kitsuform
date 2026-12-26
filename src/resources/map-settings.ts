@@ -31,6 +31,8 @@ export interface MapFamily {
   readonly endpoint: string;
   /** What it is called in messages. */
   readonly noun: string;
+  /** Whether GitLab may hold no document yet, which leaves every key unset. */
+  readonly mayBeUnset: boolean;
   riskOf(name: string, from: unknown, to: SettingValue): Risk;
   /** Why what would be left cannot be had, with the keys it concerns. */
   conflict?(after: ReadonlyMap<string, unknown>): { names: string[]; reason: string } | undefined;
@@ -107,6 +109,10 @@ export function mapAdapter(definition: MapFamily): ResourceAdapter<MapState, Map
     async read(reader, { resource: project, policy }) {
       if (declaredOf(family, policy.settings).length === 0) return {};
       const attributes = await readDocument(reader, project.id, endpoint);
+      if (attributes === null && !definition.mayBeUnset) {
+        const message = `GitLab returned no ${noun} for the project, so they cannot be compared.`;
+        throw new KitsuformError(message, 'gitlab.unreadable', 4);
+      }
       return attributes === undefined ? {} : { attributes };
     },
 

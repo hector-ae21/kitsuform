@@ -4,8 +4,9 @@
  * protect it again.
  */
 
+import { KitsuformError } from '../../errors.js';
 import { record } from '../../gitlab/body.js';
-import { printable } from '../../report/format.js';
+import { printable, quote } from '../../report/format.js';
 import type {
   AccessEntry,
   Blocked,
@@ -19,8 +20,8 @@ import type {
   Target,
   WriteFailure,
 } from '../../types/index.js';
-import { blockedOf, changeOf } from '../change.js';
-import { LEVELS, levelName, width } from '../levels.js';
+import { blockedOf, changeOf, pinsOf } from '../change.js';
+import { LEVELS, isRole, levelName, width } from '../levels.js';
 import { NOBODY, groupIds, groupName, readPeople, userIds, userName } from '../people.js';
 import { unlessUnoffered, unofferedReason } from '../premium.js';
 import { attempt } from '../write.js';
@@ -62,6 +63,8 @@ interface Edit {
   readonly added: readonly Grantee[];
   readonly updated: readonly HeldGrantee[];
   readonly removed: readonly HeldGrantee[];
+  /** Held groups that stay and also let in the members they inherit. */
+  readonly inherited: readonly HeldGrantee[];
 }
 
 /** What a change of an environment needs. */
@@ -83,7 +86,7 @@ function granteeOf(value: unknown, path: string, counted: boolean): HeldGrantee 
       ? { kind: 'user', value: user_id }
       : typeof group_id === 'number'
         ? { kind: 'group', value: group_id }
-        : typeof access_level === 'number' && access_level_description !== 'Group'
+        : isRole(access_level, access_level_description)
           ? { kind: 'level', value: access_level }
           : { kind: 'unknown', value: Number(body['id']) };
   return {
@@ -99,10 +102,14 @@ export async function listEnvironments(reader: Reader, id: number): Promise<Held
   const path = `/projects/${id}/protected_environments`;
   return (await reader.getAll(path)).map((item) => {
     const body = record(item, path);
-    const entries = (key: string, counted: boolean) =>
-      (Array.isArray(body[key]) ? (body[key] as unknown[]) : []).map((entry) =>
-        granteeOf(entry, path, counted),
-      );
+    const entries = (key: string, counted: boolean) => {
+      const held = body[key];
+      if (!Array.isArray(held)) {
+        const message = `GET ${path}: GitLab did not return "${key}" of an environment.`;
+        throw new KitsuformError(message, 'gitlab.unreadable', 4);
+      }
+      return held.map((entry) => granteeOf(entry, path, counted));
+    };
     return {
       name: String(body['name']),
       deploy: entries('deploy_access_levels', false),
@@ -154,7 +161,11 @@ function granteesOf(
     if ('code' in found) return found;
     const kind = user !== undefined ? 'user' : group !== undefined ? 'group' : 'level';
     const [value = 0] = found.ids;
-    wanted.push({ kind, value, ...(required === undefined ? {} : { required }) });
+    const entry: Grantee = { kind, value, ...(required === undefined ? {} : { required }) };
+    /** Two names of one user or group ask for the higher count. */
+    const at = wanted.findIndex((other) => sameWho(other, entry));
+    if (at < 0) wanted.push(entry);
+    else if ((required ?? 0) > (wanted[at]!.required ?? 0)) wanted[at] = entry;
   }
   return { wanted };
 }
@@ -182,7 +193,13 @@ function editOf(held: readonly HeldGrantee[], wanted: readonly Grantee[]): Edit 
       });
     }
   }
-  return { after: wanted, added, updated, removed: held.filter((item) => !kept.has(item)) };
+  return {
+    after: wanted,
+    added,
+    updated,
+    removed: held.filter((item) => !kept.has(item)),
+    inherited: [...kept].filter((item) => item.kind === 'group' && item.inherited),
+  };
 }
 
 const changes = ({ added, updated, removed }: Edit): boolean =>
@@ -237,6 +254,16 @@ const bodyOf = (data: EnvironmentWrite): Record<string, unknown> =>
 const holds = (held: readonly HeldGrantee[], wanted: readonly Grantee[]): boolean =>
   !changes(editOf(held, wanted));
 
+/** The ids one state of an environment names. */
+function pins(place: string, deploy: readonly Grantee[], approvals: readonly Grantee[]): string[] {
+  const list = (side: string, entries: readonly Grantee[]) => {
+    const of = (kind: Grantee['kind']) =>
+      entries.filter((entry) => entry.kind === kind).map((entry) => entry.value);
+    return pinsOf(`${place}.${side}`, { users: of('user'), groups: of('group') });
+  };
+  return [...list('deploy', deploy), ...list('approvals', approvals)];
+}
+
 /** Create the adapter. */
 export function protectedEnvironmentsAdapter(): ResourceAdapter<
   EnvironmentState,
@@ -264,6 +291,7 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
         groups: entries.flatMap(({ group }) => (group === undefined ? [] : [group])),
         userIds: ids('user'),
         groupIds: ids('group'),
+        shares: policy.shared_with?.entries.map((entry) => entry.name),
       });
       return { environments, people };
     },
@@ -271,6 +299,7 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
     plan(target: Target, { environments, people }, instance) {
       const planned: Planned<EnvironmentWrite>[] = [];
       const blocked: Blocked[] = [];
+      const notes: string[] = [];
       const rules: readonly EnvironmentRule[] = target.policy.protected_environments ?? [];
       if (!environments) {
         const reason = unofferedReason('protected environments', instance);
@@ -294,7 +323,8 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
             continue;
           }
           const change = changeOf(target, key, 'delete', form(current), null, 'sensitive');
-          planned.push({ change, data: { name }, removal: true, identity: current });
+          const pinned = pins('from', current.deploy, current.approvals);
+          planned.push({ change, data: { name }, removal: true, identity: current, pinned });
           continue;
         }
         if (!current && !declared.deploy) {
@@ -314,18 +344,23 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
           stop(refused);
           continue;
         }
+        for (const { value } of Object.values(edits).flatMap((edit) => edit.inherited)) {
+          const group = quote(groupName(people, value));
+          notes.push(
+            `${target.resource.fullPath}: in protected environment ${quote(name)}, the group ${group} also lets in the members it inherits, which the policy cannot express.`,
+          );
+        }
         if (current && !Object.values(edits).some(changes)) continue;
         if (Object.values(edits).some((edit) => edit.removed.some(lost))) {
           stop({ code: 'conflict.access-levels', reason: KEPT });
           continue;
         }
         const { deploy, approvals } = edits;
-        const to = formOfEnvironment(
-          name,
-          deploy?.after ?? current?.deploy ?? [],
-          approvals?.after ?? current?.approvals ?? [],
-          people,
-        );
+        const next = {
+          deploy: deploy?.after ?? current?.deploy ?? [],
+          approvals: approvals?.after ?? current?.approvals ?? [],
+        };
+        const to = formOfEnvironment(name, next.deploy, next.approvals, people);
         const change = current
           ? changeOf(target, key, 'update', form(current), to, riskOf(current, deploy, approvals))
           : changeOf(target, key, 'create', null, to);
@@ -333,10 +368,14 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
           change,
           data: { name, ...edits },
           identity: [current ?? null, deploy?.after, approvals?.after],
+          pinned: [
+            ...(current ? pins('from', current.deploy, current.approvals) : []),
+            ...pins('to', next.deploy, next.approvals),
+          ],
         });
       }
       planned.sort((left, right) => Number(!!left.removal) - Number(!!right.removal));
-      return { planned, blocked };
+      return { planned, blocked, notes };
     },
 
     async apply({ writer, target }, planned) {

@@ -160,7 +160,7 @@ test('branches of a rule are compared as what they cover', async () => {
   const { fake, state } = await paidWorld();
   state.branches.push(branch('main', 40, 40), branch('next', 40, 40));
   const rules = (branches: string) =>
-    defaults(`approval_rules:\n  - { name: R, required: 1, branches: ${branches} }`);
+    defaults(`approval_rules:\n  - { name: R, required: 1, users: [ana], branches: ${branches} }`);
   assert.equal((await apply(fake, rules('[]'))).code, 0);
   const risk = async (to: string) => (await plan(fake, rules(to))).result.changes[0]?.risk;
   assert.equal(await risk('all protected'), 'sensitive');
@@ -197,7 +197,7 @@ test('approval rules that cannot be managed or resolved are blocked', async () =
   - { name: Stranger, required: 1, users: [nobody] }
   - { name: Outsider, required: 1, users: [outsider] }
   - { name: Nowhere, required: 1, groups: [no/group] }
-  - { name: Loose, required: 1, branches: [feature] }
+  - { name: Loose, required: 1, users: [ana], branches: [feature] }
   - { name: Empty }`);
   const done = await plan(fake, file);
   assert.deepEqual(codes(done.result), [
@@ -219,7 +219,7 @@ test('approval rules that cannot be managed or resolved are blocked', async () =
     defaults(`protected_branches:
   - { name: main, state: absent }
 approval_rules:
-  - { name: Loose, required: 1, branches: [main] }`),
+  - { name: Loose, required: 1, users: [ana], branches: [main] }`),
   );
   assert.deepEqual(codes(removed.result), ['approval_rules.Loose unknown.branch']);
 
@@ -241,7 +241,7 @@ test('a rule whose branch could not be protected waits, and a dropped user fails
   const file = defaults(`protected_branches:
   - { name: main, push: no one, merge: maintainers }
 approval_rules:
-  - { name: A, required: 1, branches: [main] }
+  - { name: A, required: 1, users: [ana], branches: [main] }
   - { name: B, required: 1, users: [ana] }`);
   fake.force = ({ method, path }) =>
     method === 'POST' && path.endsWith('/protected_branches') ? { status: 500 } : undefined;
@@ -417,7 +417,7 @@ const EVERY = `labels:
 push_rules: { deny_delete_tag: true }
 approvals: { author_approval: false, reset_on_push: false }
 approval_rules:
-  - { name: R, required: 1 }
+  - { name: R, required: 1, users: [ana] }
 protected_environments:
   - { name: production, deploy: [{ level: maintainers }] }`;
 

@@ -1,6 +1,6 @@
 /** The users and groups that rules name, and those GitLab holds in them. */
 
-import { record } from '../gitlab/body.js';
+import { isNamed, record } from '../gitlab/body.js';
 import { readGroup } from '../gitlab/discover.js';
 import { GitLabError } from '../gitlab/errors.js';
 import { quote } from '../report/format.js';
@@ -14,6 +14,9 @@ export const NOBODY: People = {
   userNames: new Map(),
   groupNames: new Map(),
   members: new Map(),
+  invitedGroups: new Set(),
+  groupsAbove: new Set(),
+  pendingShares: new Set(),
 };
 
 /** What to look up: names a policy declares, and ids GitLab holds. */
@@ -22,6 +25,10 @@ export interface Wanted {
   readonly groups?: readonly string[];
   readonly userIds?: readonly number[];
   readonly groupIds?: readonly number[];
+  /** Full paths of the groups the policy shares the project with. */
+  readonly shares?: readonly string[] | undefined;
+  /** Ids of users a rule holds, whose membership has to be known. */
+  readonly memberIds?: readonly number[];
   /** Names already known, such as those a rule comes with. */
   readonly known?: { readonly users?: readonly Person[]; readonly groups?: readonly Person[] };
 }
@@ -42,6 +49,7 @@ async function userByName(reader: Reader, name: string): Promise<Person | undefi
   const [first] = Array.isArray(found) ? found : [];
   if (first === undefined) return undefined;
   const body = record(first, '/users');
+  if (!isNamed(body, name)) return undefined;
   return { id: Number(body['id']), name: String(body['username']) };
 }
 
@@ -60,10 +68,38 @@ async function groupOf(reader: Reader, id: string | number): Promise<Person | un
   });
 }
 
+/** How the looked up groups reach a project. */
+async function reachOf(
+  reader: Reader,
+  project: number,
+  groups: readonly Person[],
+  declaredShares: readonly string[],
+): Promise<Pick<People, 'invitedGroups' | 'groupsAbove' | 'pendingShares'>> {
+  if (groups.length === 0) {
+    return { invitedGroups: new Set(), groupsAbove: new Set(), pendingShares: new Set() };
+  }
+  const path = `/projects/${project}`;
+  const body = record(await reader.get(path), path);
+  const own = String(body['path_with_namespace']).toLowerCase();
+  const shares = Array.isArray(body['shared_with_groups']) ? body['shared_with_groups'] : [];
+  const invited = new Set(shares.map((share) => Number(record(share, path)['group_id'])));
+  const above = groups.filter(({ name }) => own.startsWith(`${name.toLowerCase()}/`));
+  const declared = new Set(declaredShares.map((name) => name.toLowerCase()));
+  const pending = groups.filter(
+    ({ id, name }) => !invited.has(id) && declared.has(name.toLowerCase()),
+  );
+  return {
+    invitedGroups: invited,
+    groupsAbove: new Set(above.map((group) => group.id)),
+    pendingShares: new Set(pending.map((group) => group.id)),
+  };
+}
+
 /**
  * Look up everything a family needs to compare and to report.
  *
- * @param project - Id of the project whose members the declared users must be.
+ * @param project - Id of the project the users must be members of and the
+ *   declared groups must be invited to or be above.
  */
 export async function readPeople(reader: Reader, project: number, wanted: Wanted): Promise<People> {
   const users = new Map<string, Person>();
@@ -90,7 +126,9 @@ export async function readPeople(reader: Reader, project: number, wanted: Wanted
     const found = groupNames.has(id) ? undefined : await groupOf(reader, id);
     if (found) groupNames.set(id, found.name);
   }
-  const ids = [...users.values()].map((user) => user.id);
+  const ids = [
+    ...new Set([...users.values()].map((user) => user.id).concat(wanted.memberIds ?? [])),
+  ];
   const members =
     ids.length === 0 ? [] : await listMembers(reader, `/projects/${project}/members/all`, ids);
   return {
@@ -99,6 +137,7 @@ export async function readPeople(reader: Reader, project: number, wanted: Wanted
     userNames,
     groupNames,
     members: new Map(members.map((member) => [member.id, member.level])),
+    ...(await reachOf(reader, project, [...groups.values()], wanted.shares ?? [])),
   };
 }
 
@@ -119,14 +158,32 @@ export function userIds(
     }
     ids.push(user.id);
   }
-  return { ids };
+  return { ids: [...new Set(ids)] };
 }
 
-/** The groups with these paths, or why one cannot be used. */
+/** Why a group of the project's surroundings cannot be named by one of its rules. */
+function unreachable({ id, name }: Person, people: People, above: boolean): string {
+  const which = `The group ${quote(name)}`;
+  if (people.pendingShares.has(id)) {
+    return `${which} is not invited to the project yet. The policy shares the project with it, so the next run will see it.`;
+  }
+  if (!above && people.groupsAbove.has(id)) {
+    return `${which} is above the project. GitLab only takes groups invited to the project here, and a group above cannot be invited. Name users or a level instead.`;
+  }
+  return `${which} is not invited to the project. Invite it first, for example under "shared_with".`;
+}
+
+/**
+ * The groups with these paths, or why one cannot be used.
+ *
+ * @param above - Whether a group above the project counts without being invited.
+ */
 export function groupIds(
   names: readonly string[],
-  { groups }: People,
+  people: People,
+  above = false,
 ): { ids: number[] } | Refusal {
+  const { groups, invitedGroups, groupsAbove } = people;
   const ids: number[] = [];
   for (const name of names) {
     const group = groups.get(name.toLowerCase());
@@ -134,9 +191,12 @@ export function groupIds(
       const reason = `There is no group ${quote(name)}, or the token cannot see it.`;
       return { code: 'unknown.group', reason };
     }
+    if (!invitedGroups.has(group.id) && !(above && groupsAbove.has(group.id))) {
+      return { code: 'conflict.not-member', reason: unreachable(group, people, above) };
+    }
     ids.push(group.id);
   }
-  return { ids };
+  return { ids: [...new Set(ids)] };
 }
 
 export const userName = ({ userNames }: People, id: number): string =>

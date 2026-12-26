@@ -20,6 +20,19 @@ export function namedIn(rules: readonly (AccessRule | undefined)[]) {
   };
 }
 
+/** Why Community Edition cannot hold what rules ask for, if it cannot. */
+export function premiumNeed(rules: readonly (AccessRule | undefined)[]): string | undefined {
+  const { users, groups } = namedIn(rules);
+  if (users.length + groups.length > 0) return 'Users and groups in a rule need GitLab Premium.';
+  const several = rules.some((access) => {
+    const roles = listOf(access).flatMap(({ level }) =>
+      level === undefined || level === 'no one' ? [] : [level],
+    );
+    return new Set(roles).size > 1;
+  });
+  return several ? 'Several roles in a rule need GitLab Premium.' : undefined;
+}
+
 /** The side a policy asks for, or why it cannot be had. */
 export function sideFor(access: AccessRule, people: People): { side: Side } | Refusal {
   if (typeof access === 'string') return { side: rolesOnly([LEVELS[access]]) };
@@ -29,7 +42,8 @@ export function sideFor(access: AccessRule, people: People): { side: Side } | Re
   const invited = groupIds(groups, people);
   if ('code' in invited) return invited;
   const roles = access.flatMap(({ level }) => (level === undefined ? [] : [LEVELS[level]]));
-  return { side: { ...rolesOnly(roles), users: found.ids, groups: invited.ids } };
+  const side = { ...rolesOnly([...new Set(roles)]), users: found.ids, groups: invited.ids };
+  return { side };
 }
 
 /** A side in the words of the policy file, without its deploy keys. */

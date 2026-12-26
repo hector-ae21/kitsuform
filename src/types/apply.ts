@@ -16,6 +16,7 @@ export interface TargetPlan {
   readonly blocked: readonly Blocked[];
   readonly ignored: readonly number[];
   readonly notCompared: number;
+  readonly notes: readonly string[];
 }
 
 /** One group of a built plan. */
@@ -38,6 +39,12 @@ export interface BuiltPlan {
   readonly notes: readonly string[];
 }
 
+/** A change as a plan file keeps it. */
+export interface SavedChange extends Change {
+  /** The users, groups and keys it names, by id. */
+  readonly identity?: readonly string[];
+}
+
 /** A plan saved to a file, to be applied later. */
 export interface SavedPlan {
   readonly schemaVersion: 1;
@@ -57,7 +64,7 @@ export interface SavedPlan {
   readonly groups: readonly {
     readonly path: string;
     readonly id: number;
-    readonly changes: readonly Change[];
+    readonly changes: readonly SavedChange[];
     readonly blocked: readonly Blocked[];
   }[];
 }

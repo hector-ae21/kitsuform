@@ -19,8 +19,8 @@ import type {
   WriteFailure,
   Writer,
 } from '../../types/index.js';
-import { blockedOf, changeOf } from '../change.js';
-import { accessBody, formOfSide, listOf, namedIn, sideFor } from '../access.js';
+import { blockedOf, changeOf, pinsOf } from '../change.js';
+import { accessBody, formOfSide, listOf, namedIn, premiumNeed, sideFor } from '../access.js';
 import { hasPeople, rolesOnly, sameSide, sideOf, widened } from '../levels.js';
 import type { Side } from '../levels.js';
 import { NOBODY, readPeople } from '../people.js';
@@ -153,6 +153,20 @@ function steps({ writer, base, list }: Steps) {
   };
 }
 
+/** What protects a tag once the new rule was not left as asked. */
+async function afterFailure(io: Steps, name: string, temporary: string): Promise<string> {
+  const beside = `the temporary rule ${quote(temporary)}`;
+  let held: TagRecord | undefined;
+  try {
+    held = (await io.list()).find((rule) => rule.name === name);
+  } catch {
+    return `GitLab could not be read, so what protects tags matching ${quote(name)} beside ${beside} is not known.`;
+  }
+  if (!held) return `Tags matching ${quote(name)} are locked by ${beside}.`;
+  const form = printable(JSON.stringify(formOf(held, NOBODY)));
+  return `Tags matching ${quote(name)} are not locked: GitLab holds ${form} under that name, beside ${beside}.`;
+}
+
 /**
  * Replace a rule without a gap. A temporary rule that a stopped run left is
  * used again and not removed here: its removal is a change of the plan. One
@@ -188,7 +202,8 @@ async function bridge(
 
   const created = await add(name, access);
   if (created) {
-    const message = `${created.message} Tags matching ${quote(name)} are locked by the temporary rule ${quote(temporary)}. Run "plan" and "apply" again.`;
+    const state = await afterFailure(io, name, temporary);
+    const message = `${created.message} ${state} Run "plan" and "apply" again.`;
     return { code: created.code, message };
   }
 
@@ -211,6 +226,7 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
         .map((rule) => rule.create);
       const people = await readPeople(reader, project.id, {
         ...namedIn(declared.map((entry) => entry.create)),
+        shares: policy.shared_with?.entries.map((entry) => entry.name),
         userIds: sides.flatMap((side) => side.users),
         groupIds: sides.flatMap((side) => side.groups),
       });
@@ -224,10 +240,17 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
       const add = (
         name: string,
         data: TagWrite,
+        pinned: readonly string[],
         ...change: Parameters<typeof changeOf> extends [unknown, unknown, ...infer Rest]
           ? Rest
           : never
-      ) => planned.push({ change: changeOf(target, `${family}.${name}`, ...change), data });
+      ) =>
+        planned.push({
+          change: changeOf(target, `${family}.${name}`, ...change),
+          data,
+          identity: pinned,
+          pinned,
+        });
       const remove = (rule: TagRecord, data: TagWrite) => {
         const change = changeOf(
           target,
@@ -237,7 +260,8 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
           null,
           'sensitive',
         );
-        planned.push({ change, data, removal: true, identity: rule.create });
+        const pinned = pinsOf('from.create', rule.create);
+        planned.push({ change, data, removal: true, identity: rule.create, pinned });
       };
 
       const names = declared.map((rule) => rule.name);
@@ -275,13 +299,12 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
           (listed
             ? current.create.other || current.create.keys.length > 0
             : singleLevel(current) === undefined);
-        const { users, groups } = namedIn([create]);
-        const unlicensed = instance.edition === 'CE' && users.length + groups.length > 0;
+        const unlicensed = instance.edition === 'CE' ? premiumNeed([create]) : undefined;
         const asked = sideFor(create!, people);
         if (unlicensed || 'code' in asked) {
           claim(name, undefined, false);
           if ('code' in asked && !unlicensed) stop(asked.code, asked.reason);
-          else stop('unavailable.setting', 'Users and groups in a rule need GitLab Premium.');
+          else stop('unavailable.setting', unlicensed!);
           continue;
         }
         const access = asked.side;
@@ -289,7 +312,7 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
         const to = { create: listed ? formOfSide(access, people) : create };
         if (!current) {
           const risk = creationRisk(name, access, rules);
-          add(name, { name, access }, 'create', null, to, risk);
+          add(name, { name, access }, pinsOf('to.create', access), 'create', null, to, risk);
           continue;
         }
         if (holding(current, access) && current.create.keys.length === 0) continue;
@@ -301,7 +324,8 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
           continue;
         }
         const risk = widened(current.create, access) ? 'sensitive' : 'normal';
-        add(name, { name, access }, 'update', formOf(current, people), to, risk);
+        const pinned = [...pinsOf('from.create', current.create), ...pinsOf('to.create', access)];
+        add(name, { name, access }, pinned, 'update', formOf(current, people), to, risk);
       }
       for (const [left, after] of stale) {
         if (!after) continue;

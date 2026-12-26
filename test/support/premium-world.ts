@@ -15,6 +15,9 @@ export async function paidWorld() {
   fake.member(project, ana, 40);
   fake.member(project, bo, 30);
   const team = fake.group('team');
+  project['shared_with_groups'] = [
+    { group_id: team['id'], group_full_path: 'team', group_access_level: 30 },
+  ];
   return { fake, project, state, held, ana, bo, outsider, team };
 }
 

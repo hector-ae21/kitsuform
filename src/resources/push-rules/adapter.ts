@@ -18,6 +18,7 @@ export const pushRulesAdapter = () =>
     family: 'push_rules',
     endpoint: 'push_rule',
     noun: 'push rules',
+    mayBeUnset: true,
     riskOf,
     send: (writer, path, body, exists) =>
       exists ? writer.put(path, body) : writer.post(path, body),

@@ -77,6 +77,9 @@ Deploy keys the rule already has are kept. If GraphQL is not available, the chan
 The one `POST` that is not a write is the GraphQL query that finds the id of each rule. Only
 `apply` sends it.
 
+A new rule with one level per side is created with that level. Users, groups and several levels
+are sent as a list of entries.
+
 ## Protected tags
 
 GitLab cannot edit a protected tag rule. To change the rule `v*`, Kitsuform:
@@ -88,7 +91,8 @@ GitLab cannot edit a protected tag rule. To change the rule `v*`, Kitsuform:
 
 A tag may be created when any rule that matches it allows it, so at no step can somebody
 create a tag that neither the old rule nor the new one allows. Each step is read back before
-the next one.
+the next one. When GitLab does not leave the new rule as asked, the message says what it holds
+under the name, or that the tags are locked by the temporary rule.
 
 The temporary name always has two or more stars in a row. The last `*` of the name becomes
 `**`, and a name without a wildcard, such as `v1`, gets `**` at the end (`v1**`), which also
@@ -122,7 +126,9 @@ kitsuform apply --plan plan.json
 
 The file holds the version of Kitsuform, the address, the user of the token, a digest of the
 policy, the selectors, each change with its values before and after, and each blocked
-difference. It never holds the token or a [secret](secrets.md): a plan whose texts contain one
+difference. A change of a protected branch or tag, an approval rule or a protected environment
+also keeps the ids of the users and groups it names, and the fingerprints of its deploy keys, so
+that a name given to someone else is noticed. It never holds the token or a [secret](secrets.md): a plan whose texts contain one
 is not saved. The values and
 messages come from the policy and from GitLab, and Kitsuform cannot know whether somebody wrote
 another secret in them, such as in a description. On Linux and macOS only its owner can read the
@@ -131,4 +137,5 @@ file; Windows ignores that, so keep it in a folder only you can read. It follows
 `--expires-in` says otherwise. A plan that could not read every project is not saved.
 
 `apply --plan` checks all of that, reads GitLab again and plans again. If a change or a blocked
-difference differs, nothing is applied and the exit code is 2. It still asks before writing.
+difference differs, nothing is applied and the exit code is 2. It still asks before writing. A
+change saved without those ids is only accepted when it names no user or group.
