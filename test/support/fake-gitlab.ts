@@ -74,6 +74,8 @@ export class FakeGitLab {
   user: Attributes = { username: 'group_2_bot_abc', bot: true };
   /** Answer a request in place of the fake, or `undefined` to let it answer. */
   force: (request: Received, count: number) => Forced | undefined = () => undefined;
+  /** Drop the scope of a new group variable whatever the metadata says. */
+  dropsScope = false;
   /** A write answered as a success that changes nothing. */
   ignore: (request: Received) => boolean = () => false;
   /** An answer that replaces the real one after the request was carried out. */
@@ -273,7 +275,12 @@ export class FakeGitLab {
     if (child === 'share') return shareRoute(contents, group, received, key);
     if (child === 'hooks' && this.metadata['enterprise'] !== true) return missing();
     if (child === 'variables' || child === 'hooks') {
-      const found = secretRoute(this.of(group), received, [child, key]) ?? missing();
+      /** Without a license GitLab answers the hooks of a group and drops the scope. */
+      const unlicensed = this.metadata['enterprise'] === true && this.metadata['plan'] === 'free';
+      const dropped = (this.dropsScope || unlicensed) && child === 'variables' && method === 'POST';
+      const { environment_scope: _, ...unscoped } = (received.body ?? {}) as Attributes;
+      const asked = dropped ? { ...received, body: unscoped } : received;
+      const found = secretRoute(this.of(group), asked, [child, key]) ?? missing();
       return 'list' in found ? this.page(found.list, url) : found;
     }
     if (!child && method === 'PUT') {

@@ -1,5 +1,5 @@
 import { executePlan } from '../apply/execute.js';
-import { loadConfig } from '../config/load.js';
+import { readPolicy } from '../config/load.js';
 import { worstExit } from '../exit.js';
 import { checkHostStatements } from '../gitlab/address.js';
 import { buildPlan } from '../plan/build.js';
@@ -19,7 +19,7 @@ export async function runApply(
   gate: Gate,
   waiting?: (message: string) => void,
 ): Promise<CommandResult> {
-  const config = loadConfig(args.config);
+  const config = readPolicy(args.config);
   const saved = args.plan === undefined ? undefined : readSavedPlan(args.plan);
   if (saved) checkSavedConfig(saved, config, (runtime.now ?? Date.now)());
 
@@ -30,12 +30,14 @@ export async function runApply(
       env: runtime.env,
       now: runtime.now,
       secrets: runtime.secrets,
+      warnings: runtime.warnings,
     },
     (address) => checkHostStatements(config.hosts, address),
     true,
   );
   if (saved) checkSavedSession(saved, session);
   const plan = await buildPlan(session, config, saved?.selectors ?? args);
+  runtime.warnings?.push(...plan.warnings);
   if (saved) compareSaved(saved, plan);
 
   const decision = await gate(
@@ -46,7 +48,8 @@ export async function runApply(
   return {
     host: session.host,
     groups,
-    notes: [...session.notes, ...plan.notes],
+    warnings: [...session.warnings, ...plan.warnings],
+    notes: [],
     exitCode: worstExit(groups.map((group) => group.exitCode)),
   };
 }

@@ -1,0 +1,21 @@
+{
+  "stage": {
+    "required": false,
+    "default": "test"
+  },
+  "config": {
+    "required": false,
+    "default": "kitsuform.yml"
+  },
+  "version": {
+    "required": false,
+    "regex": "^\\d+\\.\\d+\\.\\d+$"
+  },
+  "image": {
+    "required": false
+  },
+  "args": {
+    "required": false,
+    "default": ""
+  }
+}

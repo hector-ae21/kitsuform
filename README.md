@@ -98,6 +98,8 @@ from the environment and never prints it.
 
 ## Documentation
 
+The documentation is published at <https://hector-ae21.github.io/kitsuform-docs/>.
+
 - [Commands, exit codes and JSON output](docs/commands.md)
 - [The policy file](docs/configuration.md)
 - [Groups, members and sharing](docs/groups-and-members.md)
@@ -105,7 +107,7 @@ from the environment and never prints it.
 - [Run in GitLab CI/CD](docs/run-in-ci.md)
 - [Threat model](docs/threat-model.md)
 - [How changes are applied](docs/how-changes-are-applied.md)
-- [Compatibility](docs/compatibility.md)
+- [Compatibility and what stays the same in 1.x](docs/compatibility.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 

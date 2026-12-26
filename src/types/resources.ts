@@ -1,7 +1,7 @@
 import type { ResolvedPolicy } from './config.js';
 import type { Writer } from './gitlab-write.js';
 import type { Instance, Reader } from './gitlab.js';
-import type { Blocked, BlockedCode, Change, Failure, TargetKind } from './report.js';
+import type { Blocked, BlockedCode, Change, Failure, TargetKind, Warning } from './report.js';
 
 /** The group or project an adapter works on. */
 export interface Resource {
@@ -75,11 +75,11 @@ export interface AdapterPlan<Data = unknown> {
   readonly planned: readonly Planned<Data>[];
   readonly blocked: readonly Blocked[];
   /** Ids of the bot users that are left alone. */
-  readonly ignored?: readonly number[];
+  readonly ignoredBots?: readonly number[];
   /** Secrets that were not compared because their environment variable is absent. */
   readonly notCompared?: number;
   /** What a person should know that no change nor blocked difference says. */
-  readonly notes?: readonly string[];
+  readonly warnings?: readonly Warning[];
 }
 
 /** A user or group a policy names, or GitLab holds. */
@@ -156,4 +156,16 @@ export interface ResourceAdapter<State, Data = unknown, Subject = Target> {
     target: Subject,
     planned: readonly Planned<Data>[],
   ): Promise<ReadonlyMap<string, string>>;
+}
+
+/** A variable to create in a group whose environment scope GitLab has to be seen to keep. */
+export interface ScopedCreation {
+  /** Path of the variables of the group. */
+  readonly base: string;
+  readonly key: string;
+  readonly environment: string;
+  /** The attributes to create it with, without key, value and scope. */
+  readonly body: Readonly<Record<string, unknown>>;
+  /** The real value, which is never part of the creation request. */
+  readonly value: string;
 }

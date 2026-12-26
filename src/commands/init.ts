@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { linkSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { loadConfig } from '../config/load.js';
+import { readPolicy } from '../config/load.js';
 import { KitsuformError } from '../errors.js';
 import { openSession } from '../plan/session.js';
+import { isUnlicensed } from '../resources/premium.js';
 import { snapshotGroup } from '../plan/snapshot.js';
 import { quote } from '../report/format.js';
 import type { CliArguments, CommandResult, Runtime } from '../types/index.js';
@@ -15,7 +16,7 @@ function checkLoads(yaml: string, now: number): void {
   try {
     const file = join(directory, 'kitsuform.yml');
     writeFileSync(file, yaml);
-    loadConfig(file, now);
+    readPolicy(file, now);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -63,13 +64,14 @@ function writeNew(path: string, yaml: string): void {
 
 /** `init`: a policy that asks for what a group holds now. */
 export async function runInit(args: CliArguments, runtime: Runtime): Promise<CommandResult> {
-  const { host, reader, notes, client, instance } = await openSession({
+  const { host, reader, warnings, client, instance } = await openSession({
     host: args.host,
     concurrency: args.concurrency,
     env: runtime.env,
     now: runtime.now,
+    warnings: runtime.warnings,
   });
-  const premium = instance.edition !== 'CE';
+  const premium = instance.edition !== 'CE' && !isUnlicensed(instance);
   const snapshot = await snapshotGroup(reader, args.groups[0] ?? '', client.token, premium);
   checkLoads(snapshot.yaml, (runtime.now ?? Date.now)());
   if (args.out !== undefined) writeNew(args.out, snapshot.yaml);
@@ -85,7 +87,8 @@ export async function runInit(args: CliArguments, runtime: Runtime): Promise<Com
     host,
     exitCode: 0,
     groups: [],
-    notes: [...notes, ...summary],
+    warnings,
+    notes: summary,
     ...(args.out === undefined ? { text: snapshot.yaml.trimEnd() } : {}),
   };
 }

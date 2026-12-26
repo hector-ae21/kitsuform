@@ -19,11 +19,12 @@ import type {
   Risk,
   Target,
   WriteFailure,
+  Warning,
 } from '../../types/index.js';
 import { blockedOf, changeOf, pinsOf } from '../change.js';
 import { LEVELS, isRole, levelName, width } from '../levels.js';
 import { NOBODY, groupIds, groupName, readPeople, userIds, userName } from '../people.js';
-import { unlessUnoffered, unofferedReason } from '../premium.js';
+import { isUnlicensed, unlessUnoffered, unofferedReason } from '../premium.js';
 import { attempt } from '../write.js';
 
 /** Who one entry of an environment lets deploy or approve. */
@@ -299,9 +300,9 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
     plan(target: Target, { environments, people }, instance) {
       const planned: Planned<EnvironmentWrite>[] = [];
       const blocked: Blocked[] = [];
-      const notes: string[] = [];
+      const warnings: Warning[] = [];
       const rules: readonly EnvironmentRule[] = target.policy.protected_environments ?? [];
-      if (!environments) {
+      if (!environments || (rules.length > 0 && isUnlicensed(instance))) {
         const reason = unofferedReason('protected environments', instance);
         const to = rules.map((rule) => rule.name);
         blocked.push(blockedOf(target, family, to, 'unavailable.setting', reason));
@@ -346,9 +347,10 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
         }
         for (const { value } of Object.values(edits).flatMap((edit) => edit.inherited)) {
           const group = quote(groupName(people, value));
-          notes.push(
-            `${target.resource.fullPath}: in protected environment ${quote(name)}, the group ${group} also lets in the members it inherits, which the policy cannot express.`,
-          );
+          warnings.push({
+            code: 'environment.inherited-members',
+            message: `${target.resource.fullPath}: in protected environment ${quote(name)}, the group ${group} also lets in the members it inherits, which the policy cannot express.`,
+          });
         }
         if (current && !Object.values(edits).some(changes)) continue;
         if (Object.values(edits).some((edit) => edit.removed.some(lost))) {
@@ -375,7 +377,7 @@ export function protectedEnvironmentsAdapter(): ResourceAdapter<
         });
       }
       planned.sort((left, right) => Number(!!left.removal) - Number(!!right.removal));
-      return { planned, blocked, notes };
+      return { planned, blocked, warnings };
     },
 
     async apply({ writer, target }, planned) {

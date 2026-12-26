@@ -9,7 +9,8 @@
     "command",
     "host",
     "exitCode",
-    "groups"
+    "groups",
+    "warnings"
   ],
   "properties": {
     "schemaVersion": {
@@ -68,7 +69,7 @@
                 "required": [
                   "changes",
                   "blocked",
-                  "ignored",
+                  "ignoredBots",
                   "errors",
                   "skipped",
                   "scanned",
@@ -204,7 +205,7 @@
                       }
                     }
                   },
-                  "ignored": {
+                  "ignoredBots": {
                     "type": "integer",
                     "minimum": 0
                   },
@@ -244,11 +245,11 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "project",
+                        "path",
                         "reason"
                       ],
                       "properties": {
-                        "project": {
+                        "path": {
                           "type": "string"
                         },
                         "reason": {
@@ -276,7 +277,7 @@
                 "additionalProperties": false,
                 "required": [
                   "outcomes",
-                  "ignored",
+                  "ignoredBots",
                   "errors",
                   "skipped",
                   "scanned",
@@ -331,7 +332,7 @@
                       }
                     }
                   },
-                  "ignored": {
+                  "ignoredBots": {
                     "type": "integer",
                     "minimum": 0
                   },
@@ -371,11 +372,11 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "project",
+                        "path",
                         "reason"
                       ],
                       "properties": {
-                        "project": {
+                        "path": {
                           "type": "string"
                         },
                         "reason": {
@@ -415,15 +416,15 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "project",
-                        "rule",
+                        "path",
+                        "code",
                         "message"
                       ],
                       "properties": {
-                        "project": {
+                        "path": {
                           "type": "string"
                         },
-                        "rule": {
+                        "code": {
                           "enum": [
                             "require_description",
                             "require_topics",
@@ -473,11 +474,11 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "project",
+                        "path",
                         "reason"
                       ],
                       "properties": {
-                        "project": {
+                        "path": {
                           "type": "string"
                         },
                         "reason": {
@@ -672,6 +673,25 @@
         },
         "message": {
           "type": "string"
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       }
     }

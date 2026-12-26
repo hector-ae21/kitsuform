@@ -1,6 +1,6 @@
 {
   "name": "@hector21/kitsuform",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "Declarative plan/apply governance for GitLab: groups, projects and protected branches, from one YAML file",
   "keywords": [
     "gitlab",
@@ -9,7 +9,7 @@
     "compliance",
     "infrastructure-as-code"
   ],
-  "homepage": "https://github.com/hector-ae21/kitsuform",
+  "homepage": "https://hector-ae21.github.io/kitsuform-docs/",
   "bugs": {
     "url": "https://github.com/hector-ae21/kitsuform/issues"
   },

@@ -266,7 +266,7 @@ export function membersAdapter(selfId: number): ResourceAdapter<MemberState, Mem
       const blocked: Blocked[] = [];
       if (!declared) return { planned, blocked };
       const { direct, users, bots, inherited, below } = state;
-      const ignored = new Set(
+      const untouched = new Set(
         direct.filter(({ id }) => bots.get(id) === 'bot').map(({ id }) => id),
       );
       const unsure = 'GitLab does not say whether it is a bot, so it is left alone.';
@@ -295,7 +295,7 @@ export function membersAdapter(selfId: number): ResourceAdapter<MemberState, Mem
         named.add(user.id);
         const kind = bots.get(user.id);
         if (kind === 'bot') {
-          ignored.add(user.id);
+          untouched.add(user.id);
           return;
         }
         if (kind === 'unknown') {
@@ -360,7 +360,7 @@ export function membersAdapter(selfId: number): ResourceAdapter<MemberState, Mem
       const judged =
         target.kind === 'group' ? keepOwners(target, state, planned, blocked) : planned;
       judged.sort((left, right) => Number(!!left.removal) - Number(!!right.removal));
-      return { planned: judged, blocked, ignored: [...ignored] };
+      return { planned: judged, blocked, ignoredBots: [...untouched] };
     },
 
     async apply({ writer, target }, planned) {

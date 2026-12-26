@@ -15,7 +15,6 @@ const FIXED = new Set([
   'kind',
   'kitsuformVersion',
   'risk',
-  'rule',
   'sha256',
   'status',
 ]);
@@ -48,7 +47,12 @@ export function concealIn<T>(report: T, secrets: readonly (string | undefined)[]
     if (typeof value === 'string') return redact(value, secrets);
     if (Array.isArray(value)) return value.map((item) => walk(item, inside));
     if (typeof value !== 'object' || value === null) return value;
-    const skipped = !inside && Object.hasOwn(value, 'project');
+    /** A skipped project, whose reason is a word of Kitsuform and not a text. */
+    const skipped =
+      !inside &&
+      Object.hasOwn(value, 'path') &&
+      Object.hasOwn(value, 'reason') &&
+      !Object.hasOwn(value, 'id');
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
         if (!inside && (FIXED.has(key) || (skipped && key === 'reason'))) return [key, item];

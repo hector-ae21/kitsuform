@@ -92,7 +92,7 @@ export async function readGroupSettings(
 const rank = (visibility: unknown): number => VISIBILITY.indexOf(String(visibility));
 
 /** From the fewest who may create to the most. */
-const CREATORS = ['noone', 'administrator', 'owner', 'maintainer', 'developer'];
+const CREATORS = ['no one', 'administrator', 'owner', 'maintainer', 'developer'];
 
 const looserWho = (from: unknown, to: unknown): boolean => {
   const before = width([LEVELS[from as keyof typeof LEVELS] ?? 0]);
@@ -251,7 +251,7 @@ export function groupSettingsAdapter(): ResourceAdapter<GroupState, GroupWrite> 
           const { shape, desired } = data;
           body[shape.attribute] = shape.encoding
             ? shape.encoding[desired === true ? 'on' : 'off']
-            : desired;
+            : (shape.stored?.[String(desired)] ?? desired);
         }
         const protection = batch.filter(isProtection);
         if (protection.length > 0) body[PROTECTION] = protectionOf(protection);

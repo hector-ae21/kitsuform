@@ -40,9 +40,12 @@ npm run generate   # refreshes the JSON schemas and the tables of the documentat
 2. Commit with [Conventional Commits](https://www.conventionalcommits.org).
 3. Add or update tests and documentation in the same pull request.
 4. Update [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]` if a user can see the change.
-5. Open the pull request against `v0.x`, the default branch. While a version made of
+5. Open the pull request against `v1.x`, the default branch. While a version made of
    several changes is being prepared, a `release/X.Y.Z` branch collects them. Merging a
-   new version into `v0.x` tags it and publishes it.
+   new version into `v1.x` tags it and publishes it.
+6. A change keeps [what stays the same in 1.x](docs/compatibility.md#what-stays-the-same-in-1x).
+   After an addition, record it with `UPDATE_CONTRACT=1 npm run test:unit` when a later
+   version has to keep it.
 
 ## Security
 

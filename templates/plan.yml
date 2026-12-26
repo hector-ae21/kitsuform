@@ -7,7 +7,7 @@ spec:
       default: kitsuform.yml
       description: Policy file, from the root of the repository or absolute.
     version:
-      default: 0.5.0
+      default: 1.0.0
       regex: ^\d+\.\d+\.\d+$
       description: Version of the Kitsuform package.
     image:
@@ -46,6 +46,9 @@ kitsuform-plan:
           ${NO_PROXY:+"NO_PROXY=$NO_PROXY"} ${no_proxy:+"no_proxy=$no_proxy"} \
           ${npm_config_registry:+"npm_config_registry=$npm_config_registry"} \
           ${NPM_CONFIG_REGISTRY:+"NPM_CONFIG_REGISTRY=$NPM_CONFIG_REGISTRY"} \
+          ${NODE_EXTRA_CA_CERTS:+"NODE_EXTRA_CA_CERTS=$NODE_EXTRA_CA_CERTS"} \
+          ${npm_config_cafile:+"npm_config_cafile=$npm_config_cafile"} \
+          ${NPM_CONFIG_CAFILE:+"NPM_CONFIG_CAFILE=$NPM_CONFIG_CAFILE"} \
           npm install --prefix "$tool" --ignore-scripts --no-audit --no-fund \
           "@hector21/kitsuform@$KITSUFORM_PLAN_VERSION"
       )

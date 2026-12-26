@@ -24,6 +24,7 @@ import { accessBody, formOfSide, listOf, namedIn, premiumNeed, sideFor } from '.
 import { hasPeople, rolesOnly, sameSide, sideOf, widened } from '../levels.js';
 import type { Side } from '../levels.js';
 import { NOBODY, readPeople } from '../people.js';
+import { isUnlicensed } from '../premium.js';
 import { confirm } from '../write.js';
 
 /** A protected tag as GitLab holds it. */
@@ -299,7 +300,8 @@ export function protectedTagsAdapter(): ResourceAdapter<TagState, TagWrite> {
           (listed
             ? current.create.other || current.create.keys.length > 0
             : singleLevel(current) === undefined);
-        const unlicensed = instance.edition === 'CE' ? premiumNeed([create]) : undefined;
+        const unpaid = instance.edition === 'CE' || isUnlicensed(instance);
+        const unlicensed = unpaid ? premiumNeed([create]) : undefined;
         const asked = sideFor(create!, people);
         if (unlicensed || 'code' in asked) {
           claim(name, undefined, false);

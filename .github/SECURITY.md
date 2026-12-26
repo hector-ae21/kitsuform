@@ -2,9 +2,9 @@
 
 ## Supported versions
 
-Kitsuform is in `0.x`: only the latest version gets fixes. A security fix is always a
-patch version. From `1.0.0`, each living major version has its own `vMAJOR.x` branch, and
-a missing branch means that the major is no longer supported.
+The latest `1.x` version gets fixes, from the branch `v1.x`; `0.x` gets none. A security fix is
+always a patch version. Each living major version has its own `vMAJOR.x` branch, and a missing
+branch means that the major is no longer supported.
 
 ## Reporting a vulnerability
 

@@ -1,7 +1,10 @@
 /** The public way to plan. */
 
+import { TOKEN_VARIABLES } from '../config/secrets.js';
 import { checkHostStatements } from '../gitlab/address.js';
-import type { GroupOutcome, PlanResult, RunOptions } from '../types/index.js';
+import { concealIn } from '../report/conceal.js';
+import { warningLine } from '../report/format.js';
+import type { GroupOutcome, LoadedConfig, PlanResult, RunOptions } from '../types/index.js';
 import { buildPlan } from './build.js';
 import { openSession } from './session.js';
 
@@ -14,16 +17,23 @@ export interface GroupPlans {
 }
 
 /**
- * Compare every selected project with the policy. Only reads.
+ * Compare every selected project with the policy. Only reads. The token and the
+ * values the policy reads from the environment are removed from what is returned.
  *
  * @throws KitsuformError or GitLabError when nothing can be compared at all.
  */
 export async function planGroups(options: RunOptions): Promise<GroupPlans> {
-  const { config } = options;
+  const config = options.config as LoadedConfig;
   const session = await openSession(options, (address) =>
     checkHostStatements(config.hosts, address),
   );
-  const { groups, notes } = await buildPlan(session, config, options);
+  const { groups, warnings } = await buildPlan(session, config, options);
   const outcomes = groups.map((group) => group.outcome);
-  return { host: session.host, groups: outcomes, notes: [...session.notes, ...notes] };
+  const notes = [...session.warnings, ...warnings].map(warningLine);
+  const secrets = [
+    session.client.token,
+    ...TOKEN_VARIABLES.map((name) => session.env[name]),
+    ...session.secrets,
+  ];
+  return concealIn({ host: session.host, groups: outcomes, notes }, secrets);
 }

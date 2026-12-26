@@ -20,7 +20,7 @@ function results(): Schema[] {
   const coverage = {
     errors: list(object({ kind: targetKind, path: text, code: text, message: text })),
     skipped: list(
-      object({ project: text, reason: { enum: ['archived', 'pending-deletion', 'unmanaged'] } }),
+      object({ path: text, reason: { enum: ['archived', 'pending-deletion', 'unmanaged'] } }),
     ),
     scanned: count,
     excluded: count,
@@ -28,17 +28,17 @@ function results(): Schema[] {
   const plan = object({
     changes: list(change),
     blocked: list(blocked),
-    ignored: count,
+    ignoredBots: count,
     ...coverage,
   });
   const outcome = object(
     { ...address, status: { enum: ['applied', 'failed', 'blocked'] }, code: text, reason: text },
     ['code', 'reason'],
   );
-  const applied = object({ outcomes: list(outcome), ignored: count, ...coverage });
+  const applied = object({ outcomes: list(outcome), ignoredBots: count, ...coverage });
   const finding = object({
-    project: text,
-    rule: { enum: ['require_description', 'require_topics', 'require_type', 'max_topics'] },
+    path: text,
+    code: { enum: ['require_description', 'require_topics', 'require_type', 'max_topics'] },
     message: text,
   });
   const audit = object({ findings: list(finding), ...coverage });
@@ -88,6 +88,7 @@ export function outputSchema(): Schema {
     instance,
     policy,
     error: failure,
+    warnings: list(object({ code: text, message: text })),
   };
   return {
     $schema: 'http://json-schema.org/draft-07/schema#',

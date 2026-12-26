@@ -7,6 +7,73 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+The first stable version. [What stays the same in `1.x`](docs/compatibility.md) is written
+down and checked against recorded files. A policy written for `0.5` keeps working, except
+for `project_creation: noone`.
+
+### Security
+
+- On GitLab Enterprise Edition without a Premium license, which includes the Free tier, `0.4.0`
+  and `0.5.0` created a CI/CD variable of a group that had an environment scope, and GitLab
+  stored it for every environment (`*`). The run reported it as failed, and the variable stayed.
+  In each group whose policy gives a variable an `environment`, look for that key with scope
+  `*`; unless every environment is meant to have it, remove it, and rotate the value if jobs
+  that should not have seen it could run. `1.0.0` blocks the creation before writing where the
+  instance says it has no license (plan `free`, from GitLab 19.6) or refuses the webhooks of the
+  group. In every case where GitLab is not Community Edition, the value is sent only after GitLab
+  shows the scope, using a placeholder first.
+- A hidden variable is not created on a GitLab older than 18.0, where it could be stored
+  unmasked.
+- `planGroups` removes the token and the values read from the environment from what it returns,
+  as the command line does.
+
+### Added
+
+- The oldest supported GitLab is 18.0, and an older one gives the warning
+  `instance.unsupported-version`.
+- A monthly run against the newest and the oldest supported GitLab Community Edition.
+- `warnings` in the JSON document, each with a `code` and a `message`.
+- Documentation of every diagnostic code and of private certificate authorities.
+
+### Changed
+
+- **Breaking:** the outcome code `declined` is now `blocked.declined`.
+- **Breaking:** in the JSON output and the library, `ignored` of a result is now
+  `ignoredBots`, `project` of a skipped project and of a finding is now `path`, and `rule` of
+  a finding is now `code`.
+- **Breaking:** `project_creation` takes `no one` instead of `noone`, as protections do.
+  Write `no one`.
+- **Breaking:** `loadConfig` takes only the path, and `RunOptions` and `Connection` no longer
+  have `now` nor `secrets`; there is no replacement. Set `env` to choose what a run reads.
+- **Breaking:** of a `Config`, only `version`, `path`, `hosts` and `sources` are public, and
+  only `loadConfig` makes one. Use `inspect config` for what the policy asks of a project.
+- Warnings on standard error start with `Warning [code]:`.
+- **Breaking:** the package root exports only the types its functions and documents use. The
+  internal types, such as those of adapters, of writing and of the shape of the file, are no
+  longer exported; there is no replacement.
+- Fixes go to the branch `v1.x`. `0.x` gets no more.
+
+### Fixed
+
+- A group variable with an environment scope no longer reaches every environment on an
+  Enterprise Edition without GitLab Premium.
+- On an instance that says it has no license, the webhooks of a group and what the policy asks
+  of GitLab Premium are blocked before anything is written, although GitLab answers for them.
+- Deploy keys on a new protected branch are blocked on Community Edition before 18.11, which
+  ignored them.
+- Where the version or the edition of GitLab cannot be read, what an old or unlicensed one
+  would ignore is blocked.
+- A run that fails after connecting still reports its warnings, on standard error and in the
+  JSON document.
+- A webhook that asks for an event its GitLab does not have, such as `milestones` before 18.2,
+  is blocked before anything is written, instead of failing when it is read back.
+- When GitLab answers its version without data, it is asked once more, and the error says what
+  happened.
+- The CI/CD component passes `NODE_EXTRA_CA_CERTS` and the certificate file of npm to
+  `npm install`, so a registry behind a private certificate authority works.
+
 ## [0.5.0] - 2026-12-26
 
 It now manages the push rules, approvals and protected environments of GitLab Premium, and users

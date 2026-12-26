@@ -5,4 +5,4 @@ export { KitsuformError } from './errors.js';
 export { GitLabError } from './gitlab/errors.js';
 export { planGroups } from './plan/groups.js';
 export type { GroupPlans } from './plan/groups.js';
-export type * from './types/index.js';
+export type * from './types/public.js';

@@ -6,6 +6,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { shownSource } from '../../config/secrets.js';
 import { record } from '../../gitlab/body.js';
+import { mayBeOlderThan } from '../../gitlab/instance.js';
+import { MINIMUM_GITLAB_VERSION } from '../../gitlab/minimum-version.js';
 import { quote } from '../../report/format.js';
 import type {
   Blocked,
@@ -18,7 +20,9 @@ import type {
   WriteFailure,
 } from '../../types/index.js';
 import { blockedOf, changeOf } from '../change.js';
+import { isUnlicensed, unlessUnoffered } from '../premium.js';
 import { attempt } from '../write.js';
+import { createWithProvenScope } from './scoped-create.js';
 
 /** The attributes of a variable, in the words of the policy file. */
 interface Attributes {
@@ -44,20 +48,28 @@ export interface HeldVariable extends Attributes {
 export interface VariableState {
   readonly held: readonly HeldVariable[];
   readonly scopes: ReadonlyMap<string, readonly string[]>;
+  /** Whether GitLab does not offer this group what its paid tiers have. */
+  readonly unpaid: boolean;
 }
 
 /** What a change of a variable needs. The value is read again when it is written. */
 export interface VariableWrite {
   readonly rule: VariableRule;
   readonly writesValue: boolean;
+  /** Whether GitLab has to show the scope of the new variable before it gets the value. */
+  readonly provesScope?: boolean;
 }
 
-/** Where the values come from, and whether to write what cannot be compared. */
+/**
+ * Where the values come from, whether to write what cannot be compared, and the
+ * plan of the instance, which spares a group being asked about its tier.
+ */
 export interface SecretOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly rotate: boolean;
   /** Whether a value whose environment variable is absent is left uncompared. */
   readonly allowMissing: boolean;
+  readonly tier?: string | undefined;
 }
 
 const family = 'variables';
@@ -92,16 +104,38 @@ function maskFlaw(value: string, raw: boolean): string | undefined {
 
 const digest = (text: string): Buffer => createHash('sha256').update(text).digest();
 
+/**
+ * Whether GitLab refuses a group the webhooks of the paid tiers, asked when a
+ * variable with an environment scope is to be created in it and the instance
+ * names no plan. An answer proves nothing: unlicensed instances answer too.
+ */
+async function unpaidGroup(
+  reader: Reader,
+  { kind, resource }: Target,
+  rules: readonly VariableRule[],
+  held: readonly HeldVariable[],
+): Promise<boolean> {
+  const creates = rules.some(
+    (rule) =>
+      rule.state !== 'absent' &&
+      environmentOf(rule) !== '*' &&
+      !held.some((entry) => entry.key === rule.key && entry.environment === environmentOf(rule)),
+  );
+  if (kind !== 'group' || !creates) return false;
+  const hooks = await unlessUnoffered(() => reader.getAll(`/groups/${resource.id}/hooks`));
+  return hooks === undefined;
+}
+
 /** The declared variables as GitLab holds them now. */
 async function listVariables(
   reader: Reader,
   target: Target,
-  env: SecretOptions['env'],
+  { env, tier }: Pick<SecretOptions, 'env' | 'tier'>,
 ): Promise<VariableState> {
   const rules = target.policy.variables ?? [];
   const held: HeldVariable[] = [];
   const scopes = new Map<string, string[]>();
-  if (rules.length === 0) return { held, scopes };
+  if (rules.length === 0) return { held, scopes, unpaid: false };
   const path = pathOf(target);
   for (const item of await reader.getAll(path)) {
     const body = record(item, path);
@@ -134,7 +168,8 @@ async function listVariables(
       flaws: { ...(raw ? { raw } : {}), ...(expanded ? { expanded } : {}) },
     });
   }
-  return { held, scopes };
+  const unpaid = tier === undefined && (await unpaidGroup(reader, target, rules, held));
+  return { held, scopes, unpaid };
 }
 
 const ATTRIBUTES = ['masked', 'hidden', 'protected', 'raw', 'type', 'description'] as const;
@@ -196,15 +231,17 @@ export function variablesAdapter({
   env,
   rotate,
   allowMissing,
+  tier,
 }: SecretOptions): ResourceAdapter<VariableState, VariableWrite> {
   return {
     family,
 
     read(reader, target) {
-      return listVariables(reader, target, env);
+      return listVariables(reader, target, { env, tier });
     },
 
-    plan(target: Target, { held, scopes }) {
+    plan(target: Target, { held, scopes, unpaid }, instance) {
+      const { edition, version } = instance;
       const planned: Planned<VariableWrite>[] = [];
       const blocked: Blocked[] = [];
       let notCompared = 0;
@@ -244,6 +281,25 @@ export function variablesAdapter({
           );
           continue;
         }
+        const dropped =
+          target.kind === 'group' && (isUnlicensed(instance) || (unpaid && edition !== 'CE'));
+        if (!current && environment !== '*' && dropped) {
+          const exposed = scopes.get(rule.key)?.includes('*')
+            ? ` The group already holds ${quote(rule.key)} with scope "*", so its value is visible to every environment: if it was meant for one, remove it or rotate it.`
+            : '';
+          stop(
+            'unavailable.setting',
+            `Without GitLab Premium, GitLab drops the environment scope of a group variable and gives it to every environment. With it, the role of the token may be too low (use Owner).${exposed}`,
+          );
+          continue;
+        }
+        if (!current && after.hidden && mayBeOlderThan(version, MINIMUM_GITLAB_VERSION)) {
+          stop(
+            'unavailable.setting',
+            `A hidden variable is not created on GitLab older than ${MINIMUM_GITLAB_VERSION}, or of a version that cannot be read: it could be stored unmasked.`,
+          );
+          continue;
+        }
         const writesValue =
           value !== undefined &&
           (!current || current.value === 'differs' || (current.value === 'unknown' && rotate));
@@ -258,7 +314,9 @@ export function variablesAdapter({
           stop('conflict.masked', `GitLab cannot mask this value: ${flaw}.`);
           continue;
         }
-        const data = { rule, writesValue };
+        const provesScope =
+          !current && target.kind === 'group' && environment !== '*' && edition !== 'CE';
+        const data = { rule, writesValue, ...(provesScope ? { provesScope } : {}) };
         /** What the value is, and where it would be read from. */
         const source = (state: string) => ({
           value: state,
@@ -290,11 +348,11 @@ export function variablesAdapter({
       return { planned, blocked, notCompared };
     },
 
-    async apply({ writer, target }, planned) {
+    async apply({ reader, writer, target }, planned) {
       const failures = new Map<string, WriteFailure>();
       const base = pathOf(target);
       for (const { change, data } of planned) {
-        const { rule, writesValue } = data;
+        const { rule, writesValue, provesScope } = data;
         const environment = environmentOf(rule);
         const filter = { environment_scope: environment };
         const value = writesValue ? (valueOf(rule, env) ?? undefined) : undefined;
@@ -304,6 +362,16 @@ export function variablesAdapter({
             message: missingValue(rule),
             blocked: true,
           });
+          continue;
+        }
+        const created = {
+          ...declaredBody(rule),
+          ...(rule.hidden ? { masked_and_hidden: true } : {}),
+        };
+        if (provesScope && value !== undefined) {
+          const creation = { base, key: rule.key, environment, body: created, value };
+          const failed = await createWithProvenScope({ reader, writer }, creation);
+          if (failed) failures.set(change.id, failed);
           continue;
         }
         const failure = await attempt(() => {
@@ -316,11 +384,10 @@ export function variablesAdapter({
             return writer.put(path, body);
           }
           return writer.post(base, {
-            ...declaredBody(rule),
+            ...created,
             key: rule.key,
             value,
             environment_scope: environment,
-            ...(rule.hidden ? { masked_and_hidden: true } : {}),
           });
         });
         if (!failure) continue;
@@ -344,7 +411,7 @@ export function variablesAdapter({
     },
 
     async verify(reader, target, planned) {
-      const { held } = await listVariables(reader, target, env);
+      const { held } = await listVariables(reader, target, { env, tier });
       const mismatches = new Map<string, string>();
       for (const { change, data } of planned) {
         const { rule, writesValue } = data;

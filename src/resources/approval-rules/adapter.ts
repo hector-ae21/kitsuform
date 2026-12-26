@@ -22,7 +22,7 @@ import type {
 } from '../../types/index.js';
 import { blockedOf, changeOf, pinsOf } from '../change.js';
 import { NOBODY, groupIds, groupName, readPeople, userIds, userName } from '../people.js';
-import { unlessUnoffered, unofferedReason } from '../premium.js';
+import { isUnlicensed, unlessUnoffered, unofferedReason } from '../premium.js';
 import { listRules as listBranches } from '../protected-branches/adapter.js';
 import { attempt } from '../write.js';
 
@@ -344,7 +344,7 @@ export function approvalRulesAdapter(): ResourceAdapter<ApprovalState, ApprovalW
       const planned: Planned<ApprovalWrite>[] = [];
       const blocked: Blocked[] = [];
       const entries = target.policy.approval_rules ?? [];
-      if (!rules) {
+      if (!rules || (entries.length > 0 && isUnlicensed(instance))) {
         const reason = unofferedReason('approval rules', instance);
         const to = entries.map((rule) => rule.name);
         blocked.push(blockedOf(target, family, to, 'unavailable.setting', reason));

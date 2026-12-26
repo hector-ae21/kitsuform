@@ -1,5 +1,6 @@
 import type { Config } from './config.js';
 import type { ClientOptions, Instance, ProjectRef, Reader, TokenFacts } from './gitlab.js';
+import type { Warning } from './report.js';
 import type { Target } from './resources.js';
 
 /** Which projects a run is about. */
@@ -33,9 +34,16 @@ export interface Connection {
   readonly token?: string | undefined;
   readonly concurrency?: number | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+}
+
+/** A connection as the commands open it. */
+export interface SessionConnection extends Connection {
+  /** Milliseconds since the epoch. */
   readonly now?: (() => number) | undefined;
   /** Values to remove from errors; the run adds those the policy reads. */
   readonly secrets?: string[] | undefined;
+  /** Gets the warnings of the run as they arise, so that a failure keeps them. */
+  readonly warnings?: Warning[] | undefined;
 }
 
 /** What `planGroups` needs. */
@@ -55,7 +63,7 @@ export interface Session {
   readonly token: TokenFacts;
   /** What a client of this connection is created with. */
   readonly client: ClientOptions;
-  readonly notes: readonly string[];
+  readonly warnings: readonly Warning[];
 }
 
 /** The policy `init` read from GitLab. */

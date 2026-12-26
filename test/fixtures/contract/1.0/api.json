@@ -1,0 +1,889 @@
+{
+  "Action": {
+    "kind": "type",
+    "members": {},
+    "returns": "\"create\" | \"delete\" | \"update\""
+  },
+  "ApplyResult": {
+    "kind": "type",
+    "members": {
+      "ignoredBots": {
+        "type": "number",
+        "optional": false
+      },
+      "outcomes": {
+        "type": "readonly Outcome[]",
+        "optional": false
+      },
+      "errors": {
+        "type": "readonly TargetError[]",
+        "optional": false
+      },
+      "skipped": {
+        "type": "readonly Skipped[]",
+        "optional": false
+      },
+      "scanned": {
+        "type": "number",
+        "optional": false
+      },
+      "excluded": {
+        "type": "number",
+        "optional": false
+      }
+    }
+  },
+  "AuditResult": {
+    "kind": "type",
+    "members": {
+      "findings": {
+        "type": "readonly Finding[]",
+        "optional": false
+      },
+      "errors": {
+        "type": "readonly TargetError[]",
+        "optional": false
+      },
+      "skipped": {
+        "type": "readonly Skipped[]",
+        "optional": false
+      },
+      "scanned": {
+        "type": "number",
+        "optional": false
+      },
+      "excluded": {
+        "type": "number",
+        "optional": false
+      }
+    }
+  },
+  "Blocked": {
+    "kind": "type",
+    "members": {
+      "to": {
+        "type": "unknown",
+        "optional": false
+      },
+      "code": {
+        "type": "\"conflict.access-levels\" | \"conflict.duplicate\" | \"conflict.hidden\" | \"conflict.inherited\" | \"conflict.last-owner\" | \"conflict.masked\" | \"conflict.not-member\" | \"conflict.own-group\" | \"conflict.rule-type\" | \"conflict.self\" | \"conflict.shared-title\" | \"conflict.sharing-locked\" | \"conflict.visibility\" | \"incomplete.rule\" | \"missing.value\" | \"unavailable.setting\" | \"unknown.branch\" | \"unknown.deploy-key\" | \"unknown.group\" | \"unknown.user\"",
+        "optional": false
+      },
+      "reason": {
+        "type": "string",
+        "optional": false
+      },
+      "id": {
+        "type": "string",
+        "optional": false
+      },
+      "group": {
+        "type": "string",
+        "optional": false
+      },
+      "kind": {
+        "type": "\"group\" | \"project\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "key": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "BlockedCode": {
+    "kind": "type",
+    "members": {},
+    "returns": "\"conflict.access-levels\" | \"conflict.duplicate\" | \"conflict.hidden\" | \"conflict.inherited\" | \"conflict.last-owner\" | \"conflict.masked\" | \"conflict.not-member\" | \"conflict.own-group\" | \"conflict.rule-type\" | \"conflict.self\" | \"conflict.shared-title\" | \"conflict.sharing-locked\" | \"conflict.visibility\" | \"incomplete.rule\" | \"missing.value\" | \"unavailable.setting\" | \"unknown.branch\" | \"unknown.deploy-key\" | \"unknown.group\" | \"unknown.user\""
+  },
+  "Change": {
+    "kind": "type",
+    "members": {
+      "targetId": {
+        "type": "number",
+        "optional": false
+      },
+      "subjectId": {
+        "type": "number | undefined",
+        "optional": true
+      },
+      "action": {
+        "type": "\"create\" | \"delete\" | \"update\"",
+        "optional": false
+      },
+      "from": {
+        "type": "unknown",
+        "optional": false
+      },
+      "to": {
+        "type": "unknown",
+        "optional": false
+      },
+      "risk": {
+        "type": "\"destructive\" | \"normal\" | \"sensitive\"",
+        "optional": false
+      },
+      "note": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "id": {
+        "type": "string",
+        "optional": false
+      },
+      "group": {
+        "type": "string",
+        "optional": false
+      },
+      "kind": {
+        "type": "\"group\" | \"project\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "key": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "Config": {
+    "kind": "type",
+    "members": {
+      "version": {
+        "type": "1",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "hosts": {
+        "type": "readonly string[]",
+        "optional": false
+      },
+      "sources": {
+        "type": "readonly ConfigSource[]",
+        "optional": false
+      }
+    }
+  },
+  "ConfigSource": {
+    "kind": "type",
+    "members": {
+      "file": {
+        "type": "string",
+        "optional": false
+      },
+      "sha256": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "Connection": {
+    "kind": "type",
+    "members": {
+      "host": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "token": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "concurrency": {
+        "type": "number | undefined",
+        "optional": true
+      },
+      "env": {
+        "type": "Readonly<Record<string, string | undefined>> | undefined",
+        "optional": true
+      }
+    }
+  },
+  "Coverage": {
+    "kind": "type",
+    "members": {
+      "errors": {
+        "type": "readonly TargetError[]",
+        "optional": false
+      },
+      "skipped": {
+        "type": "readonly Skipped[]",
+        "optional": false
+      },
+      "scanned": {
+        "type": "number",
+        "optional": false
+      },
+      "excluded": {
+        "type": "number",
+        "optional": false
+      }
+    }
+  },
+  "ExitCode": {
+    "kind": "type",
+    "members": {},
+    "returns": "0 | 1 | 2 | 3 | 4 | 5"
+  },
+  "Failure": {
+    "kind": "type",
+    "members": {
+      "code": {
+        "type": "string",
+        "optional": false
+      },
+      "message": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "Finding": {
+    "kind": "type",
+    "members": {
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "code": {
+        "type": "\"max_topics\" | \"require_description\" | \"require_topics\" | \"require_type\"",
+        "optional": false
+      },
+      "message": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "GitLabError": {
+    "kind": "class",
+    "members": {
+      "(0) kind": {
+        "type": "\"auth\" | \"forbidden\" | \"invalid\" | \"moved\" | \"not-found\" | \"protocol\" | \"rate-limit\" | \"unavailable\"",
+        "optional": false
+      },
+      "(1) path": {
+        "type": "string",
+        "optional": false
+      },
+      "(2) message": {
+        "type": "string",
+        "optional": false
+      },
+      "(3) status": {
+        "type": "number | undefined",
+        "optional": true
+      },
+      "kind": {
+        "type": "\"auth\" | \"forbidden\" | \"invalid\" | \"moved\" | \"not-found\" | \"protocol\" | \"rate-limit\" | \"unavailable\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "status": {
+        "type": "number | undefined",
+        "optional": true
+      }
+    }
+  },
+  "GitLabErrorKind": {
+    "kind": "type",
+    "members": {},
+    "returns": "\"auth\" | \"forbidden\" | \"invalid\" | \"moved\" | \"not-found\" | \"protocol\" | \"rate-limit\" | \"unavailable\""
+  },
+  "GroupOutcome": {
+    "kind": "type",
+    "members": {
+      "group": {
+        "type": "string",
+        "optional": false
+      },
+      "exitCode": {
+        "type": "0 | 1 | 2 | 3 | 4 | 5",
+        "optional": false
+      },
+      "result": {
+        "type": "Result | undefined",
+        "optional": true
+      },
+      "error": {
+        "type": "Failure | undefined",
+        "optional": true
+      }
+    }
+  },
+  "GroupPlans": {
+    "kind": "type",
+    "members": {
+      "host": {
+        "type": "string",
+        "optional": false
+      },
+      "groups": {
+        "type": "GroupOutcome<PlanResult>[]",
+        "optional": false
+      },
+      "notes": {
+        "type": "readonly string[]",
+        "optional": false
+      }
+    }
+  },
+  "Instance": {
+    "kind": "type",
+    "members": {
+      "version": {
+        "type": "string",
+        "optional": false
+      },
+      "edition": {
+        "type": "\"CE\" | \"EE\" | \"unknown\"",
+        "optional": false
+      },
+      "tier": {
+        "type": "string | undefined",
+        "optional": true
+      }
+    }
+  },
+  "InstanceReport": {
+    "kind": "type",
+    "members": {
+      "token": {
+        "type": "Omit<TokenFacts, \"userId\"> & { readonly kind: TokenKind; }",
+        "optional": false
+      },
+      "version": {
+        "type": "string",
+        "optional": false
+      },
+      "edition": {
+        "type": "\"CE\" | \"EE\" | \"unknown\"",
+        "optional": false
+      },
+      "tier": {
+        "type": "string | undefined",
+        "optional": true
+      }
+    }
+  },
+  "KitsuformError": {
+    "kind": "class",
+    "members": {
+      "(0) message": {
+        "type": "string",
+        "optional": false
+      },
+      "(1) code": {
+        "type": "string",
+        "optional": false
+      },
+      "(2) exitCode": {
+        "type": "0 | 1 | 2 | 3 | 4 | 5 | undefined",
+        "optional": true
+      },
+      "code": {
+        "type": "string",
+        "optional": false
+      },
+      "exitCode": {
+        "type": "0 | 1 | 2 | 3 | 4 | 5",
+        "optional": false
+      }
+    }
+  },
+  "loadConfig": {
+    "kind": "function",
+    "members": {
+      "(0) path": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "returns": "Config"
+  },
+  "Outcome": {
+    "kind": "type",
+    "members": {
+      "status": {
+        "type": "\"applied\" | \"blocked\" | \"failed\"",
+        "optional": false
+      },
+      "code": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "reason": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "id": {
+        "type": "string",
+        "optional": false
+      },
+      "group": {
+        "type": "string",
+        "optional": false
+      },
+      "kind": {
+        "type": "\"group\" | \"project\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "key": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "Place": {
+    "kind": "type",
+    "members": {
+      "id": {
+        "type": "string",
+        "optional": false
+      },
+      "group": {
+        "type": "string",
+        "optional": false
+      },
+      "kind": {
+        "type": "\"group\" | \"project\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "key": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "planGroups": {
+    "kind": "function",
+    "members": {
+      "(0) options": {
+        "type": "RunOptions",
+        "optional": false
+      }
+    },
+    "returns": "Promise<GroupPlans>"
+  },
+  "PlanResult": {
+    "kind": "type",
+    "members": {
+      "changes": {
+        "type": "readonly Change[]",
+        "optional": false
+      },
+      "blocked": {
+        "type": "readonly Blocked[]",
+        "optional": false
+      },
+      "ignoredBots": {
+        "type": "number",
+        "optional": false
+      },
+      "errors": {
+        "type": "readonly TargetError[]",
+        "optional": false
+      },
+      "skipped": {
+        "type": "readonly Skipped[]",
+        "optional": false
+      },
+      "scanned": {
+        "type": "number",
+        "optional": false
+      },
+      "excluded": {
+        "type": "number",
+        "optional": false
+      }
+    }
+  },
+  "PolicyEntry": {
+    "kind": "type",
+    "members": {
+      "key": {
+        "type": "string",
+        "optional": false
+      },
+      "value": {
+        "type": "unknown",
+        "optional": false
+      },
+      "layer": {
+        "type": "string",
+        "optional": false
+      },
+      "at": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "PolicyReport": {
+    "kind": "type",
+    "members": {
+      "kind": {
+        "type": "\"group\" | \"project\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "group": {
+        "type": "string",
+        "optional": false
+      },
+      "type": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "managed": {
+        "type": "boolean",
+        "optional": false
+      },
+      "entries": {
+        "type": "readonly PolicyEntry[]",
+        "optional": false
+      }
+    }
+  },
+  "ReportDocument": {
+    "kind": "type",
+    "members": {
+      "schemaVersion": {
+        "type": "1",
+        "optional": false
+      },
+      "kitsuformVersion": {
+        "type": "string",
+        "optional": false
+      },
+      "command": {
+        "type": "string",
+        "optional": false
+      },
+      "host": {
+        "type": "string | null",
+        "optional": false
+      },
+      "exitCode": {
+        "type": "0 | 1 | 2 | 3 | 4 | 5",
+        "optional": false
+      },
+      "groups": {
+        "type": "readonly GroupOutcome<PlanResult | ApplyResult | AuditResult | ValidationResult>[]",
+        "optional": false
+      },
+      "instance": {
+        "type": "InstanceReport | undefined",
+        "optional": true
+      },
+      "policy": {
+        "type": "PolicyReport | undefined",
+        "optional": true
+      },
+      "error": {
+        "type": "Failure | undefined",
+        "optional": true
+      },
+      "warnings": {
+        "type": "readonly Warning[]",
+        "optional": false
+      }
+    }
+  },
+  "Risk": {
+    "kind": "type",
+    "members": {},
+    "returns": "\"destructive\" | \"normal\" | \"sensitive\""
+  },
+  "RunOptions": {
+    "kind": "type",
+    "members": {
+      "config": {
+        "type": "Config",
+        "optional": false
+      },
+      "host": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "token": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "concurrency": {
+        "type": "number | undefined",
+        "optional": true
+      },
+      "env": {
+        "type": "Readonly<Record<string, string | undefined>> | undefined",
+        "optional": true
+      },
+      "groups": {
+        "type": "readonly string[] | undefined",
+        "optional": true
+      },
+      "project": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "type": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "rotateSecrets": {
+        "type": "boolean | undefined",
+        "optional": true
+      },
+      "allowMissingValues": {
+        "type": "boolean | undefined",
+        "optional": true
+      }
+    }
+  },
+  "SavedChange": {
+    "kind": "type",
+    "members": {
+      "identity": {
+        "type": "readonly string[] | undefined",
+        "optional": true
+      },
+      "targetId": {
+        "type": "number",
+        "optional": false
+      },
+      "subjectId": {
+        "type": "number | undefined",
+        "optional": true
+      },
+      "action": {
+        "type": "\"create\" | \"delete\" | \"update\"",
+        "optional": false
+      },
+      "from": {
+        "type": "unknown",
+        "optional": false
+      },
+      "to": {
+        "type": "unknown",
+        "optional": false
+      },
+      "risk": {
+        "type": "\"destructive\" | \"normal\" | \"sensitive\"",
+        "optional": false
+      },
+      "note": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "id": {
+        "type": "string",
+        "optional": false
+      },
+      "group": {
+        "type": "string",
+        "optional": false
+      },
+      "kind": {
+        "type": "\"group\" | \"project\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "key": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "SavedPlan": {
+    "kind": "type",
+    "members": {
+      "schemaVersion": {
+        "type": "1",
+        "optional": false
+      },
+      "kitsuformVersion": {
+        "type": "string",
+        "optional": false
+      },
+      "host": {
+        "type": "string",
+        "optional": false
+      },
+      "userId": {
+        "type": "number",
+        "optional": false
+      },
+      "createdAt": {
+        "type": "string",
+        "optional": false
+      },
+      "expiresAt": {
+        "type": "string",
+        "optional": false
+      },
+      "configDigest": {
+        "type": "string",
+        "optional": false
+      },
+      "sources": {
+        "type": "readonly ConfigSource[]",
+        "optional": false
+      },
+      "selectors": {
+        "type": "{ readonly groups: readonly string[]; readonly project?: string | undefined; readonly type?: string | undefined; readonly rotateSecrets?: boolean | undefined; }",
+        "optional": false
+      },
+      "groups": {
+        "type": "readonly { readonly path: string; readonly id: number; readonly changes: readonly SavedChange[]; readonly blocked: readonly Blocked[]; }[]",
+        "optional": false
+      }
+    }
+  },
+  "Selectors": {
+    "kind": "type",
+    "members": {
+      "groups": {
+        "type": "readonly string[] | undefined",
+        "optional": true
+      },
+      "project": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "type": {
+        "type": "string | undefined",
+        "optional": true
+      },
+      "rotateSecrets": {
+        "type": "boolean | undefined",
+        "optional": true
+      },
+      "allowMissingValues": {
+        "type": "boolean | undefined",
+        "optional": true
+      }
+    }
+  },
+  "Skipped": {
+    "kind": "type",
+    "members": {
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "reason": {
+        "type": "\"archived\" | \"pending-deletion\" | \"unmanaged\"",
+        "optional": false
+      }
+    }
+  },
+  "SkipReason": {
+    "kind": "type",
+    "members": {},
+    "returns": "\"archived\" | \"pending-deletion\" | \"unmanaged\""
+  },
+  "TargetError": {
+    "kind": "type",
+    "members": {
+      "kind": {
+        "type": "\"group\" | \"project\"",
+        "optional": false
+      },
+      "path": {
+        "type": "string",
+        "optional": false
+      },
+      "code": {
+        "type": "string",
+        "optional": false
+      },
+      "message": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  },
+  "TargetKind": {
+    "kind": "type",
+    "members": {},
+    "returns": "\"group\" | \"project\""
+  },
+  "TokenFacts": {
+    "kind": "type",
+    "members": {
+      "name": {
+        "type": "string",
+        "optional": false
+      },
+      "userId": {
+        "type": "number",
+        "optional": false
+      },
+      "scopes": {
+        "type": "readonly string[]",
+        "optional": false
+      },
+      "expiresAt": {
+        "type": "string | null",
+        "optional": false
+      }
+    }
+  },
+  "TokenKind": {
+    "kind": "type",
+    "members": {},
+    "returns": "\"bot\" | \"group\" | \"personal\" | \"project\" | \"unknown\""
+  },
+  "ValidationResult": {
+    "kind": "type",
+    "members": {
+      "types": {
+        "type": "readonly string[]",
+        "optional": false
+      },
+      "projects": {
+        "type": "readonly string[]",
+        "optional": false
+      }
+    }
+  },
+  "Warning": {
+    "kind": "type",
+    "members": {
+      "code": {
+        "type": "string",
+        "optional": false
+      },
+      "message": {
+        "type": "string",
+        "optional": false
+      }
+    }
+  }
+}

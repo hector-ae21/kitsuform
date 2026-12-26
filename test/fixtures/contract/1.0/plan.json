@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "kitsuformVersion": "1.0.0",
+  "host": "http://127.0.0.1:50441",
+  "userId": 7,
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "expiresAt": "2026-01-01T01:00:00.000Z",
+  "configDigest": "562ee46c560d02ba35c2fd054991ecfa7dd2265b00904e381d8cc8cf3ef63938",
+  "sources": [
+    {
+      "file": "kitsuform.yml",
+      "sha256": "bad7b0d44013d9b9ee7b41959d240c133136f59afb8e76f07ae54814c8528945"
+    }
+  ],
+  "selectors": {
+    "groups": []
+  },
+  "groups": [
+    {
+      "path": "g",
+      "id": 1,
+      "changes": [
+        {
+          "id": "g/p#merge.method",
+          "group": "g",
+          "kind": "project",
+          "path": "g/p",
+          "key": "merge.method",
+          "targetId": 2,
+          "action": "update",
+          "from": "merge",
+          "to": "ff",
+          "risk": "normal"
+        },
+        {
+          "id": "g/p#protected_branches.main",
+          "group": "g",
+          "kind": "project",
+          "path": "g/p",
+          "key": "protected_branches.main",
+          "targetId": 2,
+          "action": "create",
+          "from": null,
+          "to": {
+            "push": [
+              {
+                "user": "ana"
+              },
+              {
+                "group": "team"
+              }
+            ],
+            "merge": "maintainers",
+            "allow_force_push": false,
+            "deploy_keys": []
+          },
+          "risk": "normal",
+          "identity": ["to.push.group:6", "to.push.user:103"]
+        },
+        {
+          "id": "g/p#protected_tags.v*",
+          "group": "g",
+          "kind": "project",
+          "path": "g/p",
+          "key": "protected_tags.v*",
+          "targetId": 2,
+          "action": "create",
+          "from": null,
+          "to": {
+            "create": [
+              {
+                "user": "ana"
+              }
+            ]
+          },
+          "risk": "normal",
+          "identity": ["to.create.user:103"]
+        },
+        {
+          "id": "g/p#labels.bug",
+          "group": "g",
+          "kind": "project",
+          "path": "g/p",
+          "key": "labels.bug",
+          "targetId": 2,
+          "action": "create",
+          "from": null,
+          "to": {
+            "description": "",
+            "name": "bug",
+            "color": "#ff0000"
+          },
+          "risk": "normal"
+        },
+        {
+          "id": "g/p#approval_rules.R",
+          "group": "g",
+          "kind": "project",
+          "path": "g/p",
+          "key": "approval_rules.R",
+          "targetId": 2,
+          "action": "create",
+          "from": null,
+          "to": {
+            "name": "R",
+            "users": ["ana"],
+            "groups": [],
+            "required": 1,
+            "branches": ["main"]
+          },
+          "risk": "normal",
+          "identity": ["to.user:103"]
+        },
+        {
+          "id": "g/p#protected_environments.production",
+          "group": "g",
+          "kind": "project",
+          "path": "g/p",
+          "key": "protected_environments.production",
+          "targetId": 2,
+          "action": "create",
+          "from": null,
+          "to": {
+            "name": "production",
+            "deploy": [
+              {
+                "user": "ana"
+              }
+            ],
+            "approvals": []
+          },
+          "risk": "normal",
+          "identity": ["to.deploy.user:103"]
+        }
+      ],
+      "blocked": []
+    }
+  ]
+}

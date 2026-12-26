@@ -10,6 +10,7 @@ import { printable, quote } from '../report/format.js';
 import type {
   Config,
   GroupConfig,
+  LoadedConfig,
   PolicyLayer,
   ProjectDeclaration,
   SubgroupDeclaration,
@@ -50,10 +51,18 @@ interface Loading {
  * Load a policy file with its imports.
  *
  * @param path - The entry file.
- * @param now - Milliseconds since the epoch, to refuse dates that have passed.
  * @throws KitsuformError listing every problem of every file.
  */
-export function loadConfig(path: string, now = Date.now()): Config {
+export function loadConfig(path: string): Config {
+  return readPolicy(path);
+}
+
+/**
+ * The same, with what only Kitsuform uses.
+ *
+ * @param now - Milliseconds since the epoch, to refuse dates that have passed.
+ */
+export function readPolicy(path: string, now = Date.now()): LoadedConfig {
   const entry = resolve(path);
   let root: string;
   try {
@@ -86,7 +95,7 @@ export function loadConfig(path: string, now = Date.now()): Config {
   const where = locator(loading.sources, path);
   refuseIfAny(crossProblems(groups, where, path));
   const sources = loading.sources.map(({ file, sha256 }) => ({ file, sha256 }));
-  return { version: 1, path, hosts, groups, sources, where };
+  return { version: 1, path, hosts, groups, sources, where } as unknown as LoadedConfig;
 }
 
 function refuseIfAny(problems: readonly string[]): void {
@@ -222,7 +231,7 @@ function groupOf(path: string, group: Record<string, unknown>): GroupConfig {
 }
 
 /** Where a path of keys was last written. */
-function locator(sources: readonly Source[], entry: string): Config['where'] {
+function locator(sources: readonly Source[], entry: string): LoadedConfig['where'] {
   return (path) => {
     const source =
       [...sources].reverse().find(({ yaml }) => holds(yaml.value, path)) ?? sources.at(-1);
@@ -233,7 +242,7 @@ function locator(sources: readonly Source[], entry: string): Config['where'] {
 /** What only the merged policy can show. */
 function crossProblems(
   groups: readonly GroupConfig[],
-  at: Config['where'],
+  at: LoadedConfig['where'],
   entry: string,
 ): string[] {
   const problems: string[] = [];

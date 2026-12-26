@@ -197,16 +197,24 @@ export interface ConfigSource {
   readonly sha256: string;
 }
 
-/** A loaded policy, with its imports merged in. */
+/** What tells a policy that was loaded from an object written by hand. */
+declare const loaded: unique symbol;
+
+/** A loaded policy. Only `loadConfig` makes one. */
 export interface Config {
+  readonly [loaded]: true;
   readonly version: 1;
   /** The entry file, as given. */
   readonly path: string;
   /** Every `host` statement of the entry file and its imports. */
   readonly hosts: readonly string[];
-  readonly groups: readonly GroupConfig[];
   /** In merge order. */
   readonly sources: readonly ConfigSource[];
+}
+
+/** A loaded policy as Kitsuform uses it, with its imports merged in. */
+export interface LoadedConfig extends Config {
+  readonly groups: readonly GroupConfig[];
   /** `file:line` of the last file that writes a path of keys. */
   readonly where: (path: readonly string[]) => string;
 }
