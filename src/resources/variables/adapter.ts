@@ -281,7 +281,8 @@ export function variablesAdapter({
           );
           continue;
         }
-        const dropped = isUnlicensed(instance) || (unpaid && edition !== 'CE');
+        const dropped =
+          target.kind === 'group' && (isUnlicensed(instance) || (unpaid && edition !== 'CE'));
         if (!current && environment !== '*' && dropped) {
           const exposed = scopes.get(rule.key)?.includes('*')
             ? ` The group already holds ${quote(rule.key)} with scope "*", so its value is visible to every environment: if it was meant for one, remove it or rotate it.`
