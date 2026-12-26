@@ -232,7 +232,7 @@ test('a policy for another host makes no request', async () => {
   for (const command of ['plan', 'audit']) {
     const { code, stderr } = await run([command, '--config', file], fake);
     assert.equal(code, 2);
-    assert.match(stderr, /pass --host "https:\/\/evil\.example"/);
+    assert.ok(stderr.includes('pass --host "https://evil.example"'), stderr);
   }
   assert.equal(fake.requests.length, 0);
   const same = policy(`version: 1\nhost: ${fake.url}/\ngroups: {lab: {}}\n`);
@@ -391,7 +391,7 @@ test('help, version and the default policy file', async () => {
   const help = await run(['-h']);
   assert.match(help.stdout, /kitsuform inspect instance/);
   assert.match(help.stdout, /--concurrency <n>/);
-  assert.equal((await run(['plan', '--version'])).stdout, '0.3.0');
+  assert.equal((await run(['plan', '--version'])).stdout, '0.4.0');
   const previous = process.cwd();
   process.chdir(directory({ 'kitsuform.yml': 'version: 1\ngroups: {g: {}}\n' }));
   try {

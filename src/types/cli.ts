@@ -12,6 +12,8 @@ export type OptionName =
   | 'plan'
   | 'yes'
   | 'allow-destructive'
+  | 'rotate-secrets'
+  | 'allow-missing-values'
   | 'help'
   | 'version';
 
@@ -39,6 +41,8 @@ export interface CliArguments {
   readonly plan?: string;
   readonly yes: boolean;
   readonly allowDestructive: boolean;
+  readonly rotateSecrets: boolean;
+  readonly allowMissingValues: boolean;
 }
 
 /** Where a run reads its environment and writes its output. */
@@ -50,4 +54,6 @@ export interface Runtime {
   readonly ask?: (question: string) => Promise<string>;
   /** Milliseconds since the epoch. */
   readonly now?: () => number;
+  /** Values to remove from everything written; a run adds those it reads. */
+  readonly secrets?: string[];
 }

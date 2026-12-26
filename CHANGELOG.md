@@ -7,6 +7,33 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+It now manages CI/CD variables, webhooks and deploy keys, without any secret in the policy or
+in its output.
+
+### Added
+
+- `variables` for groups, subgroups and projects, with values read from the environment.
+- `webhooks` for projects, and for groups on paid tiers, with tokens read from the environment.
+- `deploy_keys` for projects. A protected branch may name a key added in the same run.
+- `--rotate-secrets`, to write what GitLab does not let be compared.
+- `plan --allow-missing-values`, to plan without the secrets of the policy.
+- A CI/CD component, `templates/plan.yml`, that plans in merge requests.
+- Guides on secrets, on running in CI and on the threat model.
+
+### Changed
+
+- Values that the policy reads from the environment are replaced with `[redacted]` in the free
+  text of everything written.
+- The removal of a branch or tag rule that holds what a plan cannot show is blocked.
+- A protected branch whose deploy key was swapped for another with the same title is not
+  written.
+- Errors about variables, webhooks and deploy keys do not quote what GitLab says.
+- A write that waits for GitLab's rate limit says so on standard error.
+- The reason of `blocked.prerequisite` for a change that waits for another no longer mentions
+  only visibility.
+
 ## [0.3.0] - 2026-12-25
 
 It now manages groups, members and sharing, and can start a policy from what exists.

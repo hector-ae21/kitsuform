@@ -13,8 +13,10 @@ import { normalizeColor } from '../resources/labels/colors.js';
 import { listLabels } from '../resources/labels/adapter.js';
 import { LEVELS, levelName } from '../resources/levels.js';
 import type { Side } from '../resources/levels.js';
-import { listKeys, listRules as listBranches } from '../resources/protected-branches/adapter.js';
-import type { DeployKey, Rule } from '../resources/protected-branches/adapter.js';
+import { listKeys } from '../resources/deploy-keys/adapter.js';
+import type { DeployKey } from '../resources/deploy-keys/adapter.js';
+import { listRules as listBranches } from '../resources/protected-branches/adapter.js';
+import type { Rule } from '../resources/protected-branches/adapter.js';
 import { listRules as listTags, singleLevel } from '../resources/protected-tags/adapter.js';
 import { observe } from '../resources/settings/compare.js';
 import type { Group, ProjectRef, Reader, Setting, Shape, Snapshot } from '../types/index.js';
@@ -279,7 +281,7 @@ async function subgroupsOf(reader: Reader, group: Group): Promise<{ id: number; 
 }
 
 const NEVER =
-  'Members, shared groups, CI/CD variables, webhooks and anything else that may hold a secret are never written.';
+  'Members, shared groups, CI/CD variables, webhooks, deploy keys and anything else that may hold a secret are never written.';
 
 /** The YAML of a document, with what could be taken for something else written as `\uXXXX`. */
 function written(value: unknown): string {

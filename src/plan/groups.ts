@@ -23,7 +23,7 @@ export async function planGroups(options: RunOptions): Promise<GroupPlans> {
   const session = await openSession(options, (address) =>
     checkHostStatements(config.hosts, address),
   );
-  const { groups } = await buildPlan(session, config, options);
+  const { groups, notes } = await buildPlan(session, config, options);
   const outcomes = groups.map((group) => group.outcome);
-  return { host: session.host, groups: outcomes, notes: session.notes };
+  return { host: session.host, groups: outcomes, notes: [...session.notes, ...notes] };
 }

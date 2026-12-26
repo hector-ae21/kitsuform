@@ -14,12 +14,13 @@ export type ValueShape =
       readonly minLength?: number;
       readonly maxLength?: number;
       /** A further rule the text must meet. */
-      readonly format?: 'name' | 'label' | 'color';
+      readonly format?: 'name' | 'label' | 'color' | 'variable_key' | 'env' | 'url' | 'ssh_key';
     }
   | { readonly kind: 'boolean' }
   | { readonly kind: 'integer'; readonly minimum: number; readonly maximum: number }
   | { readonly kind: 'choice'; readonly values: readonly string[] }
-  | { readonly kind: 'texts' }
+  /** A list of texts, only those of `values` when it is given. */
+  | { readonly kind: 'texts'; readonly values?: readonly string[] }
   /** Access given to a user or a group: a level, or a level with an expiry date. */
   | { readonly kind: 'grant'; readonly levels: readonly string[] }
   | {
@@ -28,6 +29,8 @@ export type ValueShape =
       readonly fields: Readonly<Record<string, Shape>>;
       /** Keys every entry needs, unless it is `state: absent`. */
       readonly needs: readonly string[];
+      /** What identifies an entry, when it is not its `name`. */
+      readonly entries?: 'variable' | 'webhook' | 'deploy_key';
     }
   | { readonly kind: 'object'; readonly fields: Readonly<Record<string, Shape>> }
   | {

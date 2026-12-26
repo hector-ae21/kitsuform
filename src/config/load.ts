@@ -204,7 +204,8 @@ function groupOf(path: string, group: Record<string, unknown>): GroupConfig {
   );
   const own = Object.fromEntries(
     Object.entries(group).filter(
-      ([key]) => key === 'settings' || Object.hasOwn(ACCESS_FIELDS, key),
+      ([key]) =>
+        ['settings', 'variables', 'webhooks'].includes(key) || Object.hasOwn(ACCESS_FIELDS, key),
     ),
   );
   return {

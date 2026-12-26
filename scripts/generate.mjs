@@ -58,7 +58,11 @@ function values(shape) {
   if (shape.kind === 'boolean') return '`true`, `false`';
   if (shape.kind === 'integer') return `${shape.minimum} to ${shape.maximum}`;
   if (shape.kind === 'const') return `\`${shape.value}\``;
-  if (shape.kind === 'texts') return 'list of texts';
+  if (shape.kind === 'texts') {
+    return shape.values
+      ? `list of ${shape.values.map((v) => `\`${v}\``).join(', ')}`
+      : 'list of texts';
+  }
   if (shape.kind === 'list') return 'list of entries';
   if (shape.kind === 'text') {
     return shape.maxLength ? `text, at most ${shape.maxLength} characters` : 'text';

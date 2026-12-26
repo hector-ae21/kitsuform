@@ -28,6 +28,10 @@ export interface ClientOptions {
   readonly sleep?: (milliseconds: number) => Promise<unknown>;
   /** A number in `[0, 1)`, for the jitter between attempts. */
   readonly random?: () => number;
+  /** Values besides the token that errors never repeat; read at each error. */
+  readonly secrets?: readonly string[];
+  /** Told when a write has to wait before it is sent again. */
+  readonly waiting?: (message: string) => void;
 }
 
 /** Why a request failed. */

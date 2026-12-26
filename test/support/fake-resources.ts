@@ -6,6 +6,8 @@
 
 import { normalizeColor } from '../../src/resources/labels/colors.js';
 import type { Forced, Received } from './fake-gitlab.js';
+import { secretRoute } from './fake-secrets.js';
+import type { Hook, Variable } from './fake-secrets.js';
 
 type Body = Record<string, unknown>;
 
@@ -42,6 +44,8 @@ export interface Key {
   id: number;
   title: string;
   can_push: boolean;
+  /** The public key. */
+  key?: string;
 }
 
 /** What one project holds besides its settings. */
@@ -50,6 +54,8 @@ export interface Resources {
   tags: Tag[];
   labels: Label[];
   keys: Key[];
+  variables: Variable[];
+  hooks: Hook[];
   /** Branches of the repository. */
   refs: string[];
 }
@@ -78,7 +84,15 @@ export function label(name: string, color = '#000000', description: string | nul
 }
 
 export function emptyResources(): Resources {
-  return { branches: [], tags: [], labels: [], keys: [], refs: ['main'] };
+  return {
+    branches: [],
+    tags: [],
+    labels: [],
+    keys: [],
+    variables: [],
+    hooks: [],
+    refs: ['main'],
+  };
 }
 
 /** A protected branch as a test adds it. */
@@ -144,9 +158,12 @@ function changeLabel(state: Resources, key: string, body: Body): Forced {
 export function resourceRoute(
   state: Resources,
   inherited: Label[],
-  { method, body }: Received,
+  received: Received,
   [family, key]: readonly (string | undefined)[],
 ): Forced | { list: unknown[] } {
+  const secret = secretRoute(state, received, [family, key]);
+  if (secret) return secret;
+  const { method, body } = received;
   const sent = (body ?? {}) as Body;
   const name = key === undefined ? undefined : decodeURIComponent(key);
   const removeFrom = <T>(list: T[], match: (entry: T) => boolean): Forced => {
@@ -156,7 +173,6 @@ export function resourceRoute(
     return { status: 204 };
   };
 
-  if (family === 'deploy_keys' && method === 'GET') return { list: state.keys };
   if (family === 'protected_branches') {
     if (method === 'GET') return { list: state.branches };
     if (method === 'POST') return protect(state, sent);
