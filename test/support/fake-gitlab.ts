@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { GROUP_DEFAULTS, editGroup, memberRoute, shareRoute, userRoute } from './fake-groups.js';
 import type { Account, Contents, Member } from './fake-groups.js';
 import { emptyResources, graphql, missing, resourceRoute } from './fake-resources.js';
+import { premiumRoute } from './fake-premium.js';
 import { secretRoute } from './fake-secrets.js';
 import type { Label, Resources } from './fake-resources.js';
 
@@ -255,6 +256,8 @@ export class FakeGitLab {
       if (child === 'members') return answered(memberRoute(contents, project, received, key, user));
       if (child === 'share') return shareRoute(contents, project, received, key);
       if (child) {
+        const paid = premiumRoute(contents, project, this.of(project), received, child, key);
+        if (paid) return answered(paid);
         const found = resourceRoute(this.of(project), this.inherited(project), received, [
           child,
           key,

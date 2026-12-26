@@ -1651,6 +1651,231 @@
                   }
                 }
               },
+              "push_rules": {
+                "description": "The push rules settings.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "deny_delete_tag": {
+                    "description": "Tags cannot be deleted by a push.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "member_check": {
+                    "description": "Commit authors must be users of GitLab.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "prevent_secrets": {
+                    "description": "Refuse files that are likely to hold secrets.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "commit_message": {
+                    "description": "Expression commit messages must match.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "commit_message_not": {
+                    "description": "Expression commit messages must not match.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "branch_name": {
+                    "description": "Expression branch names must match.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "author_email": {
+                    "description": "Expression author emails must match.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "file_name_not": {
+                    "description": "Expression file names must not match.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max_file_size": {
+                    "description": "Largest file in MB; 0 is no limit.",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "committer_check": {
+                    "description": "Committers use a verified email.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "committer_name_check": {
+                    "description": "The author name matches the GitLab account.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reject_unsigned_commits": {
+                    "description": "Refuse unsigned commits.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reject_non_dco_commits": {
+                    "description": "Refuse commits without a sign-off.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "approvals": {
+                "description": "The approvals settings.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reset_on_push": {
+                    "description": "A push removes the approvals.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "author_approval": {
+                    "description": "Authors may approve.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "committer_approval": {
+                    "description": "Committers may approve.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "overrides_per_merge_request": {
+                    "description": "Approvers can be changed in each merge request.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "require_reauthentication": {
+                    "description": "Approving asks to sign in again.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reset_code_owners": {
+                    "description": "A push removes the approvals of the code owners of what changed. Needs reset_on_push off.",
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
               "protected_branches": {
                 "description": "Protected branches.",
                 "anyOf": [
@@ -1675,20 +1900,114 @@
                         },
                         "push": {
                           "description": "Who may push. Needed to protect a new branch.",
-                          "enum": [
-                            "no one",
-                            "developers",
-                            "maintainers",
-                            "administrators"
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "no one",
+                                "developers",
+                                "maintainers",
+                                "administrators"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "no one",
+                                      "developers",
+                                      "maintainers",
+                                      "administrators"
+                                    ]
+                                  },
+                                  "user": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "group": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": [
+                                      "level"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "user"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "group"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "minItems": 1
+                            }
                           ]
                         },
                         "merge": {
                           "description": "Who may merge. Needed to protect a new branch.",
-                          "enum": [
-                            "no one",
-                            "developers",
-                            "maintainers",
-                            "administrators"
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "no one",
+                                "developers",
+                                "maintainers",
+                                "administrators"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "no one",
+                                      "developers",
+                                      "maintainers",
+                                      "administrators"
+                                    ]
+                                  },
+                                  "user": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "group": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": [
+                                      "level"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "user"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "group"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "minItems": 1
+                            }
                           ]
                         },
                         "allow_force_push": {
@@ -1742,11 +2061,58 @@
                         },
                         "create": {
                           "description": "Who may create a matching tag.",
-                          "enum": [
-                            "no one",
-                            "developers",
-                            "maintainers",
-                            "administrators"
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "no one",
+                                "developers",
+                                "maintainers",
+                                "administrators"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "level": {
+                                    "enum": [
+                                      "no one",
+                                      "developers",
+                                      "maintainers",
+                                      "administrators"
+                                    ]
+                                  },
+                                  "user": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "group": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": [
+                                      "level"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "user"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "group"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "minItems": 1
+                            }
                           ]
                         },
                         "state": {
@@ -1995,6 +2361,216 @@
                         "can_push": {
                           "description": "Write access to the repository. A new key defaults to `false`.",
                           "type": "boolean"
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "approval_rules": {
+                "description": "Merge request approval rules.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "description": "Name of the rule.",
+                          "type": "string",
+                          "maxLength": 1024,
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
+                        },
+                        "required": {
+                          "description": "Approvals needed.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "users": {
+                          "description": "Usernames of members who may approve.",
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "groups": {
+                          "description": "Full paths of groups who may approve.",
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "branches": {
+                          "description": "Protected branches it applies to; an empty list is every branch.",
+                          "anyOf": [
+                            {
+                              "const": "all protected"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          ]
+                        },
+                        "any": {
+                          "description": "The one rule any eligible user can fulfil; it takes no users or groups.",
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "description": "`absent` removes it. Default `present`.",
+                          "enum": [
+                            "present",
+                            "absent"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "protected_environments": {
+                "description": "Protected environments.",
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "description": "Name of the environment.",
+                          "type": "string",
+                          "maxLength": 255,
+                          "not": {
+                            "enum": [
+                              ".",
+                              ".."
+                            ]
+                          }
+                        },
+                        "deploy": {
+                          "description": "Who may deploy. Needed to protect a new environment.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "level": {
+                                "enum": [
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              "user": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "group": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "oneOf": [
+                              {
+                                "required": [
+                                  "level"
+                                ]
+                              },
+                              {
+                                "required": [
+                                  "user"
+                                ]
+                              },
+                              {
+                                "required": [
+                                  "group"
+                                ]
+                              }
+                            ]
+                          },
+                          "minItems": 1
+                        },
+                        "approvals": {
+                          "description": "Who approves a deployment, and how many approvals of each.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "level": {
+                                "enum": [
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              "user": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "group": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "required": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              }
+                            },
+                            "oneOf": [
+                              {
+                                "required": [
+                                  "level"
+                                ]
+                              },
+                              {
+                                "required": [
+                                  "user"
+                                ]
+                              },
+                              {
+                                "required": [
+                                  "group"
+                                ]
+                              }
+                            ],
+                            "required": [
+                              "required"
+                            ]
+                          }
                         },
                         "state": {
                           "description": "`absent` removes it. Default `present`.",
@@ -2843,6 +3419,231 @@
                     }
                   }
                 },
+                "push_rules": {
+                  "description": "The push rules settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "deny_delete_tag": {
+                      "description": "Tags cannot be deleted by a push.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "member_check": {
+                      "description": "Commit authors must be users of GitLab.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "prevent_secrets": {
+                      "description": "Refuse files that are likely to hold secrets.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "commit_message": {
+                      "description": "Expression commit messages must match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "commit_message_not": {
+                      "description": "Expression commit messages must not match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "branch_name": {
+                      "description": "Expression branch names must match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author_email": {
+                      "description": "Expression author emails must match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "file_name_not": {
+                      "description": "Expression file names must not match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max_file_size": {
+                      "description": "Largest file in MB; 0 is no limit.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "committer_check": {
+                      "description": "Committers use a verified email.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "committer_name_check": {
+                      "description": "The author name matches the GitLab account.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reject_unsigned_commits": {
+                      "description": "Refuse unsigned commits.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reject_non_dco_commits": {
+                      "description": "Refuse commits without a sign-off.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "approvals": {
+                  "description": "The approvals settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "reset_on_push": {
+                      "description": "A push removes the approvals.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author_approval": {
+                      "description": "Authors may approve.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "committer_approval": {
+                      "description": "Committers may approve.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "overrides_per_merge_request": {
+                      "description": "Approvers can be changed in each merge request.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "require_reauthentication": {
+                      "description": "Approving asks to sign in again.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reset_code_owners": {
+                      "description": "A push removes the approvals of the code owners of what changed. Needs reset_on_push off.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
                 "protected_branches": {
                   "description": "Protected branches.",
                   "anyOf": [
@@ -2867,20 +3668,114 @@
                           },
                           "push": {
                             "description": "Who may push. Needed to protect a new branch.",
-                            "enum": [
-                              "no one",
-                              "developers",
-                              "maintainers",
-                              "administrators"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no one",
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "level": {
+                                      "enum": [
+                                        "no one",
+                                        "developers",
+                                        "maintainers",
+                                        "administrators"
+                                      ]
+                                    },
+                                    "user": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "group": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "oneOf": [
+                                    {
+                                      "required": [
+                                        "level"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "user"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "group"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "minItems": 1
+                              }
                             ]
                           },
                           "merge": {
                             "description": "Who may merge. Needed to protect a new branch.",
-                            "enum": [
-                              "no one",
-                              "developers",
-                              "maintainers",
-                              "administrators"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no one",
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "level": {
+                                      "enum": [
+                                        "no one",
+                                        "developers",
+                                        "maintainers",
+                                        "administrators"
+                                      ]
+                                    },
+                                    "user": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "group": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "oneOf": [
+                                    {
+                                      "required": [
+                                        "level"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "user"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "group"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "minItems": 1
+                              }
                             ]
                           },
                           "allow_force_push": {
@@ -2934,11 +3829,58 @@
                           },
                           "create": {
                             "description": "Who may create a matching tag.",
-                            "enum": [
-                              "no one",
-                              "developers",
-                              "maintainers",
-                              "administrators"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no one",
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "level": {
+                                      "enum": [
+                                        "no one",
+                                        "developers",
+                                        "maintainers",
+                                        "administrators"
+                                      ]
+                                    },
+                                    "user": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "group": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "oneOf": [
+                                    {
+                                      "required": [
+                                        "level"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "user"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "group"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "minItems": 1
+                              }
                             ]
                           },
                           "state": {
@@ -3187,6 +4129,216 @@
                           "can_push": {
                             "description": "Write access to the repository. A new key defaults to `false`.",
                             "type": "boolean"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "approval_rules": {
+                  "description": "Merge request approval rules.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name of the rule.",
+                            "type": "string",
+                            "maxLength": 1024,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "required": {
+                            "description": "Approvals needed.",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "users": {
+                            "description": "Usernames of members who may approve.",
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "groups": {
+                            "description": "Full paths of groups who may approve.",
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "branches": {
+                            "description": "Protected branches it applies to; an empty list is every branch.",
+                            "anyOf": [
+                              {
+                                "const": "all protected"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            ]
+                          },
+                          "any": {
+                            "description": "The one rule any eligible user can fulfil; it takes no users or groups.",
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "protected_environments": {
+                  "description": "Protected environments.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name of the environment.",
+                            "type": "string",
+                            "maxLength": 255,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "deploy": {
+                            "description": "Who may deploy. Needed to protect a new environment.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "level": {
+                                  "enum": [
+                                    "developers",
+                                    "maintainers",
+                                    "administrators"
+                                  ]
+                                },
+                                "user": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "group": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "oneOf": [
+                                {
+                                  "required": [
+                                    "level"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "user"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "group"
+                                  ]
+                                }
+                              ]
+                            },
+                            "minItems": 1
+                          },
+                          "approvals": {
+                            "description": "Who approves a deployment, and how many approvals of each.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "level": {
+                                  "enum": [
+                                    "developers",
+                                    "maintainers",
+                                    "administrators"
+                                  ]
+                                },
+                                "user": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "group": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "required": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100
+                                }
+                              },
+                              "oneOf": [
+                                {
+                                  "required": [
+                                    "level"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "user"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "group"
+                                  ]
+                                }
+                              ],
+                              "required": [
+                                "required"
+                              ]
+                            }
                           },
                           "state": {
                             "description": "`absent` removes it. Default `present`.",
@@ -4045,6 +5197,231 @@
                     }
                   }
                 },
+                "push_rules": {
+                  "description": "The push rules settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "deny_delete_tag": {
+                      "description": "Tags cannot be deleted by a push.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "member_check": {
+                      "description": "Commit authors must be users of GitLab.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "prevent_secrets": {
+                      "description": "Refuse files that are likely to hold secrets.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "commit_message": {
+                      "description": "Expression commit messages must match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "commit_message_not": {
+                      "description": "Expression commit messages must not match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "branch_name": {
+                      "description": "Expression branch names must match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author_email": {
+                      "description": "Expression author emails must match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "file_name_not": {
+                      "description": "Expression file names must not match.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max_file_size": {
+                      "description": "Largest file in MB; 0 is no limit.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "committer_check": {
+                      "description": "Committers use a verified email.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "committer_name_check": {
+                      "description": "The author name matches the GitLab account.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reject_unsigned_commits": {
+                      "description": "Refuse unsigned commits.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reject_non_dco_commits": {
+                      "description": "Refuse commits without a sign-off.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "approvals": {
+                  "description": "The approvals settings.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "reset_on_push": {
+                      "description": "A push removes the approvals.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author_approval": {
+                      "description": "Authors may approve.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "committer_approval": {
+                      "description": "Committers may approve.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "overrides_per_merge_request": {
+                      "description": "Approvers can be changed in each merge request.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "require_reauthentication": {
+                      "description": "Approving asks to sign in again.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reset_code_owners": {
+                      "description": "A push removes the approvals of the code owners of what changed. Needs reset_on_push off.",
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
                 "protected_branches": {
                   "description": "Protected branches.",
                   "anyOf": [
@@ -4069,20 +5446,114 @@
                           },
                           "push": {
                             "description": "Who may push. Needed to protect a new branch.",
-                            "enum": [
-                              "no one",
-                              "developers",
-                              "maintainers",
-                              "administrators"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no one",
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "level": {
+                                      "enum": [
+                                        "no one",
+                                        "developers",
+                                        "maintainers",
+                                        "administrators"
+                                      ]
+                                    },
+                                    "user": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "group": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "oneOf": [
+                                    {
+                                      "required": [
+                                        "level"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "user"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "group"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "minItems": 1
+                              }
                             ]
                           },
                           "merge": {
                             "description": "Who may merge. Needed to protect a new branch.",
-                            "enum": [
-                              "no one",
-                              "developers",
-                              "maintainers",
-                              "administrators"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no one",
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "level": {
+                                      "enum": [
+                                        "no one",
+                                        "developers",
+                                        "maintainers",
+                                        "administrators"
+                                      ]
+                                    },
+                                    "user": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "group": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "oneOf": [
+                                    {
+                                      "required": [
+                                        "level"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "user"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "group"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "minItems": 1
+                              }
                             ]
                           },
                           "allow_force_push": {
@@ -4136,11 +5607,58 @@
                           },
                           "create": {
                             "description": "Who may create a matching tag.",
-                            "enum": [
-                              "no one",
-                              "developers",
-                              "maintainers",
-                              "administrators"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no one",
+                                  "developers",
+                                  "maintainers",
+                                  "administrators"
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "level": {
+                                      "enum": [
+                                        "no one",
+                                        "developers",
+                                        "maintainers",
+                                        "administrators"
+                                      ]
+                                    },
+                                    "user": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "group": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "oneOf": [
+                                    {
+                                      "required": [
+                                        "level"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "user"
+                                      ]
+                                    },
+                                    {
+                                      "required": [
+                                        "group"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "minItems": 1
+                              }
                             ]
                           },
                           "state": {
@@ -4389,6 +5907,216 @@
                           "can_push": {
                             "description": "Write access to the repository. A new key defaults to `false`.",
                             "type": "boolean"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "approval_rules": {
+                  "description": "Merge request approval rules.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name of the rule.",
+                            "type": "string",
+                            "maxLength": 1024,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "required": {
+                            "description": "Approvals needed.",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "users": {
+                            "description": "Usernames of members who may approve.",
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "groups": {
+                            "description": "Full paths of groups who may approve.",
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "branches": {
+                            "description": "Protected branches it applies to; an empty list is every branch.",
+                            "anyOf": [
+                              {
+                                "const": "all protected"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            ]
+                          },
+                          "any": {
+                            "description": "The one rule any eligible user can fulfil; it takes no users or groups.",
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "description": "`absent` removes it. Default `present`.",
+                            "enum": [
+                              "present",
+                              "absent"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "protected_environments": {
+                  "description": "Protected environments.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "description": "Name of the environment.",
+                            "type": "string",
+                            "maxLength": 255,
+                            "not": {
+                              "enum": [
+                                ".",
+                                ".."
+                              ]
+                            }
+                          },
+                          "deploy": {
+                            "description": "Who may deploy. Needed to protect a new environment.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "level": {
+                                  "enum": [
+                                    "developers",
+                                    "maintainers",
+                                    "administrators"
+                                  ]
+                                },
+                                "user": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "group": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "oneOf": [
+                                {
+                                  "required": [
+                                    "level"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "user"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "group"
+                                  ]
+                                }
+                              ]
+                            },
+                            "minItems": 1
+                          },
+                          "approvals": {
+                            "description": "Who approves a deployment, and how many approvals of each.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "level": {
+                                  "enum": [
+                                    "developers",
+                                    "maintainers",
+                                    "administrators"
+                                  ]
+                                },
+                                "user": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "group": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "required": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100
+                                }
+                              },
+                              "oneOf": [
+                                {
+                                  "required": [
+                                    "level"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "user"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "group"
+                                  ]
+                                }
+                              ],
+                              "required": [
+                                "required"
+                              ]
+                            }
                           },
                           "state": {
                             "description": "`absent` removes it. Default `present`.",

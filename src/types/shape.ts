@@ -1,3 +1,7 @@
+/** The rules a text can be asked to meet. */
+export type TextFormat =
+  'name' | 'label' | 'color' | 'variable_key' | 'env' | 'url' | 'ssh_key' | 'username' | 'path';
+
 /** One key or value of the policy file, described as data. */
 export type Shape = ValueShape & {
   /** One sentence for the reference tables and the JSON schema. */
@@ -14,13 +18,29 @@ export type ValueShape =
       readonly minLength?: number;
       readonly maxLength?: number;
       /** A further rule the text must meet. */
-      readonly format?: 'name' | 'label' | 'color' | 'variable_key' | 'env' | 'url' | 'ssh_key';
+      readonly format?: TextFormat;
     }
   | { readonly kind: 'boolean' }
   | { readonly kind: 'integer'; readonly minimum: number; readonly maximum: number }
   | { readonly kind: 'choice'; readonly values: readonly string[] }
   /** A list of texts, only those of `values` when it is given. */
-  | { readonly kind: 'texts'; readonly values?: readonly string[] }
+  | {
+      readonly kind: 'texts';
+      readonly values?: readonly string[];
+      /** A further rule each text must meet. */
+      readonly format?: TextFormat;
+    }
+  /** A list of roles, users and groups, and with `single` also one role alone. */
+  | {
+      readonly kind: 'access';
+      readonly levels: readonly string[];
+      readonly single?: boolean;
+      /** Whether each entry says how many approvals it needs. */
+      readonly counted?: boolean;
+      readonly empty?: boolean;
+    }
+  /** `all protected`, or a list of branch names. */
+  | { readonly kind: 'branches' }
   /** Access given to a user or a group: a level, or a level with an expiry date. */
   | { readonly kind: 'grant'; readonly levels: readonly string[] }
   | {
@@ -30,7 +50,7 @@ export type ValueShape =
       /** Keys every entry needs, unless it is `state: absent`. */
       readonly needs: readonly string[];
       /** What identifies an entry, when it is not its `name`. */
-      readonly entries?: 'variable' | 'webhook' | 'deploy_key';
+      readonly entries?: 'variable' | 'webhook' | 'deploy_key' | 'approval_rule';
     }
   | { readonly kind: 'object'; readonly fields: Readonly<Record<string, Shape>> }
   | {

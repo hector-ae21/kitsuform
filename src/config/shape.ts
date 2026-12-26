@@ -251,16 +251,67 @@ export const ALL_GROUP_SETTINGS: readonly Setting[] = Object.entries(GROUP_SETTI
 /** Who may do something to a protected branch or tag. */
 export const LEVEL_NAMES = LEVEL_NAMES_LIST;
 
+/** The roles that can be given access to an environment. */
+const ENVIRONMENT_LEVELS = ['developers', 'maintainers', 'administrators'] as const;
+
+function access(doc: string): Shape {
+  return { kind: 'access', levels: LEVEL_NAMES, single: true, doc };
+}
+
+/** The settings of a project that are maps of their own, outside its attributes. */
+export const PROJECT_MAPS: Readonly<Record<string, Readonly<Record<string, SettingShape>>>> = {
+  push_rules: {
+    deny_delete_tag: flag('deny_delete_tag', 'Tags cannot be deleted by a push.'),
+    member_check: flag('member_check', 'Commit authors must be users of GitLab.'),
+    prevent_secrets: flag('prevent_secrets', 'Refuse files that are likely to hold secrets.'),
+    commit_message: text('commit_message_regex', 'Expression commit messages must match.'),
+    commit_message_not: text(
+      'commit_message_negative_regex',
+      'Expression commit messages must not match.',
+    ),
+    branch_name: text('branch_name_regex', 'Expression branch names must match.'),
+    author_email: text('author_email_regex', 'Expression author emails must match.'),
+    file_name_not: text('file_name_regex', 'Expression file names must not match.'),
+    max_file_size: integer('max_file_size', 'Largest file in MB; 0 is no limit.', 0, 2_147_483_647),
+    committer_check: flag('commit_committer_check', 'Committers use a verified email.'),
+    committer_name_check: flag(
+      'commit_committer_name_check',
+      'The author name matches the GitLab account.',
+    ),
+    reject_unsigned_commits: flag('reject_unsigned_commits', 'Refuse unsigned commits.'),
+    reject_non_dco_commits: flag('reject_non_dco_commits', 'Refuse commits without a sign-off.'),
+  },
+  approvals: {
+    reset_on_push: flag('reset_approvals_on_push', 'A push removes the approvals.'),
+    author_approval: flag('merge_requests_author_approval', 'Authors may approve.'),
+    committer_approval: {
+      ...flag('merge_requests_disable_committers_approval', 'Committers may approve.'),
+      encoding: { on: false, off: true },
+    },
+    overrides_per_merge_request: {
+      ...flag(
+        'disable_overriding_approvers_per_merge_request',
+        'Approvers can be changed in each merge request.',
+      ),
+      encoding: { on: false, off: true },
+    },
+    require_reauthentication: flag(
+      'require_reauthentication_to_approve',
+      'Approving asks to sign in again.',
+    ),
+    reset_code_owners: flag(
+      'selective_code_owner_removals',
+      'A push removes the approvals of the code owners of what changed. Needs reset_on_push off.',
+    ),
+  },
+};
+
 const NAME: Shape = { kind: 'text', format: 'name', doc: 'Name; `*` is a wildcard.' };
 const STATE: Shape = {
   kind: 'choice',
   values: ['present', 'absent'],
   doc: '`absent` removes it. Default `present`.',
 };
-
-function level(doc: string): Shape {
-  return { kind: 'choice', values: LEVEL_NAMES, doc };
-}
 
 /** The lists of a policy layer, by family of resources. */
 export const LISTS = {
@@ -270,8 +321,8 @@ export const LISTS = {
     needs: [],
     fields: {
       name: NAME,
-      push: level('Who may push. Needed to protect a new branch.'),
-      merge: level('Who may merge. Needed to protect a new branch.'),
+      push: access('Who may push. Needed to protect a new branch.'),
+      merge: access('Who may merge. Needed to protect a new branch.'),
       allow_force_push: {
         kind: 'boolean',
         doc: 'Force push. A new protection defaults to `false`.',
@@ -284,7 +335,7 @@ export const LISTS = {
     kind: 'list',
     doc: 'Protected tags.',
     needs: ['create'],
-    fields: { name: NAME, create: level('Who may create a matching tag.'), state: STATE },
+    fields: { name: NAME, create: access('Who may create a matching tag.'), state: STATE },
   },
   labels: {
     kind: 'list',
@@ -378,6 +429,48 @@ export const LISTS = {
       state: STATE,
     },
   },
+  approval_rules: {
+    kind: 'list',
+    doc: 'Merge request approval rules.',
+    needs: [],
+    entries: 'approval_rule',
+    fields: {
+      name: { kind: 'text', format: 'name', maxLength: 1024, doc: 'Name of the rule.' },
+      required: { kind: 'integer', minimum: 0, maximum: 100, doc: 'Approvals needed.' },
+      users: { kind: 'texts', format: 'username', doc: 'Usernames of members who may approve.' },
+      groups: { kind: 'texts', format: 'path', doc: 'Full paths of groups who may approve.' },
+      branches: {
+        kind: 'branches',
+        doc: 'Protected branches it applies to; an empty list is every branch.',
+      },
+      any: {
+        kind: 'boolean',
+        doc: 'The one rule any eligible user can fulfil; it takes no users or groups.',
+      },
+      state: STATE,
+    },
+  },
+  protected_environments: {
+    kind: 'list',
+    doc: 'Protected environments.',
+    needs: [],
+    fields: {
+      name: { kind: 'text', format: 'name', maxLength: 255, doc: 'Name of the environment.' },
+      deploy: {
+        kind: 'access',
+        levels: ENVIRONMENT_LEVELS,
+        doc: 'Who may deploy. Needed to protect a new environment.',
+      },
+      approvals: {
+        kind: 'access',
+        levels: ENVIRONMENT_LEVELS,
+        counted: true,
+        empty: true,
+        doc: 'Who approves a deployment, and how many approvals of each.',
+      },
+      state: STATE,
+    },
+  },
 } as const satisfies Readonly<Record<string, Shape>>;
 
 const GRANT: Shape = {
@@ -433,11 +526,11 @@ const GROUP_POLICY_FIELDS: Readonly<Record<string, Shape>> = {
 /** The sections and lists of a project layer. Settings and lists accept `null`. */
 const POLICY_FIELDS: Readonly<Record<string, Shape>> = Object.fromEntries([
   ...Object.entries(ACCESS_FIELDS),
-  ...Object.entries(SETTINGS).map(([section, fields]): [string, Shape] => [
+  ...Object.entries({ ...SETTINGS, ...PROJECT_MAPS }).map(([section, fields]): [string, Shape] => [
     section,
     {
       kind: 'object',
-      doc: `The ${section} settings.`,
+      doc: `The ${section.replaceAll('_', ' ')} settings.`,
       fields: Object.fromEntries(
         Object.entries(fields).map(([name, shape]) => [name, { ...shape, nullable: true }]),
       ),

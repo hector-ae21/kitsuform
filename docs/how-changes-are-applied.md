@@ -40,9 +40,15 @@ In each project:
 8. Webhooks.
 9. Members.
 10. Shared groups.
-11. Write access taken from deploy keys, and keys that are removed.
-12. A wider visibility, only when everything else in the project was applied. Otherwise it is
+11. Push rules.
+12. Approval settings.
+13. Approval rules.
+14. Protected environments.
+15. Write access taken from deploy keys, and keys that are removed.
+16. A wider visibility, only when everything else in the project was applied. Otherwise it is
    reported as `blocked.prerequisite`.
+
+An approval rule that names a branch which the same run protects waits for it.
 
 Among protected branches, and among protected tags, rules are created and updated first. A rule
 is removed only when every other change of that family in the project was applied and read back;

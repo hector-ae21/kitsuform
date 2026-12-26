@@ -1,7 +1,7 @@
 import type { ResolvedPolicy } from './config.js';
 import type { Writer } from './gitlab-write.js';
 import type { Instance, Reader } from './gitlab.js';
-import type { Blocked, Change, Failure, TargetKind } from './report.js';
+import type { Blocked, BlockedCode, Change, Failure, TargetKind } from './report.js';
 
 /** The group or project an adapter works on. */
 export interface Resource {
@@ -76,6 +76,31 @@ export interface AdapterPlan<Data = unknown> {
   readonly ignored?: readonly number[];
   /** Secrets that were not compared because their environment variable is absent. */
   readonly notCompared?: number;
+}
+
+/** A user or group a policy names, or GitLab holds. */
+export interface Person {
+  readonly id: number;
+  /** Username, or full path of the group. */
+  readonly name: string;
+}
+
+/** The users and groups of one project that a family deals with. */
+export interface People {
+  /** By lowercase username, those that exist. */
+  readonly users: ReadonlyMap<string, Person>;
+  /** By lowercase full path, those that exist. */
+  readonly groups: ReadonlyMap<string, Person>;
+  readonly userNames: ReadonlyMap<number, string>;
+  readonly groupNames: ReadonlyMap<number, string>;
+  /** The level of each user that is a member of the project, directly or from above. */
+  readonly members: ReadonlyMap<number, number>;
+}
+
+/** Why something a policy asks for cannot be applied. */
+export interface Refusal {
+  readonly code: BlockedCode;
+  readonly reason: string;
 }
 
 /** Why a change was not made. */

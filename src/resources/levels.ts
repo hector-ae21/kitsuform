@@ -13,33 +13,86 @@ export const LEVELS: Readonly<Record<Level, number>> = {
 /** From the fewest who may to the most. */
 const WIDTH = [0, 60, 40, 30];
 
+/** One access level entry as GitLab holds it, with what removes it. */
+export interface SideEntry {
+  readonly id: number;
+  readonly kind: 'level' | 'user' | 'group' | 'key';
+  /** The role level, or the id of the user, group or deploy key. */
+  readonly value: number;
+}
+
 /** Who may do one thing on a rule. */
 export interface Side {
   /** Role levels, `0` being no one. */
   readonly roles: readonly number[];
   /** Ids of deploy keys. */
   readonly keys: readonly number[];
-  /** Whether it holds users, groups, member roles or entries of an unknown kind. */
+  readonly users: readonly number[];
+  readonly groups: readonly number[];
+  /** Whether it holds member roles, what the token cannot see or entries of an unknown kind. */
   readonly other: boolean;
+  /** The entries read from GitLab. */
+  readonly entries?: readonly SideEntry[];
+}
+
+/** What GitLab writes in place of a group or deploy key the token cannot see. */
+const UNSEEN = ['Group', 'Deploy key'];
+
+function entryOf(entry: Record<string, unknown>): Omit<SideEntry, 'id'> | undefined {
+  const { user_id, group_id, member_role_id, deploy_key_id, access_level } = entry;
+  if (member_role_id) return undefined;
+  if (typeof user_id === 'number') return { kind: 'user', value: user_id };
+  if (typeof group_id === 'number') return { kind: 'group', value: group_id };
+  if (typeof deploy_key_id === 'number') return { kind: 'key', value: deploy_key_id };
+  if (UNSEEN.includes(String(entry['access_level_description']))) return undefined;
+  return typeof access_level === 'number' ? { kind: 'level', value: access_level } : undefined;
 }
 
 /** Sort the access level entries GitLab returns. */
-export function sideOf(entries: unknown): Side {
-  const roles: number[] = [];
-  const keys: number[] = [];
-  let other = !Array.isArray(entries);
-  for (const entry of Array.isArray(entries) ? entries : []) {
-    const { user_id, group_id, member_role_id, deploy_key_id, access_level } = entry as Record<
-      string,
-      unknown
-    >;
-    if (user_id || group_id || member_role_id) other = true;
-    else if (typeof deploy_key_id === 'number') keys.push(deploy_key_id);
-    else if (typeof access_level === 'number') roles.push(access_level);
+export function sideOf(held: unknown): Side {
+  const entries: SideEntry[] = [];
+  let other = !Array.isArray(held);
+  for (const item of Array.isArray(held) ? held : []) {
+    const found = entryOf(item as Record<string, unknown>);
+    if (found) entries.push({ id: Number((item as { id?: unknown }).id), ...found });
     else other = true;
   }
-  return { roles, keys, other };
+  const of = (kind: SideEntry['kind']) =>
+    entries.filter((entry) => entry.kind === kind).map((entry) => entry.value);
+  return {
+    roles: of('level'),
+    keys: of('key'),
+    users: of('user'),
+    groups: of('group'),
+    other,
+    entries,
+  };
 }
+
+/** A side that holds these role levels and nothing else. */
+export function rolesOnly(roles: readonly number[]): Side {
+  return { roles, keys: [], users: [], groups: [], other: false };
+}
+
+/** Whether a side holds users or groups. */
+export const hasPeople = ({ users, groups }: Side): boolean => users.length + groups.length > 0;
+
+const sameSet = (left: readonly number[], right: readonly number[]): boolean =>
+  left.length === right.length && left.every((item) => right.includes(item));
+
+/** Whether two sides let the same roles, keys, users and groups through. */
+export const sameSide = (left: Side, right: Side): boolean =>
+  sameSet(allowing(left.roles), allowing(right.roles)) &&
+  sameSet(left.keys, right.keys) &&
+  sameSet(left.users, right.users) &&
+  sameSet(left.groups, right.groups);
+
+/** Whether a side lets through a role, user, group or key that another did not. */
+export const widened = (before: Side, after: Side): boolean =>
+  width(after.roles) > width(before.roles) ||
+  (['keys', 'users', 'groups'] as const).some((kind) =>
+    after[kind].some((id) => !before[kind].includes(id)),
+  );
 
 /** The levels that allow somebody. */
 export function allowing(roles: readonly number[]): number[] {

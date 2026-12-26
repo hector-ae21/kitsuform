@@ -16,6 +16,7 @@ import type {
 } from '../types/index.js';
 import { tokenLine } from './credential-scan.js';
 import { mergeByShape } from './merge.js';
+import { resolvePolicy } from './resolve.js';
 import { ACCESS_FIELDS, FILE_SHAPE, PROJECT_FIELDS } from './shape.js';
 import { isMapping, validate } from './validate.js';
 import { readYaml } from './yaml.js';
@@ -254,6 +255,18 @@ function crossProblems(
       problems.push(
         `${at(['groups', group.path, 'projects', project.path, 'type'])}: the type ${quote(project.type)} of ${quote(project.path)} is not defined. Types of the group: ${known}`,
       );
+    }
+  }
+  for (const group of groups) {
+    /** A path no project has stands for those the file does not name. */
+    for (const path of ['', ...[...group.projects.values()].map((project) => project.path)]) {
+      const { settings, origins, type } = resolvePolicy(group, path);
+      if (type !== undefined && !group.types.has(type)) continue;
+      const both = ['approvals.reset_on_push', 'approvals.reset_code_owners'];
+      if (!both.every((key) => settings.get(key) === true)) continue;
+      const where = at(['groups', group.path, ...(origins.get(both[1]!) ?? [])]);
+      const message = `${where}: "approvals.reset_code_owners" needs "approvals.reset_on_push" to be false`;
+      if (!problems.includes(message)) problems.push(message);
     }
   }
   return problems;
