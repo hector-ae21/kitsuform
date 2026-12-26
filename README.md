@@ -113,6 +113,10 @@ The documentation is published at <https://hector-ae21.github.io/kitsuform-docs/
 
 Kitsuform is an independent project. It is not affiliated with or endorsed by GitLab.
 
+## Support
+
+If this project is useful to you, you can support its maintenance on [Ko-fi](https://ko-fi.com/hectorae21).
+
 ## License
 
 [MIT](LICENSE)
