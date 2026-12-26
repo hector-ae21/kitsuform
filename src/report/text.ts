@@ -50,7 +50,7 @@ function coverage(result: Coverage): string[] {
     ),
     ...section(
       'Skipped:',
-      result.skipped.map((entry) => `${printable(entry.project)}: ${entry.reason}`),
+      result.skipped.map((entry) => `${printable(entry.path)}: ${entry.reason}`),
     ),
   ];
 }
@@ -65,8 +65,8 @@ function changeLine({ key, from, to, risk, note }: Change): string {
   return `${printable(key)}: ${shown(from)} -> ${shown(to)}${mark}${also}`;
 }
 
-const bots = ({ ignored }: { ignored: number }): string[] =>
-  ignored === 0 ? [] : [`  ${ignored} bot members ignored.`];
+const bots = ({ ignoredBots }: { ignoredBots: number }): string[] =>
+  ignoredBots === 0 ? [] : [`  ${ignoredBots} bot members ignored.`];
 
 function planLines(result: PlanResult): string[] {
   const entries = [
@@ -112,8 +112,8 @@ function auditLines(result: AuditResult): string[] {
   return [
     ...byTarget(
       result.findings.map((finding) => ({
-        heading: printable(finding.project),
-        line: `${finding.rule}: ${printable(finding.message)}`,
+        heading: printable(finding.path),
+        line: `${finding.code}: ${printable(finding.message)}`,
       })),
     ),
     ...coverage(result),

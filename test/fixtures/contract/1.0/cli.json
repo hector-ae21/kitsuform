@@ -1,0 +1,148 @@
+{
+  "commands": {
+    "plan": [
+      "config",
+      "host",
+      "group",
+      "project",
+      "type",
+      "concurrency",
+      "format",
+      "rotate-secrets",
+      "allow-missing-values",
+      "out",
+      "expires-in"
+    ],
+    "apply": [
+      "config",
+      "host",
+      "group",
+      "project",
+      "type",
+      "concurrency",
+      "format",
+      "rotate-secrets",
+      "plan",
+      "yes",
+      "allow-destructive"
+    ],
+    "audit": ["config", "host", "group", "project", "type", "concurrency", "format"],
+    "config validate": ["config", "format"],
+    "inspect config": ["config", "group", "project", "format"],
+    "init": ["host", "group", "out", "concurrency"],
+    "inspect instance": ["host", "format"]
+  },
+  "options": {
+    "config": {
+      "value": "<file>"
+    },
+    "host": {
+      "value": "<url>"
+    },
+    "group": {
+      "value": "<path>"
+    },
+    "project": {
+      "value": "<path>"
+    },
+    "type": {
+      "value": "<name>"
+    },
+    "concurrency": {
+      "value": "<n>"
+    },
+    "format": {
+      "value": "text|json"
+    },
+    "out": {
+      "value": "<file>"
+    },
+    "expires-in": {
+      "value": "<minutes>"
+    },
+    "plan": {
+      "value": "<file>"
+    },
+    "yes": {},
+    "allow-destructive": {},
+    "allow-missing-values": {},
+    "rotate-secrets": {},
+    "help": {
+      "short": "-h"
+    },
+    "version": {
+      "short": "-v"
+    }
+  },
+  "defaults": {
+    "config": "kitsuform.yml",
+    "format": "text",
+    "concurrency": 4,
+    "expires-in": 60
+  },
+  "limits": {
+    "concurrency": 16,
+    "expires-in": 10080
+  },
+  "environment": ["KITSUFORM_TOKEN", "GITLAB_TOKEN", "KITSUFORM_HOST", "CI_SERVER_URL"],
+  "scopes": ["read_api", "api"],
+  "invocations": [
+    ["plan"],
+    [
+      "plan",
+      "--config",
+      "f",
+      "--host",
+      "https://h",
+      "--group",
+      "a",
+      "--group",
+      "b",
+      "--project",
+      "p",
+      "--type",
+      "t",
+      "--concurrency",
+      "16"
+    ],
+    ["plan", "--format", "json", "--rotate-secrets", "--allow-missing-values"],
+    ["plan", "--out", "f", "--expires-in", "10080"],
+    [
+      "apply",
+      "--config",
+      "f",
+      "--yes",
+      "--allow-destructive",
+      "--rotate-secrets",
+      "--group",
+      "a",
+      "--format",
+      "text"
+    ],
+    ["apply", "--plan", "f", "--yes"],
+    [
+      "audit",
+      "--config",
+      "f",
+      "--group",
+      "a",
+      "--project",
+      "p",
+      "--type",
+      "t",
+      "--format",
+      "json",
+      "--concurrency",
+      "1"
+    ],
+    ["config", "validate", "--config", "f", "--format", "json"],
+    ["inspect", "config", "--group", "a", "--format", "json"],
+    ["inspect", "config", "--project", "a/b", "--config", "f"],
+    ["inspect", "instance", "--host", "https://h", "--format", "json"],
+    ["init", "--group", "a", "--out", "f", "--host", "https://h", "--concurrency", "2"],
+    ["--help"],
+    ["-h"],
+    ["--version"],
+    ["-v"]
+  ]
+}

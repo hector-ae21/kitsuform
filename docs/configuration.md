@@ -121,6 +121,13 @@ Only labels of the project are managed. One that a group above already has is re
 blocked: change it in the group. `renamed_from` renames a label, keeping it on its issues and
 merge requests. Colors are compared after turning names and short forms into `#rrggbb`.
 
+## Variables, webhooks and deploy keys
+
+The lists `variables`, `webhooks` and `deploy_keys` are explained in
+[variables, webhooks and deploy keys](secrets.md). A later layer replaces each list whole, as
+with the other lists. `variables` and `webhooks` may also be written on a group and its
+subgroups.
+
 ## Errors
 
 Unknown keys, wrong values, duplicate keys, undefined types and anything that looks like a
@@ -136,13 +143,6 @@ use the YAML language server can read it from a first line such as:
 ```
 
 ## Keys
-
-## Variables, webhooks and deploy keys
-
-The lists `variables`, `webhooks` and `deploy_keys` are explained in
-[variables, webhooks and deploy keys](secrets.md). A later layer replaces each list whole, as
-with the other lists. `variables` and `webhooks` may also be written on a group and its
-subgroups.
 
 <!-- keys:start -->
 
@@ -196,7 +196,7 @@ subgroups.
 | `description` | `description` | text, at most 500 characters | Description of the group. |
 | `visibility` | `visibility` | `private`, `internal`, `public` | Who can see the group. |
 | `request_access` | `request_access_enabled` | `true`, `false` | Users can request access. |
-| `project_creation` | `project_creation_level` | `noone`, `owner`, `maintainer`, `developer`, `administrator` | Who can create projects. |
+| `project_creation` | `project_creation_level` | `no one`, `owner`, `maintainer`, `developer`, `administrator` | Who can create projects. |
 | `subgroup_creation` | `subgroup_creation_level` | `owner`, `maintainer` | Who can create subgroups. |
 | `two_factor.required` | `require_two_factor_authentication` | `true`, `false` | Members must use two-factor. |
 | `two_factor.grace_period` | `two_factor_grace_period` | 0 to 100000 | Hours before two-factor is enforced. |

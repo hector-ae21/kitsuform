@@ -6,12 +6,12 @@ import { failureOf, projectFailureOf, worstExit } from '../exit.js';
 import { discoverProjects } from '../gitlab/discover.js';
 import { quote } from '../report/format.js';
 import type {
-  Config,
   Coverage,
   ExitCode,
   Group,
   GroupConfig,
   GroupOutcome,
+  LoadedConfig,
   ProjectRef,
   ProjectTarget,
   Reader,
@@ -22,7 +22,7 @@ import type {
 } from '../types/index.js';
 
 /** The declared groups a run is about, with the selectors checked against the file. */
-export function selectGroups(config: Config, selectors: Selectors): readonly GroupConfig[] {
+export function selectGroups(config: LoadedConfig, selectors: Selectors): readonly GroupConfig[] {
   const wanted = (selectors.groups ?? []).map((path) => ({ path, lower: path.toLowerCase() }));
   for (const { path, lower } of wanted) {
     if (config.groups.some((group) => group.path.toLowerCase() === lower)) continue;
@@ -120,7 +120,7 @@ async function walkGroup<Item>(
       continue;
     }
     const reason = skipReason(project, policy.manage);
-    if (reason) skipped.push({ project: project.fullPath, reason });
+    if (reason) skipped.push({ path: project.fullPath, reason });
     else targets.push({ group: group.path, kind: 'project', resource: project, policy });
   }
 
@@ -159,7 +159,7 @@ async function walkGroup<Item>(
  */
 export async function walkGroups<Item, Result>(
   reader: Reader,
-  config: Config,
+  config: LoadedConfig,
   selectors: Selectors,
   prepare: (
     group: GroupConfig,

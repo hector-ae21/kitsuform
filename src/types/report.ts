@@ -98,7 +98,7 @@ export type SkipReason = 'archived' | 'pending-deletion' | 'unmanaged';
 
 /** A project that was left alone. */
 export interface Skipped {
-  readonly project: string;
+  readonly path: string;
   readonly reason: SkipReason;
 }
 
@@ -117,19 +117,22 @@ export interface PlanResult extends Coverage {
   readonly changes: readonly Change[];
   readonly blocked: readonly Blocked[];
   /** Bot members, which are never touched. */
-  readonly ignored: number;
+  readonly ignoredBots: number;
 }
 
 /** What was done to one group. */
 export interface ApplyResult extends Coverage {
-  readonly ignored: number;
+  /** Bot members, which are never touched. */
+  readonly ignoredBots: number;
   readonly outcomes: readonly Outcome[];
 }
 
 /** One audit rule a project does not meet. */
 export interface Finding {
-  readonly project: string;
-  readonly rule: 'require_description' | 'require_topics' | 'require_type' | 'max_topics';
+  /** Full path of the project. */
+  readonly path: string;
+  /** The audit rule. */
+  readonly code: 'require_description' | 'require_topics' | 'require_type' | 'max_topics';
   readonly message: string;
 }
 
@@ -173,6 +176,12 @@ export interface GroupOutcome<Result = PlanResult | ApplyResult | AuditResult | 
   readonly error?: Failure;
 }
 
+/** Something the person running it should know, which does not change the exit code. */
+export interface Warning {
+  readonly code: string;
+  readonly message: string;
+}
+
 /** What a command returns. Commands never print. */
 export interface CommandResult {
   readonly host: string | null;
@@ -183,7 +192,8 @@ export interface CommandResult {
   /** A document to print as it is, such as the file `init` writes. */
   readonly text?: string;
   readonly error?: Failure;
-  /** Warnings for standard error. */
+  readonly warnings: readonly Warning[];
+  /** What else to say on standard error. */
   readonly notes: readonly string[];
 }
 

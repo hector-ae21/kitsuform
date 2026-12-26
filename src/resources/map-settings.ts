@@ -20,7 +20,7 @@ import type {
   Writer,
 } from '../types/index.js';
 import { blockedOf, changeOf } from './change.js';
-import { unlessUnoffered, unofferedReason } from './premium.js';
+import { isUnlicensed, unlessUnoffered, unofferedReason } from './premium.js';
 import { observe, sameValue } from './settings/compare.js';
 import { attempt } from './write.js';
 
@@ -122,7 +122,7 @@ export function mapAdapter(definition: MapFamily): ResourceAdapter<MapState, Map
       const declared = declaredOf(family, target.policy.settings);
       if (declared.length === 0) return { planned, blocked };
       const asked = Object.fromEntries(declared.map(({ name, desired }) => [name, desired]));
-      if (attributes === undefined) {
+      if (attributes === undefined || isUnlicensed(instance)) {
         const reason = unofferedReason(noun, instance);
         blocked.push(blockedOf(target, family, asked, 'unavailable.setting', reason));
         return { planned, blocked };

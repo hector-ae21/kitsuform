@@ -11,6 +11,31 @@ everything it does not name. A key left out of an entry is not managed.
 ## CI/CD variables
 
 For a group, a declared subgroup, and the projects through `defaults`, `types` and `projects`.
+An environment scope on a variable of a group needs GitLab Premium on Enterprise Edition: without
+it GitLab gives the variable to every environment, so creating one is `unavailable.setting`. The
+same applies where the edition of GitLab cannot be read.
+
+From GitLab 19.6 the instance says its plan, and `free`, which is no license, blocks the entry.
+Where it names no plan, as before 19.6 and on GitLab.com, the entry is blocked when GitLab refuses
+the webhooks of the group. GitLab can answer for those without a license, so that is only a hint.
+Unless GitLab says it is Community Edition, a new variable of a group with an `environment` is
+therefore also made in two steps: it is created with a random placeholder, and
+the value is sent only when GitLab shows the scope that was asked for.
+
+- With a wider scope the placeholder is deleted and the change fails. The value was never sent.
+- If the creation gets no readable answer, the value is not sent either. Kitsuform looks for the
+  key at the scope and at `*`, deletes what it can tell is the placeholder, and names the rest
+  for you to remove.
+- If the value cannot be written, the placeholder is deleted, so the next run creates the
+  variable again. If it cannot be deleted either, remove it, or run with `--rotate-secrets`.
+- A placeholder is not deleted when the group also holds the key under another scope, or when
+  that cannot be read, so that no other variable is deleted in its place. The run names it.
+
+Kitsuform 0.4.0 and 0.5.0 did create them there, and GitLab stored them with scope `*`, although
+the run reported the change as failed. In each group whose policy gives a variable an
+`environment`, look under **Settings > CI/CD > Variables** for that key with the environment
+`All (default)`. Remove it unless every environment is meant to have it, and rotate the value if
+jobs that should not have seen it could run.
 
 ```yaml
 variables:
@@ -47,6 +72,8 @@ An entry is the variable with that `key` and that `environment` scope (`*` when 
 
 `hidden: true` creates a variable whose value GitLab never gives back. It is masked too.
 
+- On GitLab older than 18.0.0, or of a version that cannot be read, creating one is
+  `unavailable.setting`: it could be stored unmasked.
 - GitLab decides this only at creation. To change it, remove the variable in one run and declare
   it again in another. An entry that asks for it on an existing variable is `conflict.hidden`.
 - Its value cannot be compared, so it is written when the variable is created, or with
@@ -77,6 +104,10 @@ turned off.
   when the webhook is created, when it has none, or with `--rotate-secrets`. Writing over one is
   `destructive`, and the first one of an existing webhook is `sensitive`. When GitLab does not
   say whether there is one, it is only written with `--rotate-secrets`, as `destructive`.
+  GitLab before 19.0 does not say, so a token removed by hand is not noticed there.
+- **Events an older GitLab lacks.** `milestones` needs GitLab 18.2 for a project and 18.3 for a
+  group. Before that, a webhook that asks for it is `unavailable.setting` and nothing of it is
+  written.
 - A webhook address that is itself a secret has to be written in the policy. There is no other
   way yet, so do not manage such a webhook with Kitsuform.
 - A new webhook is `sensitive`, because it sends data out. So is a change that adds events,

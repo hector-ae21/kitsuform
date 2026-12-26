@@ -5,10 +5,10 @@ import { projectFailureOf, worstExit } from '../exit.js';
 import { createAdapters } from '../resources/registry.js';
 import type {
   BuiltPlan,
-  Config,
   ExitCode,
   GroupOutcome,
   Instance,
+  LoadedConfig,
   PlanResult,
   Reader,
   ResourceAdapter,
@@ -17,6 +17,7 @@ import type {
   Target,
   TargetError,
   TargetPlan,
+  Warning,
 } from '../types/index.js';
 import { readTree } from './tree.js';
 import type { Tree } from './tree.js';
@@ -32,23 +33,23 @@ async function planTarget(
 ): Promise<TargetPlan> {
   const parts = [];
   const blocked = [];
-  const ignored = [];
-  const notes = [];
+  const ignoredBots = [];
+  const warnings = [];
   let notCompared = 0;
   for (const adapter of adapters) {
     const state = await adapter.read(reader, target);
     const found = adapter.plan(target, state, instance);
     blocked.push(...found.blocked);
-    ignored.push(...(found.ignored ?? []));
+    ignoredBots.push(...(found.ignoredBots ?? []));
     notCompared += found.notCompared ?? 0;
-    notes.push(...(found.notes ?? []));
+    warnings.push(...(found.warnings ?? []));
     /** A change of visibility may have to wait for the one above or below it. */
     const planned = found.planned.map((item) =>
       needs.length > 0 && (item.phase !== undefined || item.last) ? { ...item, needs } : item,
     );
     parts.push({ adapter, planned });
   }
-  return { target, parts, blocked, ignored, notCompared, notes };
+  return { target, parts, blocked, ignoredBots, notCompared, warnings };
 }
 
 const exitOf = ({ parts, blocked }: TargetPlan): ExitCode => {
@@ -66,7 +67,7 @@ interface Planned {
 /** Compare every selected group and project with the policy. Only reads. */
 export async function buildPlan(
   session: Session,
-  config: Config,
+  config: LoadedConfig,
   selectors: Selectors,
 ): Promise<BuiltPlan> {
   const { reader, instance, token } = session;
@@ -74,6 +75,7 @@ export async function buildPlan(
     env: session.env,
     rotate: selectors.rotateSecrets === true,
     allowMissing: selectors.allowMissingValues === true,
+    tier: instance.tier,
   };
   const short = new Set<string>();
   /** What a target reads is hidden before GitLab is asked anything about it. */
@@ -138,7 +140,7 @@ export async function buildPlan(
         skipped,
         scanned,
         excluded,
-        ignored: new Set(all.flatMap((plan) => plan.ignored)).size,
+        ignoredBots: new Set(all.flatMap((plan) => plan.ignoredBots)).size,
       };
     },
   );
@@ -154,15 +156,24 @@ export async function buildPlan(
   }));
   const targets = [...built.values()].flatMap((group) => [...group.groups, ...group.projects]);
   const notCompared = targets.reduce((total, plan) => total + plan.notCompared, 0);
-  const notes = [
-    ...new Set(targets.flatMap((plan) => plan.notes)),
+  const found = targets.flatMap((plan) => plan.warnings);
+  const warnings: Warning[] = [
+    ...new Map(found.map((warning) => [warning.message, warning])).values(),
     ...(notCompared > 0
-      ? [`${notCompared} value(s) were not compared: their environment variables are absent.`]
+      ? [
+          {
+            code: 'missing.not-compared',
+            message: `${notCompared} value(s) were not compared: their environment variables are absent.`,
+          },
+        ]
       : []),
     ...[...short].map((name) => {
       const which = name === 'not shown' ? 'an environment variable' : `"${name}"`;
-      return `The value of ${which} is shorter than 8 characters, too short to be hidden safely.`;
+      return {
+        code: 'secret.too-short',
+        message: `The value of ${which} is shorter than 8 characters, too short to be hidden safely.`,
+      };
     }),
   ];
-  return { session, config, selectors, groups, notes };
+  return { session, config, selectors, groups, warnings };
 }

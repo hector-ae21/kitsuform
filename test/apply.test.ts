@@ -273,7 +273,7 @@ test('without a yes nothing is written', async () => {
     const { fake } = await world();
     const result = await apply(fake, file, [], ask ? { ask } : {});
     assert.equal(result.code, 1);
-    assert.deepEqual(endings(result.outcomes), ['merge.method blocked declined']);
+    assert.deepEqual(endings(result.outcomes), ['merge.method blocked blocked.declined']);
     assert.equal(writes(fake).length, 0);
   }
   const { fake } = await world();

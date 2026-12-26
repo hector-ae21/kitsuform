@@ -8,7 +8,7 @@
  * those checks are left out. Variables, webhooks and deploy keys are checked in a
  * third group. A host that is not
  * on the loopback also needs `--confirm <group path>`, the existing group under
- * which the test group is created. Exits 1 when a check fails.
+ * which the test group is created. Exits 1 when a check fails or a part stops.
  */
 
 import { spawn } from 'node:child_process';
@@ -20,6 +20,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { main } from '../dist/cli.js';
 import { ALL_SETTINGS } from '../dist/config/shape.js';
+import { resolveAddress } from '../dist/gitlab/address.js';
+import { createClient, createWriter } from '../dist/gitlab/client.js';
+import { olderThan } from '../dist/gitlab/instance.js';
+import { KEYS_AT_CREATION } from '../dist/resources/protected-branches/adapter.js';
+import { createWithProvenScope } from '../dist/resources/variables/scoped-create.js';
 
 const DEPLOY_KEY = 'live deploy';
 const bin = fileURLToPath(new URL('../bin/kitsuform.js', import.meta.url));
@@ -102,25 +107,30 @@ if (!loopback && !confirmed) {
 
 let failures = 0;
 let checks = 0;
+let leftOut = 0;
+
+/**
+ * The checks each part makes when it runs to its end, with a token of an
+ * administrator, on the loopback. A part adjusts its number for what it finds.
+ */
+const planned = { projects: 30, groups: 19, secrets: 14 };
 
 const directory = mkdtempSync(join(tmpdir(), 'kitsuform-live-'));
 const name = `kitsuform-live-${randomBytes(4).toString('hex')}`;
 const groups = [];
 const users = [];
 try {
-  /** The runs share nothing but the instance, so neither can hide a failure of the other. */
-  await Promise.all([
-    attempt('projects', async () => test(await createGroup(name))),
-    attempt('groups', async () => testGroups(await createGroup(`${name}-g`))),
-    attempt('secrets', async () => testSecrets(await createGroup(`${name}-s`))),
-  ]);
+  /** One after another: a new instance can fail to create several groups at once. */
+  await attempt('projects', async () => test(await createGroup(name)));
+  await attempt('groups', async () => testGroups(await createGroup(`${name}-g`)));
+  await attempt('secrets', async () => testSecrets(await createGroup(`${name}-s`)));
 } finally {
   rmSync(directory, { recursive: true, force: true });
   for (const group of groups.reverse()) await removeGroup(group);
   for (const user of users) await removeUser(user);
 }
-console.log(`${checks} checks, ${failures} failed.`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(`${checks} checks, ${failures} failed, ${leftOut} left out.`);
+process.exitCode = failures === 0 ? 0 : 1;
 
 function stop(message) {
   console.error(message);
@@ -132,12 +142,22 @@ function clean(text) {
 }
 
 async function attempt(what, run) {
+  const before = checks;
   try {
     await run();
   } catch (error) {
     failures += 1;
-    console.error(`The ${what} run stopped: ${clean(String(error?.stack ?? error))}`);
+    const missed = Math.max(0, planned[what] - (checks - before));
+    leftOut += missed;
+    console.error(`STOPPED: the ${what} run, so ${missed} of its checks were left out.`);
+    console.error(clean(String(error?.stack ?? error)));
+    return;
   }
+  if (checks - before === planned[what]) return;
+  failures += 1;
+  console.error(
+    `FAIL  the ${what} run made ${checks - before} checks and expects ${planned[what]}.`,
+  );
 }
 
 function check(what, holds, detail) {
@@ -383,6 +403,107 @@ async function changedWhileAsking(project, path, updated) {
   check('the changed tag rule is left as it was', tag.create_access_levels[0].access_level === 0);
 }
 
+/** Whether this GitLab gives a group variable with a scope to every environment. */
+async function dropsScope(groupId) {
+  const base = `/groups/${groupId}/variables`;
+  const made = await api('POST', base, {
+    key: 'PROBE',
+    value: randomBytes(12).toString('hex'),
+    environment_scope: 'probe/*',
+  });
+  const filter = encodeURIComponent(made.environment_scope);
+  await api('DELETE', `${base}/PROBE?filter[environment_scope]=${filter}`);
+  return made.environment_scope !== 'probe/*';
+}
+
+/**
+ * Where the scope is dropped, the write that proves it has to leave nothing and
+ * never send the value. It is called directly, since the plan may block it first.
+ */
+async function placeholderWrite(groupId) {
+  const connection = { address: resolveAddress(host, process.env), token, secrets: [] };
+  const reader = createClient(connection);
+  const writer = createWriter(connection);
+  const sent = [];
+  const recorded = {
+    ...writer,
+    post: (path, body) => {
+      sent.push(body);
+      return writer.post(path, body);
+    },
+    put: (path, body) => {
+      sent.push(body);
+      return writer.put(path, body);
+    },
+  };
+  const base = `/groups/${groupId}/variables`;
+  const failure = await createWithProvenScope(
+    { reader, writer: recorded },
+    { base, key: 'DIRECT', environment: 'review/*', body: {}, value: secrets.LIVE_MASKED },
+  );
+  check(
+    'the placeholder write fails and never sends the value',
+    failure?.code === 'verify.mismatch' && !JSON.stringify(sent).includes(secrets.LIVE_MASKED),
+    failure?.message,
+  );
+  const held = await api('GET', base);
+  check(
+    'the placeholder write leaves nothing',
+    held.every((variable) => variable.key !== 'DIRECT'),
+  );
+}
+
+/**
+ * What this GitLab would accept and then ignore has to be blocked before any
+ * write, where it says enough to know. It is checked here, and then left out or
+ * made by hand, so that the checks that follow can run.
+ */
+async function withinReach(groupId, projectId, path, declared, file) {
+  const { version, enterprise, plan } = await api('GET', '/metadata');
+  const oldKeys = !enterprise && olderThan(version, KEYS_AT_CREATION);
+  const drops = await dropsScope(groupId);
+  /** An instance that names no plan is only known to lack it when it refuses the hooks. */
+  const foreseen =
+    drops &&
+    (plan
+      ? plan === 'free'
+      : await api('GET', `/groups/${groupId}/hooks`).then(
+          () => false,
+          () => true,
+        ));
+  if (oldKeys || foreseen) {
+    planned.secrets += 1;
+    const expected = [
+      ...(oldKeys ? [`${path}/app#protected_branches.stable`] : []),
+      ...(foreseen ? [`${path}#variables.SHARED@review/*`] : []),
+    ];
+    const run = await cli(['plan', '--config', file]);
+    const blocked = run.result.blocked
+      .filter((entry) => entry.code === 'unavailable.setting')
+      .map((entry) => entry.id);
+    check(
+      'what this GitLab would ignore is blocked before any write',
+      run.code === 4 && blocked.sort().join() === expected.sort().join(),
+      run.output,
+    );
+  }
+  if (oldKeys) {
+    console.log(`GitLab ${version} ignores deploy keys on a new rule: the branch is made by hand.`);
+    await api('POST', `/projects/${projectId}/protected_branches`, {
+      name: 'stable',
+      push_access_level: 0,
+      merge_access_level: 40,
+    });
+  }
+  if (drops) {
+    console.log('This GitLab drops the scope of a group variable: it is left out.');
+    planned.secrets += 2;
+    await placeholderWrite(groupId);
+    declared.variables = [];
+    groupFile('secrets.yml', path, declared);
+  }
+}
+
 /**
  * Variables, webhooks and deploy keys. The policy files hold the names of
  * environment variables and keys made here, and nothing GitLab answered.
@@ -415,6 +536,7 @@ async function testSecrets({ id: groupId, full_path: path }) {
     },
   };
   const first = groupFile('secrets.yml', path, declared);
+  await withinReach(groupId, id, path, declared, first);
   await applies('variables, a webhook and a deploy key named by a branch are made', first);
   await emptyPlan('the second plan of the secrets is empty', first);
   const file = await api(
@@ -423,9 +545,12 @@ async function testSecrets({ id: groupId, full_path: path }) {
   );
   check('a file keeps its line ends', file.value === secrets.LIVE_FILE);
   const [made] = await api('GET', `/projects/${id}/hooks`);
+  const { version } = await api('GET', '/version');
+  const tells = Number.parseInt(version, 10) >= 19;
+  if (!tells) console.log('This GitLab does not say whether a webhook has a token: not checked.');
   check(
-    'the webhook has its token and its events',
-    made.token_present && made.merge_requests_events && !made.push_events,
+    tells ? 'the webhook has its token and its events' : 'the webhook has its events',
+    (!tells || made.token_present) && made.merge_requests_events && !made.push_events,
   );
 
   await api('PUT', `/projects/${id}/variables/MASKED`, { value: 'changed-by-hand' });
@@ -679,6 +804,7 @@ async function testGroups({ id: groupId, full_path: path }) {
   const [ana, bo] = [await createUser('ana'), await createUser('bo')];
   if (!ana || !bo) console.log('The token cannot create users, so members are not checked.');
   const people = Boolean(ana && bo);
+  if (!people) planned.groups -= 5;
   const me = (await api('GET', '/user')).username;
   const day = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -786,7 +912,8 @@ async function testGroups({ id: groupId, full_path: path }) {
     );
   }
 
-  if (!confirmed) {
+  if (confirmed) planned.groups -= 2;
+  else {
     const kept = groupFile('confined.yml', path, {
       settings: { prevent_outside_sharing: true },
     });

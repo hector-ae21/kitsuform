@@ -179,13 +179,16 @@ export const GROUP_SETTINGS: Readonly<
   },
   visibility: choice('visibility', 'Who can see the group.', VISIBILITIES),
   request_access: flag('request_access_enabled', 'Users can request access.'),
-  project_creation: choice('project_creation_level', 'Who can create projects.', [
-    'noone',
-    'owner',
-    'maintainer',
-    'developer',
-    'administrator',
-  ]),
+  project_creation: {
+    ...choice('project_creation_level', 'Who can create projects.', [
+      'no one',
+      'owner',
+      'maintainer',
+      'developer',
+      'administrator',
+    ]),
+    stored: { 'no one': 'noone' },
+  },
   subgroup_creation: choice('subgroup_creation_level', 'Who can create subgroups.', [
     'owner',
     'maintainer',

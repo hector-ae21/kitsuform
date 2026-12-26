@@ -1,0 +1,21 @@
+{
+  "request auth": 3,
+  "request forbidden": 3,
+  "request not-found": 3,
+  "request rate-limit": 5,
+  "request unavailable": 5,
+  "request invalid": 5,
+  "request moved": 2,
+  "request protocol": 5,
+  "5 with 3": 5,
+  "3 with 2": 3,
+  "2 with 4": 2,
+  "4 with 1": 4,
+  "1 with 0": 1,
+  "unexpected failure": 5,
+  "applied change": 0,
+  "declined change": 1,
+  "blocked change": 4,
+  "failed for permission": 3,
+  "failed change": 5
+}

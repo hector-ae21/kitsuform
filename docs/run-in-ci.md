@@ -40,7 +40,8 @@ default branch and review its changes.
 directory of its own, runs `plan --allow-missing-values`, prints the counts, keeps the JSON as an
 artifact, and fails when the exit code is 2 or higher (wrong policy, refused token, blocked or
 unread, GitLab failed). Pending changes, exit code 1, do not fail it. `npm install` gets no
-variable of the job other than `PATH`, `HOME` and those of a proxy and of a registry.
+variable of the job other than `PATH`, `HOME` and those of a proxy, of a registry and of a
+certificate authority (`NODE_EXTRA_CA_CERTS` and npm's `cafile`).
 
 The artifact holds names and settings of the groups, so only members with the Developer role or
 higher may download it. It is set to expire in one week, but GitLab by default keeps the
@@ -67,13 +68,27 @@ or include the file itself with `include: remote`, or copy the job.
 | --- | --- | --- |
 | `stage` | `test` | Stage of the job. |
 | `config` | `kitsuform.yml` | Policy file. |
-| `version` | `0.5.0` | Version of the package. |
+| `version` | `1.0.0` | Version of the package. |
 | `image` | Node 24, pinned by digest | Image of the job. |
 | `args` | none | Further options of `plan`, separated by spaces. Quotes are not read. |
 
 With `KITSUFORM_COMMENT_TOKEN` set, a merge request pipeline writes one comment and updates it in
 later pipelines. It shows destructive changes first, then sensitive ones, the rest, and what is
 blocked or failed. When it does not fit, it says how many lines are missing.
+
+## A private certificate authority
+
+Node.js does not use the certificates of the system, so an instance or a registry with its own
+certificate authority needs `NODE_EXTRA_CA_CERTS`, the path of a PEM file. GitLab gives the one
+of the instance in `CI_SERVER_TLS_CA_FILE` when the runner is configured with it:
+
+```yaml
+kitsuform-plan:
+  variables:
+    NODE_EXTRA_CA_CERTS: $CI_SERVER_TLS_CA_FILE
+```
+
+Set the same variable in the apply jobs. Do not turn the verification of certificates off.
 
 ## Apply on the default branch
 
@@ -86,7 +101,7 @@ kitsuform-apply:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: manual
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@0.5.0
+    - npm install --global --ignore-scripts @hector21/kitsuform@1.0.0
     - kitsuform apply --yes
 ```
 
@@ -106,7 +121,7 @@ kitsuform-enforce:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@0.5.0
+    - npm install --global --ignore-scripts @hector21/kitsuform@1.0.0
     - kitsuform apply --yes
 ```
 

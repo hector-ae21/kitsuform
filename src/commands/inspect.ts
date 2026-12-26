@@ -7,17 +7,19 @@ export async function runInspectInstance(
   args: CliArguments,
   runtime: Runtime,
 ): Promise<CommandResult> {
-  const { host, reader, instance, token, notes } = await openSession({
+  const { host, reader, instance, token, warnings } = await openSession({
     host: args.host,
     env: runtime.env,
     now: runtime.now,
+    warnings: runtime.warnings,
   });
   const { name, scopes, expiresAt } = token;
   return {
     host,
     exitCode: 0,
     groups: [],
-    notes,
+    warnings,
+    notes: [],
     instance: {
       ...instance,
       token: { kind: await readTokenKind(reader), name, scopes, expiresAt },

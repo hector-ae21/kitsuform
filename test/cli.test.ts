@@ -62,9 +62,9 @@ test('plan lists changes, blocked, skipped and excluded', async () => {
     ],
   );
   assert.deepEqual(result.skipped, [
-    { project: 'lab/doomed', reason: 'pending-deletion' },
-    { project: 'lab/old', reason: 'archived' },
-    { project: 'lab/team/quiet', reason: 'unmanaged' },
+    { path: 'lab/doomed', reason: 'pending-deletion' },
+    { path: 'lab/old', reason: 'archived' },
+    { path: 'lab/team/quiet', reason: 'unmanaged' },
   ]);
   assert.equal(result.excluded, 1);
   assert.equal(result.scanned, 2);
@@ -141,7 +141,7 @@ test('audit reports findings', async () => {
   assert.equal(code, 1);
   const result = document.groups[0]?.result as AuditResult;
   assert.deepEqual(
-    result.findings.map(({ project, rule }) => [project, rule]),
+    result.findings.map(({ path, code }) => [path, code]),
     [
       ['lab/team/api', 'max_topics'],
       ['lab/team/web', 'require_description'],
@@ -391,7 +391,7 @@ test('help, version and the default policy file', async () => {
   const help = await run(['-h']);
   assert.match(help.stdout, /kitsuform inspect instance/);
   assert.match(help.stdout, /--concurrency <n>/);
-  assert.equal((await run(['plan', '--version'])).stdout, '0.5.0');
+  assert.equal((await run(['plan', '--version'])).stdout, '1.0.0');
   const previous = process.cwd();
   process.chdir(directory({ 'kitsuform.yml': 'version: 1\ngroups: {g: {}}\n' }));
   try {

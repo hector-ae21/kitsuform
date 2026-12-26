@@ -5,8 +5,12 @@ import { DEFAULT_CONCURRENCY } from '../gitlab/client.js';
 import { quote } from '../report/format.js';
 import type { CliArguments, CommandName, OptionName } from '../types/index.js';
 
-const MAX_CONCURRENCY = 16;
-const MAX_EXPIRY_MINUTES = 10_080;
+/** The most requests `--concurrency` takes. */
+export const MAX_CONCURRENCY = 16;
+/** The longest `--expires-in` takes. */
+export const MAX_EXPIRY_MINUTES = 10_080;
+/** How long a saved plan is valid without `--expires-in`. */
+export const DEFAULT_EXPIRY_MINUTES = 60;
 
 /** Every option, with the placeholder of its value when it takes one. */
 export const OPTIONS: Readonly<
@@ -31,7 +35,7 @@ export const OPTIONS: Readonly<
   out: { value: '<file>', help: 'The file "plan" saves the plan to, or "init" writes' },
   'expires-in': {
     value: '<minutes>',
-    help: `How long the saved plan is valid, 1 to ${MAX_EXPIRY_MINUTES} (default: 60)`,
+    help: `Minutes the saved plan is valid, 1 to ${MAX_EXPIRY_MINUTES} (default: ${DEFAULT_EXPIRY_MINUTES})`,
   },
   plan: { value: '<file>', help: 'Apply this saved plan, if GitLab still gives the same one' },
   yes: { help: 'Apply without asking' },

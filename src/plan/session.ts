@@ -4,12 +4,12 @@ import { TOKEN_VARIABLES } from '../config/secrets.js';
 import { KitsuformError } from '../errors.js';
 import { resolveAddress } from '../gitlab/address.js';
 import { createClient } from '../gitlab/client.js';
-import { expiryWarning, readInstance, readToken } from '../gitlab/instance.js';
-import type { Address, ClientOptions, Connection, Session } from '../types/index.js';
+import { expiryWarning, readInstance, readToken, versionWarning } from '../gitlab/instance.js';
+import type { Address, ClientOptions, Session, SessionConnection } from '../types/index.js';
 
 /** The usable token of a connection. */
 function tokenOf(
-  connection: Connection,
+  connection: SessionConnection,
   env: Readonly<Record<string, string | undefined>>,
 ): string {
   const found = connection.token ?? TOKEN_VARIABLES.map((name) => env[name]).find((value) => value);
@@ -40,7 +40,7 @@ function tokenOf(
  * @throws KitsuformError when the address or the token is refused.
  */
 export async function openSession(
-  connection: Connection,
+  connection: SessionConnection,
   check: (address: Address) => void = () => {},
   writes = false,
 ): Promise<Session> {
@@ -66,6 +66,7 @@ export async function openSession(
   }
   const instance = await readInstance(reader);
   const warning = expiryWarning(token, (connection.now ?? Date.now)());
-  const notes = warning ? [warning] : [];
-  return { host: address.base, env, secrets, reader, instance, token, client, notes };
+  const warnings = [warning, versionWarning(instance)].filter((found) => found !== undefined);
+  connection.warnings?.push(...warnings);
+  return { host: address.base, env, secrets, reader, instance, token, client, warnings };
 }

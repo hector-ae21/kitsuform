@@ -171,7 +171,7 @@ test('exact members never remove the token, bots or the last owner', async () =>
   const file = groupPolicy({ members: {}, members_mode: 'exact' });
 
   const { result } = await plan(fake, file);
-  assert.equal(result.ignored, 1);
+  assert.equal(result.ignoredBots, 1);
   assert.deepEqual(
     result.changes.map(({ key, risk }) => [key, risk]),
     [['members.gone', 'destructive']],
