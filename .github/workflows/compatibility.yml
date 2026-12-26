@@ -1,0 +1,78 @@
+name: Compatibility
+
+# Runs the live test against the newest GitLab Community Edition and against the
+# oldest version that is supported, each in its own container on the runner.
+on:
+  schedule:
+    - cron: '41 3 1 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: compatibility-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: GitLab ${{ matrix.gitlab }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        gitlab: [newest, oldest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+
+      - name: Start GitLab
+        env:
+          WHICH: ${{ matrix.gitlab }}
+        run: |
+          tag=latest
+          if [ "$WHICH" = oldest ]; then
+            minimum="$(node --input-type=module -e "const found = await import('./dist/gitlab/minimum-version.js'); console.log(found.MINIMUM_GITLAB_VERSION)")"
+            tag="$minimum-ce.0"
+          fi
+          docker run --detach --name gitlab --hostname localhost --shm-size 256m \
+            --publish 127.0.0.1:8080:80 \
+            --env GITLAB_OMNIBUS_CONFIG="external_url 'http://localhost:8080'; nginx['listen_port'] = 80; puma['worker_processes'] = 0; prometheus_monitoring['enable'] = false" \
+            "gitlab/gitlab-ce:$tag"
+
+      - name: Wait until GitLab answers
+        run: |
+          for attempt in $(seq 1 120); do
+            if curl --fail --silent --output /dev/null http://localhost:8080/users/sign_in; then
+              exit 0
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' gitlab)" != true ]; then
+              break
+            fi
+            sleep 10
+          done
+          docker logs --tail 200 gitlab
+          echo "::error::GitLab did not start."
+          exit 1
+
+      - name: Run the live test
+        run: |
+          token="$(openssl rand -hex 20)"
+          echo "::add-mask::$token"
+          docker exec --env LIVE_TOKEN="$token" gitlab gitlab-rails runner "
+            token = User.find_by_username('root').personal_access_tokens.create!(
+              name: 'compatibility', scopes: ['api'], expires_at: 2.days.from_now)
+            token.set_token(ENV.fetch('LIVE_TOKEN'))
+            token.save!
+          "
+          KITSUFORM_HOST=http://localhost:8080 KITSUFORM_TOKEN="$token" node scripts/live-test.mjs

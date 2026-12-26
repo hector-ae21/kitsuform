@@ -1,4 +1,4 @@
-import { loadConfig } from '../config/load.js';
+import { readPolicy } from '../config/load.js';
 import { isExcluded, resolveGroupPolicy, resolvePolicy } from '../config/resolve.js';
 import { secretsOf, shownSource } from '../config/secrets.js';
 import { LISTS } from '../config/shape.js';
@@ -8,8 +8,8 @@ import { shownUrl } from '../resources/webhooks/url.js';
 import type {
   CliArguments,
   CommandResult,
-  Config,
   GroupConfig,
+  LoadedConfig,
   PolicyEntry,
   PolicyReport,
   ResolvedPolicy,
@@ -18,7 +18,10 @@ import type {
 } from '../types/index.js';
 
 /** The declared group a full path is in, and the path below it. */
-function placeOf(config: Config, path: string): { group: GroupConfig; below: string } | undefined {
+function placeOf(
+  config: LoadedConfig,
+  path: string,
+): { group: GroupConfig; below: string } | undefined {
   const lower = path.toLowerCase();
   const group = config.groups.find(
     (entry) =>
@@ -50,7 +53,11 @@ function shownList(family: keyof ResourceLists, policy: ResolvedPolicy): unknown
 }
 
 /** Every managed key of a resolved policy, with where it was written. */
-function entriesOf(config: Config, group: GroupConfig, policy: ResolvedPolicy): PolicyEntry[] {
+function entriesOf(
+  config: LoadedConfig,
+  group: GroupConfig,
+  policy: ResolvedPolicy,
+): PolicyEntry[] {
   const entry = (key: string, value: unknown): PolicyEntry => {
     const origin = policy.origins.get(key) ?? [];
     const at = config.where(['groups', group.path, ...origin]);
@@ -74,7 +81,7 @@ function entriesOf(config: Config, group: GroupConfig, policy: ResolvedPolicy): 
   return [...settings, ...lists, ...access];
 }
 
-function reportOf(config: Config, args: CliArguments, runtime: Runtime): PolicyReport {
+function reportOf(config: LoadedConfig, args: CliArguments, runtime: Runtime): PolicyReport {
   const conceal = (policy: ResolvedPolicy): ResolvedPolicy => {
     runtime.secrets?.push(...secretsOf(policy, runtime.env).values);
     return policy;
@@ -124,11 +131,12 @@ export async function runInspectConfig(
   args: CliArguments,
   runtime: Runtime,
 ): Promise<CommandResult> {
-  const config = loadConfig(args.config, (runtime.now ?? Date.now)());
+  const config = readPolicy(args.config, (runtime.now ?? Date.now)());
   return {
     host: null,
     exitCode: 0,
     groups: [],
+    warnings: [],
     notes: [],
     policy: reportOf(config, args, runtime),
   };

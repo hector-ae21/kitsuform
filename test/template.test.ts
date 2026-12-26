@@ -128,6 +128,9 @@ test('the job installs without the variables of the job and prints no plan', () 
   const text = script[0] ?? '';
   assert.ok(shipped.includes('kitsuform-plan'));
   assert.ok(text.includes('env -i PATH="$PATH" HOME="$HOME"'));
+  for (const name of ['NODE_EXTRA_CA_CERTS', 'npm_config_cafile', 'NPM_CONFIG_CAFILE']) {
+    assert.ok(text.includes(`\${${name}:+"${name}=$${name}"}`), name);
+  }
   assert.ok(text.includes('--allow-missing-values'));
   assert.ok(!text.includes('cat "$CI_PROJECT_DIR'));
   assert.equal(artifacts['access'], 'developer');

@@ -68,6 +68,8 @@ export type SettingShape = Shape & {
   readonly doc: string;
   /** What GitLab stores for `true` and `false`, when it is not those. */
   readonly encoding?: { readonly on: string | boolean; readonly off: string | boolean };
+  /** What GitLab stores for a word of a choice, when it is another one. */
+  readonly stored?: Readonly<Record<string, string>>;
 };
 
 /** A setting with its place in the file. */

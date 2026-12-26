@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { loadConfig } from '../src/config/load.js';
+import { loadConfig, readPolicy } from '../src/config/load.js';
 import { resolvePolicy } from '../src/config/resolve.js';
 import { secretsOf } from '../src/config/secrets.js';
 import { createClient, createWriter } from '../src/gitlab/client.js';
@@ -276,7 +276,7 @@ test('a plan holding a value from the environment is not saved', async () => {
   const done = await run(['plan', '--config', file, '--out', out], fake, settings);
   assert.equal(done.code, 2);
   assert.match(done.stderr, /value read from the environment/);
-  const [group] = loadConfig(file).groups;
+  const [group] = readPolicy(file).groups;
   assert.ok(group);
   assert.deepEqual(secretsOf(resolvePolicy(group, 'p'), settings.env), {
     values: ['marker'],

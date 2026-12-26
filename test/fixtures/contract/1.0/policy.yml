@@ -1,0 +1,178 @@
+version: 1
+host: https://gitlab.example.com
+imports: [shared.yml]
+groups:
+  company:
+    settings:
+      description: The company
+      visibility: private
+      request_access: false
+      project_creation: maintainer
+      subgroup_creation: owner
+      two_factor:
+        required: true
+        grace_period: 48
+      lfs: true
+      emails: true
+      mentions: false
+      lock_sharing: false
+      prevent_outside_sharing: true
+      shared_runners: enabled
+      default_branch: main
+      default_branch_protection:
+        push: no one
+        merge: maintainers
+        allow_force_push: false
+        developers_can_initial_push: false
+    members:
+      ana: owner
+      bo: { level: developer, expires: '2030-01-01' }
+    members_mode: exact
+    shared_with:
+      partners: reporter
+    shared_with_mode: additive
+    variables:
+      - { key: SHARED, environment: production, value_from: SHARED_VALUE, masked: true }
+    webhooks:
+      - { url: https://hooks.example.com/group, events: [push], token_from: HOOK_TOKEN }
+    subgroups:
+      platform:
+        settings:
+          visibility: private
+    audit:
+      require_description: true
+      require_topics: true
+      require_type: true
+      max_topics: 10
+    exclude: [sandbox/**]
+    defaults:
+      general:
+        description: A service
+        visibility: private
+        topics: [service]
+        default_branch: main
+        lfs: true
+        request_access: false
+        service_desk: false
+        emails: true
+      features:
+        issues: enabled
+        merge_requests: enabled
+        forks: disabled
+        repository: enabled
+        wiki: disabled
+        snippets: private
+        ci_cd: enabled
+        container_registry: private
+        analytics: private
+        releases: enabled
+        environments: private
+        feature_flags: disabled
+        infrastructure: disabled
+        monitor: disabled
+        model_experiments: disabled
+        model_registry: disabled
+        security_and_compliance: private
+        pages: public
+      merge:
+        method: ff
+        squash: default_on
+        delete_source_branch: true
+        pipelines_must_succeed: true
+        skipped_pipelines_succeed: false
+        threads_must_be_resolved: true
+        resolve_outdated_threads: true
+        show_create_link: true
+        merge_commit_template: '%{title}'
+        squash_commit_template: '%{title}'
+        suggestion_commit_message: Apply a suggestion
+        merged_results_pipelines: false
+        merge_trains: false
+      ci:
+        config_path: .gitlab-ci.yml
+        git_strategy: fetch
+        git_depth: 20
+        timeout: 3600
+        public_jobs: false
+        shared_runners: true
+        group_runners: true
+        auto_cancel_pending_pipelines: true
+        prevent_outdated_deployments: true
+        allow_rollback_deployments: false
+        separated_caches: true
+        keep_latest_artifact: true
+        auto_devops: false
+      push_rules:
+        deny_delete_tag: true
+        member_check: true
+        prevent_secrets: true
+        commit_message: '^[A-Z]+-[0-9]+'
+        commit_message_not: WIP
+        branch_name: '^(main|feat/.+)$'
+        author_email: '@example\.com$'
+        file_name_not: '\.pem$'
+        max_file_size: 50
+        committer_check: true
+        committer_name_check: true
+        reject_unsigned_commits: true
+        reject_non_dco_commits: true
+      approvals:
+        reset_on_push: false
+        author_approval: false
+        committer_approval: false
+        overrides_per_merge_request: false
+        require_reauthentication: true
+        reset_code_owners: true
+      protected_branches:
+        - name: main
+          push: no one
+          merge: [{ level: maintainers }, { user: ana }, { group: company/release }]
+          allow_force_push: false
+          deploy_keys: [release]
+        - { name: old, state: absent }
+      protected_tags:
+        - { name: 'v*', create: maintainers, state: present }
+      labels:
+        - { name: bug, color: '#f00', description: Broken, renamed_from: defect }
+      variables:
+        - key: DEPLOY
+          value_from: DEPLOY_VALUE
+          allow_empty: false
+          masked: false
+          hidden: false
+          protected: true
+          raw: true
+          type: file
+          description: Deployment file
+      webhooks:
+        - url: https://hooks.example.com/project
+          events: [merge_requests]
+          branch_filter: main
+          ssl_verification: true
+      deploy_keys:
+        - key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB release
+          title: release
+          can_push: true
+      approval_rules:
+        - {
+            name: Security,
+            required: 2,
+            users: [ana],
+            groups: [company/security],
+            branches: [main],
+          }
+        - { name: Anyone, any: true, required: 1 }
+      protected_environments:
+        - name: production
+          deploy: [{ level: maintainers }, { user: ana }]
+          approvals: [{ group: company/release, required: 1 }]
+    types:
+      library:
+        merge:
+          method: merge
+    projects:
+      platform/api:
+        type: library
+        manage: true
+        members:
+          bo: maintainer

@@ -1,5 +1,7 @@
 /** Making text from outside safe to show. */
 
+import type { Warning } from '../types/index.js';
+
 /** Delete and the C1 controls, as a part of a character class. */
 const CONTROLS = '\\u007f-\\u009f';
 
@@ -99,4 +101,9 @@ export function redact(text: string, secrets: readonly (string | undefined)[]): 
     end = Math.max(end, to);
   }
   return clean + text.slice(end);
+}
+
+/** A warning as one line of text. */
+export function warningLine({ code, message }: Warning): string {
+  return `Warning [${code}]: ${message}`;
 }

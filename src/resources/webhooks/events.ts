@@ -1,3 +1,13 @@
+import type { TargetKind } from '../../types/index.js';
+
+/**
+ * The first version of GitLab that has an event, for those that a supported
+ * version may lack. An older one ignores the attribute and answers success.
+ */
+export const EVENT_SINCE: Readonly<Record<string, Readonly<Record<TargetKind, string>>>> = {
+  milestones: { project: '18.2.0', group: '18.3.0' },
+};
+
 /** The events a webhook can be sent for, with the attribute GitLab holds each in. */
 export const WEBHOOK_EVENTS: Readonly<Record<string, string>> = {
   push: 'push_events',

@@ -6,6 +6,8 @@
 import { shownSource } from '../../config/secrets.js';
 import { record } from '../../gitlab/body.js';
 import { GitLabError } from '../../gitlab/errors.js';
+import { mayBeOlderThan } from '../../gitlab/instance.js';
+import { isUnlicensed } from '../premium.js';
 import { quote } from '../../report/format.js';
 import type {
   Blocked,
@@ -19,7 +21,7 @@ import type {
 import { blockedOf, changeOf } from '../change.js';
 import type { SecretOptions } from '../variables/adapter.js';
 import { attempt } from '../write.js';
-import { WEBHOOK_EVENTS } from './events.js';
+import { EVENT_SINCE, WEBHOOK_EVENTS } from './events.js';
 import { shownUrl } from './url.js';
 
 /** A declared webhook as GitLab holds it. */
@@ -187,7 +189,8 @@ export function webhooksAdapter({
 
     read: listHooks,
 
-    plan(target: Target, { hooks, unavailable }) {
+    plan(target: Target, { hooks, unavailable }, instance) {
+      const { version } = instance;
       const planned: Planned<HookWrite>[] = [];
       const blocked: Blocked[] = [];
       const rules = target.policy.webhooks ?? [];
@@ -205,10 +208,9 @@ export function webhooksAdapter({
           const to = absent ? null : askedOf(rule);
           blocked.push(blockedOf(target, labelOf(url, current?.id), to, code, reason));
         };
-        if (unavailable) {
-          if (!absent) {
-            stop('unavailable.setting', 'Webhooks of a group need a paid tier of GitLab.');
-          }
+        const unpaid = unavailable || (target.kind === 'group' && isUnlicensed(instance));
+        if (unpaid && !absent) {
+          stop('unavailable.setting', 'Webhooks of a group need a paid tier of GitLab.');
           continue;
         }
         if (rules.filter((entry) => entry.url === url).length > 1) {
@@ -220,6 +222,18 @@ export function webhooksAdapter({
           stop(
             'conflict.duplicate',
             `GitLab holds several webhooks with this URL (ids ${ids}). Remove all but one by hand.`,
+          );
+          continue;
+        }
+        const lacking = rule.events?.find((name) => {
+          const since = EVENT_SINCE[name]?.[target.kind];
+          return since !== undefined && mayBeOlderThan(version, since);
+        });
+        if (!absent && lacking !== undefined) {
+          const since = EVENT_SINCE[lacking]![target.kind];
+          stop(
+            'unavailable.setting',
+            `The "${lacking}" event of a ${target.kind} webhook arrived in ${since}, and GitLab ${version} may not have it.`,
           );
           continue;
         }

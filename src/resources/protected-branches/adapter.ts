@@ -2,6 +2,8 @@
 
 import { record } from '../../gitlab/body.js';
 import { GitLabError } from '../../gitlab/errors.js';
+import { mayBeOlderThan } from '../../gitlab/instance.js';
+import { isUnlicensed } from '../premium.js';
 import { printable, quote } from '../../report/format.js';
 import type {
   Blocked,
@@ -70,6 +72,12 @@ const RULE_IDS = `query($path: ID!, $after: String) {
 }` as const;
 
 const ruleFamily = 'protected_branches';
+
+/**
+ * The first version of Community Edition known to keep the deploy keys of a
+ * rule it creates. An older one ignores them and answers success.
+ */
+export const KEYS_AT_CREATION = '18.11.0';
 
 /** Whether who may remove a protection is anything but the default of GitLab. */
 function restricts(body: Record<string, unknown>): boolean {
@@ -410,9 +418,21 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
           stop('incomplete.rule', 'Protecting a new branch needs both "push" and "merge".');
           continue;
         }
+        if (
+          !current &&
+          resolved?.ids.length &&
+          instance.edition !== 'EE' &&
+          mayBeOlderThan(instance.version, KEYS_AT_CREATION)
+        ) {
+          stop(
+            'unavailable.setting',
+            `GitLab Community Edition before ${KEYS_AT_CREATION} ignores the deploy keys of a rule it creates, and this may be one (version ${instance.version}). Protect the branch without "deploy_keys", apply, and then add them.`,
+          );
+          continue;
+        }
         const listed = isListed(declared);
-        const unlicensed =
-          instance.edition === 'CE' ? premiumNeed([declared.push, declared.merge]) : undefined;
+        const unpaid = instance.edition === 'CE' || isUnlicensed(instance);
+        const unlicensed = unpaid ? premiumNeed([declared.push, declared.merge]) : undefined;
         if (unlicensed) {
           stop('unavailable.setting', unlicensed);
           continue;

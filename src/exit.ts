@@ -27,7 +27,7 @@ export function worstExit(codes: readonly ExitCode[]): ExitCode {
 /** What one outcome of `apply` means for the run. */
 export function outcomeExit({ status, code }: Outcome): ExitCode {
   if (status === 'applied') return 0;
-  if (status === 'blocked') return code === 'declined' ? 1 : 4;
+  if (status === 'blocked') return code === 'blocked.declined' ? 1 : 4;
   return code === 'gitlab.auth' || code === 'gitlab.forbidden' ? 3 : 5;
 }
 

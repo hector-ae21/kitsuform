@@ -27,6 +27,7 @@ Names, descriptions and other texts that GitLab returns are not trusted.
 | Errors | What GitLab answers about variables, webhooks and deploy keys is not quoted. |
 | Answers | A description that is not that of a role is not read as one; a user search that answers with another user; a protection without its lists is not compared. |
 | Writing | An entry whose shown state, or what identifies it, changed since it was shown; anything in a group or project that moved; a saved plan that no longer matches. |
+| Scope | The value of a new variable of a group with an environment scope is not sent until GitLab shows that scope, unless it says it is Community Edition. |
 | Losses | Destructive changes without their flag or confirmation; removals when another change of their family failed. |
 
 ## What is not covered
@@ -48,6 +49,9 @@ Names, descriptions and other texts that GitLab returns are not trusted.
 - A change made in GitLab between the check just before a write and the write itself is
   overwritten.
 - The value of a hidden variable and the token of a webhook cannot be checked afterwards.
+- A run that is killed between creating a scoped variable of a group and writing its value
+  leaves a placeholder. The next plan shows a different value, but not for a hidden variable:
+  remove it, or run with `--rotate-secrets`.
 - The shown form of a webhook URL hides what does not look like an ordinary word. A secret made
   of lowercase words would be shown.
 - Kitsuform does not look for secrets in repositories, pipelines or job logs.

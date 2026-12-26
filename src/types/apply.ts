@@ -1,6 +1,6 @@
-import type { Config } from './config.js';
+import type { Config, LoadedConfig } from './config.js';
 import type { Planned, ResourceAdapter, Target } from './resources.js';
-import type { Blocked, Change, GroupOutcome, PlanResult } from './report.js';
+import type { Blocked, Change, GroupOutcome, PlanResult, Warning } from './report.js';
 import type { Selectors, Session } from './run.js';
 
 /** What one adapter proposes for one project. */
@@ -14,9 +14,9 @@ export interface TargetPlan {
   readonly target: Target;
   readonly parts: readonly PlannedPart[];
   readonly blocked: readonly Blocked[];
-  readonly ignored: readonly number[];
+  readonly ignoredBots: readonly number[];
   readonly notCompared: number;
-  readonly notes: readonly string[];
+  readonly warnings: readonly Warning[];
 }
 
 /** One group of a built plan. */
@@ -32,11 +32,11 @@ export interface BuiltGroup {
 /** A plan of the selected groups. */
 export interface BuiltPlan {
   readonly session: Session;
-  readonly config: Config;
+  readonly config: LoadedConfig;
   readonly selectors: Selectors;
   readonly groups: readonly BuiltGroup[];
-  /** Warnings about the secrets of the run. */
-  readonly notes: readonly string[];
+  /** What the run warns about besides what the session does. */
+  readonly warnings: readonly Warning[];
 }
 
 /** A change as a plan file keeps it. */

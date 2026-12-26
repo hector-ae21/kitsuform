@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { loadConfig } from '../src/config/load.js';
+import { loadConfig, readPolicy } from '../src/config/load.js';
 import { isExcluded, resolvePolicy } from '../src/config/resolve.js';
 import { directory, policy } from './support/harness.js';
 
@@ -133,7 +133,7 @@ groups:
 `,
     'presets/c.yml': 'version: 1\nhost: https://gitlab.com\n',
   });
-  const config = loadConfig(join(root, 'kitsuform.yml'));
+  const config = readPolicy(join(root, 'kitsuform.yml'));
   const [group] = config.groups;
   assert.equal(config.groups.length, 1);
   assert.equal(group?.path, 'Team');

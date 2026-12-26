@@ -1,3 +1,4 @@
+import type { Warning } from './report.js';
 /** The options of the command line, by name. */
 export type OptionName =
   | 'config'
@@ -56,4 +57,6 @@ export interface Runtime {
   readonly now?: () => number;
   /** Values to remove from everything written; a run adds those it reads. */
   readonly secrets?: string[];
+  /** The warnings a run has raised so far, which are reported if it fails. */
+  readonly warnings?: Warning[];
 }

@@ -27,7 +27,8 @@ export function observe(
     return raw === on || raw === off ? { state: 'value', value: raw === on } : unreadable;
   }
   if (shape.kind === 'texts' && !Array.isArray(raw)) return unreadable;
-  return { state: 'value', value: raw };
+  const word = Object.entries(shape.stored ?? {}).find(([, held]) => held === raw)?.[0];
+  return { state: 'value', value: word ?? raw };
 }
 
 /** Whether what GitLab holds is what the policy asks for. */

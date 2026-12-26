@@ -289,7 +289,7 @@ test('a person is not taken for a bot by the name, nor anyone unknown removed', 
     read.result.changes.map(({ key }) => key),
     ['members.project_1_bot'],
   );
-  assert.equal(read.result.ignored, 0);
+  assert.equal(read.result.ignoredBots, 0);
 
   fake.member(group, odd, 30);
   fake.force = when('GET', /^\/users\/\d+$/, { status: 403 });

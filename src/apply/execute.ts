@@ -38,7 +38,7 @@ export async function executePlan(
     const { group, result, error, exitCode } = built.outcome;
     if (!result) return { group, exitCode, ...(error ? { error } : {}) };
     const why = !decision.proceed
-      ? { code: 'declined', message: 'It was not confirmed.' }
+      ? { code: 'blocked.declined', message: 'It was not confirmed.' }
       : decision.refused.has(group)
         ? {
             code: 'destructive.not-allowed',
@@ -49,11 +49,11 @@ export async function executePlan(
     const outcomes: Outcome[] = why
       ? untouched(built, why)
       : await applyGroup(reader, writer, instance, built);
-    const { errors, skipped, scanned, excluded, ignored } = result;
+    const { errors, skipped, scanned, excluded, ignoredBots } = result;
     return {
       group,
       exitCode: worstExit([unreadExit(exitCode, result), ...outcomes.map(outcomeExit)]),
-      result: { outcomes, errors, skipped, scanned, excluded, ignored },
+      result: { outcomes, errors, skipped, scanned, excluded, ignoredBots },
     };
   };
 

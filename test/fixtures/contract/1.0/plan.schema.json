@@ -1,0 +1,209 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Kitsuform saved plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kitsuformVersion",
+    "host",
+    "userId",
+    "createdAt",
+    "expiresAt",
+    "configDigest",
+    "sources",
+    "selectors",
+    "groups"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kitsuformVersion": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "userId": {
+      "type": "integer"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "expiresAt": {
+      "type": "string"
+    },
+    "configDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "sha256"],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "selectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groups"],
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "project": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "rotateSecrets": {
+          "type": "boolean"
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "id", "changes", "blocked"],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "group",
+                "kind",
+                "path",
+                "key",
+                "targetId",
+                "action",
+                "from",
+                "to",
+                "risk"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": ["group", "project"]
+                },
+                "path": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "targetId": {
+                  "type": "integer"
+                },
+                "subjectId": {
+                  "type": "integer"
+                },
+                "action": {
+                  "enum": ["create", "update", "delete"]
+                },
+                "from": {},
+                "to": {},
+                "risk": {
+                  "enum": ["normal", "sensitive", "destructive"]
+                },
+                "note": {
+                  "type": "string"
+                },
+                "identity": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "group", "kind", "path", "key", "to", "code", "reason"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": ["group", "project"]
+                },
+                "path": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "to": {},
+                "code": {
+                  "enum": [
+                    "unavailable.setting",
+                    "conflict.visibility",
+                    "conflict.access-levels",
+                    "conflict.rule-type",
+                    "conflict.not-member",
+                    "unknown.branch",
+                    "conflict.inherited",
+                    "conflict.self",
+                    "conflict.last-owner",
+                    "conflict.own-group",
+                    "conflict.sharing-locked",
+                    "incomplete.rule",
+                    "unknown.deploy-key",
+                    "missing.value",
+                    "conflict.hidden",
+                    "conflict.masked",
+                    "conflict.duplicate",
+                    "conflict.shared-title",
+                    "unknown.user",
+                    "unknown.group"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

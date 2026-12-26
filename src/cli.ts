@@ -13,7 +13,7 @@ import { runPlan } from './commands/plan.js';
 import { failureOf } from './exit.js';
 import { TOKEN_VARIABLES } from './config/secrets.js';
 import { concealIn } from './report/conceal.js';
-import { escapeJson, printableLines, redact } from './report/format.js';
+import { escapeJson, printableLines, redact, warningLine } from './report/format.js';
 import { groupLines, instanceLines, policyLines } from './report/text.js';
 import type {
   CliArguments,
@@ -21,6 +21,7 @@ import type {
   CommandResult,
   ReportDocument,
   Runtime,
+  Warning,
 } from './types/index.js';
 import { version } from './version.js';
 
@@ -54,7 +55,8 @@ const PROCESS: Runtime = {
 export async function main(argv: readonly string[], runtime: Runtime = PROCESS): Promise<number> {
   const tokens = TOKEN_VARIABLES.map((name) => runtime.env[name]);
   const secrets: string[] = [];
-  const run: Runtime = { ...runtime, secrets };
+  const raised: Warning[] = [];
+  const run: Runtime = { ...runtime, secrets, warnings: raised };
   const all = (): (string | undefined)[] => [...tokens, ...secrets];
   /** Each text is cleaned once, where it comes from, so that no word of a report is lost. */
   const clean = <T>(value: T): T => concealIn(value, all());
@@ -84,11 +86,13 @@ export async function main(argv: readonly string[], runtime: Runtime = PROCESS):
       name === 'apply' ? await runApply(args, run, gate, waiting) : await RUNNERS[name](args, run);
   } catch (error) {
     const { failure, exitCode } = failureOf(error);
-    result = { host: null, exitCode, groups: [], notes: [], error: failure };
+    result = { host: null, exitCode, groups: [], warnings: raised, notes: [], error: failure };
   }
 
   const { notes, text, ...rest } = result;
-  for (const note of notes) err(printableLines(redact(note, all())));
+  for (const note of [...result.warnings.map(warningLine), ...notes]) {
+    err(printableLines(redact(note, all())));
+  }
   const shown = clean(rest);
   if (json) {
     const known = Object.hasOwn(COMMANDS, command) ? command : redact(command, all());

@@ -1,4 +1,4 @@
-import { loadConfig } from '../config/load.js';
+import { readPolicy } from '../config/load.js';
 import { KitsuformError } from '../errors.js';
 import { worstExit } from '../exit.js';
 import { checkHostStatements } from '../gitlab/address.js';
@@ -17,9 +17,15 @@ import type {
 
 /** `audit`: which projects do not meet the rules of their group. */
 export async function runAudit(args: CliArguments, runtime: Runtime): Promise<CommandResult> {
-  const config = loadConfig(args.config);
-  const { host, reader, notes } = await openSession(
-    { host: args.host, concurrency: args.concurrency, env: runtime.env, now: runtime.now },
+  const config = readPolicy(args.config);
+  const { host, reader, warnings } = await openSession(
+    {
+      host: args.host,
+      concurrency: args.concurrency,
+      env: runtime.env,
+      now: runtime.now,
+      warnings: runtime.warnings,
+    },
     (address) => checkHostStatements(config.hosts, address),
   );
   const groups = await walkGroups<Finding, AuditResult>(
@@ -41,11 +47,15 @@ export async function runAudit(args: CliArguments, runtime: Runtime): Promise<Co
   const unchecked = config.groups
     .filter((group) => Object.keys(group.audit).length === 0)
     .filter((group) => groups.some((outcome) => outcome.group === group.path))
-    .map((group) => `The group ${quote(group.path)} declares no audit rules.`);
+    .map((group) => ({
+      code: 'audit.no-rules',
+      message: `The group ${quote(group.path)} declares no audit rules.`,
+    }));
   return {
     host,
     groups,
-    notes: [...notes, ...unchecked],
+    warnings: [...warnings, ...unchecked],
+    notes: [],
     exitCode: worstExit(groups.map((group) => group.exitCode)),
   };
 }
@@ -58,8 +68,8 @@ export async function runAudit(args: CliArguments, runtime: Runtime): Promise<Co
 function findings(group: GroupConfig, { resource: project, policy }: ProjectTarget): Finding[] {
   const rules = group.audit;
   const found: Finding[] = [];
-  const add = (rule: Finding['rule'], message: string): void => {
-    found.push({ project: project.fullPath, rule, message });
+  const add = (code: Finding['code'], message: string): void => {
+    found.push({ path: project.fullPath, code, message });
   };
   const attribute = (name: string): unknown => {
     if (Object.hasOwn(project.attributes, name)) return project.attributes[name];

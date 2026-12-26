@@ -53,7 +53,7 @@
               "project_creation": {
                 "description": "Who can create projects.",
                 "enum": [
-                  "noone",
+                  "no one",
                   "owner",
                   "maintainer",
                   "developer",
@@ -436,7 +436,7 @@
                     "project_creation": {
                       "description": "Who can create projects.",
                       "enum": [
-                        "noone",
+                        "no one",
                         "owner",
                         "maintainer",
                         "developer",
