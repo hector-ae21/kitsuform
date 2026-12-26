@@ -5,7 +5,7 @@
  */
 
 import { MEMBER_LEVELS } from '../../config/shape.js';
-import { record } from '../../gitlab/body.js';
+import { isNamed, record } from '../../gitlab/body.js';
 import { readGroup } from '../../gitlab/discover.js';
 import { GitLabError } from '../../gitlab/errors.js';
 import { printable, quote } from '../../report/format.js';
@@ -216,7 +216,8 @@ export function membersAdapter(selfId: number): ResourceAdapter<MemberState, Mem
     const found = await reader.get('/users', { username: name });
     const [first] = Array.isArray(found) ? found : [];
     if (first === undefined) return undefined;
-    return userOf(record(first, '/users'));
+    const body = record(first, '/users');
+    return isNamed(body, name) ? userOf(body) : undefined;
   };
 
   return {

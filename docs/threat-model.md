@@ -25,6 +25,7 @@ Names, descriptions and other texts that GitLab returns are not trusted.
 | Address | Redirects, a next page on another origin, a path that would reach another address, a policy that names another host. |
 | Output | Control and invisible characters are written as escapes. The token and the values read from the environment are replaced with `[redacted]` in free text. |
 | Errors | What GitLab answers about variables, webhooks and deploy keys is not quoted. |
+| Answers | A description that is not that of a role is not read as one; a user search that answers with another user; a protection without its lists is not compared. |
 | Writing | An entry whose shown state, or what identifies it, changed since it was shown; anything in a group or project that moved; a saved plan that no longer matches. |
 | Losses | Destructive changes without their flag or confirmation; removals when another change of their family failed. |
 
@@ -35,9 +36,12 @@ Names, descriptions and other texts that GitLab returns are not trusted.
 - A value shorter than 4 characters is not replaced in output. Kitsuform does not put it there,
   but another text may hold it. One shorter than 8 characters is too short to be hidden safely.
 - Replacing a value that can be guessed can confirm the guess.
-- What a plan does not show is not checked before writing. A saved plan holds no value and no
-  fingerprint of a deploy key: a key swapped for another with the same title between
-  `plan --out` and `apply --plan` is not noticed.
+- What a plan does not show is not checked before writing. A saved plan holds no value. It
+  holds the ids of the users and groups that protected branches, tags, approval rules and
+  environments name, and the fingerprints of the deploy keys of branch rules. Names in other
+  changes are compared as they are written.
+- The groups an approval rule keeps because the policy leaves out `groups` are sent back without
+  checking that they still reach the project.
 - A webhook address that is itself a secret has to be written in the policy. Do not manage such
   a webhook with Kitsuform until there is another way.
 - A value that changes in the environment between `plan` and `apply` is written as it is then.

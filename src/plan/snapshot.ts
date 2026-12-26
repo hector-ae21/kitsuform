@@ -2,7 +2,7 @@
 
 import { Document, Scalar, visit } from 'yaml';
 import { secretLike } from '../config/credential-scan.js';
-import { ALL_GROUP_SETTINGS, ALL_SETTINGS } from '../config/shape.js';
+import { ALL_GROUP_SETTINGS, ALL_SETTINGS, LISTS, PROJECT_MAPS } from '../config/shape.js';
 import { isMapping, validate } from '../config/validate.js';
 import { record } from '../gitlab/body.js';
 import { discoverProjects } from '../gitlab/discover.js';
@@ -11,15 +11,32 @@ import { escapeJson, printable, quote } from '../report/format.js';
 import { readGroupSettings } from '../resources/group-settings/adapter.js';
 import { normalizeColor } from '../resources/labels/colors.js';
 import { listLabels } from '../resources/labels/adapter.js';
-import { LEVELS, levelName } from '../resources/levels.js';
+import { formOfSide } from '../resources/access.js';
+import { formOfRule, listApprovalRules } from '../resources/approval-rules/adapter.js';
+import { LEVELS, hasPeople, levelName, rolesOnly } from '../resources/levels.js';
 import type { Side } from '../resources/levels.js';
+import { readDocument } from '../resources/map-settings.js';
+import { NOBODY, readPeople } from '../resources/people.js';
+import { unlessUnoffered } from '../resources/premium.js';
+import {
+  formOfEnvironment,
+  listEnvironments,
+} from '../resources/protected-environments/adapter.js';
 import { listKeys } from '../resources/deploy-keys/adapter.js';
 import type { DeployKey } from '../resources/deploy-keys/adapter.js';
 import { listRules as listBranches } from '../resources/protected-branches/adapter.js';
 import type { Rule } from '../resources/protected-branches/adapter.js';
 import { listRules as listTags, singleLevel } from '../resources/protected-tags/adapter.js';
 import { observe } from '../resources/settings/compare.js';
-import type { Group, ProjectRef, Reader, Setting, Shape, Snapshot } from '../types/index.js';
+import type {
+  AccessEntry,
+  Group,
+  People,
+  ProjectRef,
+  Reader,
+  Setting,
+  Snapshot,
+} from '../types/index.js';
 
 type Tree = Record<string, unknown>;
 
@@ -37,25 +54,45 @@ type Secret = (text: string) => boolean;
 
 /** How omissions are collected, and what is never written. */
 interface Reading {
+  /** Whether the instance may have the families of GitLab Premium. */
+  readonly premium: boolean;
+  /** What GitLab did not let be read, said once for the whole group. */
+  readonly unoffered: Set<string>;
   readonly reader: Reader;
   readonly omit: Omit;
   readonly secret: Secret;
 }
 
-const FAMILIES = ['protected_branches', 'protected_tags', 'labels'] as const;
+const FAMILIES = [
+  'protected_branches',
+  'protected_tags',
+  'labels',
+  'approval_rules',
+  'protected_environments',
+] as const;
 type Family = (typeof FAMILIES)[number];
 
 const NOUNS: Readonly<Record<Family, string>> = {
   protected_branches: 'protected branch',
   protected_tags: 'protected tag',
   labels: 'label',
+  approval_rules: 'approval rule',
+  protected_environments: 'protected environment',
 };
 
-const NAME_SHAPES: Readonly<Record<Family, Shape>> = {
-  protected_branches: { kind: 'text', format: 'name' },
-  protected_tags: { kind: 'text', format: 'name' },
-  labels: { kind: 'text', format: 'label' },
-};
+/** The settings kept apart from the attributes of a project, by family. */
+const MAPS = [
+  { family: 'push_rules', endpoint: 'push_rule', noun: 'push rules' },
+  { family: 'approvals', endpoint: 'approvals', noun: 'approval settings' },
+] as const;
+
+const mapSettings = (family: string): Setting[] =>
+  Object.entries(PROJECT_MAPS[family] ?? {}).map(([name, shape]) => ({
+    key: `${family}.${name}`,
+    section: family,
+    name,
+    shape,
+  }));
 
 /** Whether any text of a value, at any depth, may hold a secret. */
 function holdsSecret(value: unknown, secret: Secret): boolean {
@@ -88,13 +125,22 @@ function settingsOf(
 /** The word for one side of a rule, when a single role or no one says it all. */
 function wordOf(side: Side): string | undefined {
   const name = levelName(side.roles);
-  return !side.other && Object.hasOwn(LEVELS, name) ? name : undefined;
+  return !side.other && !hasPeople(side) && Object.hasOwn(LEVELS, name) ? name : undefined;
+}
+
+/** One side of a rule as the file writes it, or nothing when it cannot. */
+function accessOf(side: Side, people: People): string | AccessEntry[] | undefined {
+  if (!hasPeople(side)) return wordOf(side);
+  const known =
+    side.users.every((id) => people.userNames.has(id)) &&
+    side.groups.every((id) => people.groupNames.has(id));
+  return !side.other && known ? formOfSide(side, people) : undefined;
 }
 
 /** A branch rule as the file writes it, or nothing when it cannot. */
-function branchOf(rule: Rule, keys: readonly DeployKey[]): Tree | undefined {
-  const push = wordOf(rule.push);
-  const merge = wordOf(rule.merge);
+function branchOf(rule: Rule, keys: readonly DeployKey[], people: People): Tree | undefined {
+  const push = accessOf(rule.push, people);
+  const merge = accessOf(rule.merge, people);
   if (!push || !merge || rule.merge.keys.length > 0) return undefined;
   const titles: string[] = [];
   for (const id of rule.push.keys) {
@@ -125,7 +171,91 @@ async function allowed<Item>(read: () => Promise<Item[]>, refused: () => void): 
   }
 }
 
-/** The three lists of one project, sorted by name. */
+/** What a family of GitLab Premium holds, or nothing when it cannot be read. */
+async function offered<Item>(
+  reading: Reading,
+  what: string,
+  read: () => Promise<Item>,
+): Promise<Item | undefined> {
+  const found = await unlessUnoffered(read);
+  if (found === undefined) reading.unoffered.add(what);
+  return found;
+}
+
+/** The push rules and approval settings of one project. */
+async function mapsOf(reading: Reading, id: number, where: string) {
+  const values: [string, unknown][] = [];
+  if (!reading.premium) return values;
+  for (const { family, endpoint, noun } of MAPS) {
+    const held = await offered(reading, noun, () => readDocument(reading.reader, id, endpoint));
+    if (held) values.push(...settingsOf(held, mapSettings(family), where, reading));
+    /** Push rules may never have been configured; approval settings always exist. */
+    if (held === null && family === 'approvals') {
+      reading.omit(where, `${noun}: GitLab returned none`);
+    }
+  }
+  return values;
+}
+
+/** The approval rules of one project that the file can express. */
+async function approvalRulesOf(reading: Reading, id: number, where: string) {
+  const found = reading.premium
+    ? await offered(reading, 'approval rules', () => listApprovalRules(reading.reader, id))
+    : undefined;
+  if (!found) return [];
+  const people = {
+    ...NOBODY,
+    userNames: new Map(found.users.map((user) => [user.id, user.name])),
+    groupNames: new Map(found.groups.map((group) => [group.id, group.name])),
+  };
+  return found.rules.flatMap((rule) => {
+    const why = !['regular', 'any_approver'].includes(rule.type)
+      ? 'GitLab keeps it itself'
+      : rule.hiddenGroups
+        ? 'it has groups the token cannot see'
+        : found.rules.filter((other) => other.name === rule.name).length > 1
+          ? 'several rules have this name'
+          : undefined;
+    if (why === undefined) return [{ name: rule.name, entry: formOfRule(rule, people) as Tree }];
+    const which = reading.secret(rule.name)
+      ? 'an approval rule'
+      : `approval rule ${quote(rule.name)}`;
+    reading.omit(where, `${which}: ${why}`);
+    return [];
+  });
+}
+
+/** The protected environments of one project that the file can express. */
+async function environmentsOf(reading: Reading, id: number, where: string) {
+  const found = reading.premium
+    ? await offered(reading, 'protected environments', () => listEnvironments(reading.reader, id))
+    : undefined;
+  if (!found) return [];
+  const entries = found.flatMap((held) => [...held.deploy, ...held.approvals]);
+  const ids = (kind: string) =>
+    entries.filter((entry) => entry.kind === kind).map((entry) => entry.value);
+  const people = await readPeople(reading.reader, id, {
+    userIds: ids('user'),
+    groupIds: ids('group'),
+  });
+  return found.map((held) => {
+    const known = [...held.deploy, ...held.approvals].every(
+      (entry) =>
+        !entry.inherited &&
+        entry.kind !== 'unknown' &&
+        (entry.kind !== 'user' || people.userNames.has(entry.value)) &&
+        (entry.kind !== 'group' || people.groupNames.has(entry.value)),
+    );
+    if (!known && !reading.secret(held.name)) {
+      const why = 'it holds entries that the file cannot express';
+      reading.omit(where, `protected environment ${quote(held.name)}: ${why}`);
+    }
+    const form = formOfEnvironment(held.name, held.deploy, held.approvals, people);
+    return { name: held.name, entry: known ? (form as Tree) : undefined };
+  });
+}
+
+/** The lists of one project, sorted by name. */
 async function listsOf(reading: Reading, id: number, where: string) {
   const { reader, omit, secret } = reading;
   const list = <Item>(what: string, read: () => Promise<Item[]>) =>
@@ -136,6 +266,16 @@ async function listsOf(reading: Reading, id: number, where: string) {
     ? await list('deploy keys', () => listKeys(reader, id))
     : [];
   const tags = await list('protected tags', () => listTags(reader, id));
+  const sides = [
+    ...rules.flatMap((rule) => [rule.push, rule.merge]),
+    ...tags.map((rule) => rule.create),
+  ];
+  const people = await readPeople(reader, id, {
+    userIds: sides.flatMap((side) => side.users),
+    groupIds: sides.flatMap((side) => side.groups),
+  });
+  const approvals = await approvalRulesOf(reading, id, where);
+  const environments = await environmentsOf(reading, id, where);
   const labels = await list('labels', () => listLabels(reader, id));
 
   const lists = new Map<string, unknown>();
@@ -148,18 +288,22 @@ async function listsOf(reading: Reading, id: number, where: string) {
           ? 'a deploy key title looks like a secret'
           : 'it holds something that looks like a secret';
       omit(where, `${family} ${quote(name)}: ${what}`);
-    } else if (entry && validate(NAME_SHAPES[family], name).length === 0) into.push(entry);
+    } else if (entry && validate(LISTS[family], [entry]).length === 0) into.push(entry);
     else omit(where, `${family} ${quote(name)}: the file cannot express it`);
   };
   const branches: Tree[] = [];
   for (const rule of rules) {
-    keep('protected_branches', rule.name, branchOf(rule, keys), branches);
+    keep('protected_branches', rule.name, branchOf(rule, keys, people), branches);
   }
   const protectedTags: Tree[] = [];
   for (const rule of tags) {
     const level = singleLevel(rule);
     const create =
-      level === undefined ? undefined : wordOf({ roles: [level], keys: [], other: false });
+      level !== undefined
+        ? wordOf(rolesOnly([level]))
+        : hasPeople(rule.create) && rule.create.keys.length === 0
+          ? accessOf(rule.create, people)
+          : undefined;
     const entry = create ? { name: rule.name, create } : undefined;
     keep('protected_tags', rule.name, entry, protectedTags);
   }
@@ -170,7 +314,15 @@ async function listsOf(reading: Reading, id: number, where: string) {
     const entry = { name, color: hex, ...(description ? { description } : {}) };
     keep('labels', name, fits ? entry : undefined, ownLabels);
   }
+  const approvalEntries: Tree[] = [];
+  for (const { name, entry } of approvals) keep('approval_rules', name, entry, approvalEntries);
+  const protections: Tree[] = [];
+  for (const { name, entry } of environments) {
+    if (entry) keep('protected_environments', name, entry, protections);
+  }
   for (const [family, entries] of [
+    ['approval_rules', approvalEntries],
+    ['protected_environments', protections],
     ['protected_branches', branches],
     ['protected_tags', protectedTags],
     ['labels', ownLabels],
@@ -186,6 +338,7 @@ async function heldOf(reading: Reading, project: ProjectRef): Promise<Held> {
   const attributes = record(await reading.reader.get(path), path);
   const values = new Map([
     ...settingsOf(attributes, ALL_SETTINGS, project.path, reading),
+    ...(await mapsOf(reading, project.id, project.path)),
     ...(await listsOf(reading, project.id, project.path)),
   ]);
   return { path: project.path, values };
@@ -232,7 +385,11 @@ function put(layer: Tree, key: string, value: unknown): void {
 function projectsPart(projects: readonly Held[], shared: boolean): Tree {
   const defaults: Tree = {};
   const entries = new Map<string, Tree>();
-  const keys = [...ALL_SETTINGS.map(({ key }) => key), ...FAMILIES];
+  const keys = [
+    ...ALL_SETTINGS.map(({ key }) => key),
+    ...MAPS.flatMap(({ family }) => mapSettings(family).map(({ key }) => key)),
+    ...FAMILIES,
+  ];
   for (const key of keys) {
     const common = shared ? commonOf(key, projects) : undefined;
     if (common) put(defaults, key, common.value);
@@ -302,17 +459,21 @@ function written(value: unknown): string {
  *
  * @param path - Full path of the group.
  * @param token - The token in use, which is never written.
+ * @param premium - Whether to read the families of GitLab Premium.
  * @returns The YAML, and what was left out of it.
  */
 export async function snapshotGroup(
   reader: Reader,
   path: string,
   token: string,
+  premium = false,
 ): Promise<Snapshot> {
   const { group, projects } = await discoverProjects(reader, path);
   const omitted: string[] = [];
   const reading: Reading = {
     reader,
+    premium,
+    unoffered: new Set(),
     omit: (where, what) => {
       omitted.push(`${printable(where)}: ${what}`);
     },
@@ -340,6 +501,11 @@ export async function snapshotGroup(
     ...(subgroups.length === 0 ? {} : { subgroups: Object.fromEntries(subgroups) }),
     ...projectsPart(held, named.length === live.length),
   };
+  for (const what of reading.unoffered) {
+    omitted.push(
+      `${what}: GitLab does not let the token read them in every project (GitLab Premium, or a higher role)`,
+    );
+  }
   const left = projects.length - live.length;
   if (left > 0) omitted.push(`${left} archived or deleted projects are not listed`);
   omitted.sort((a, b) => a.localeCompare(b, 'en'));

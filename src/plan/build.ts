@@ -33,6 +33,7 @@ async function planTarget(
   const parts = [];
   const blocked = [];
   const ignored = [];
+  const notes = [];
   let notCompared = 0;
   for (const adapter of adapters) {
     const state = await adapter.read(reader, target);
@@ -40,13 +41,14 @@ async function planTarget(
     blocked.push(...found.blocked);
     ignored.push(...(found.ignored ?? []));
     notCompared += found.notCompared ?? 0;
+    notes.push(...(found.notes ?? []));
     /** A change of visibility may have to wait for the one above or below it. */
     const planned = found.planned.map((item) =>
       needs.length > 0 && (item.phase !== undefined || item.last) ? { ...item, needs } : item,
     );
     parts.push({ adapter, planned });
   }
-  return { target, parts, blocked, ignored, notCompared };
+  return { target, parts, blocked, ignored, notCompared, notes };
 }
 
 const exitOf = ({ parts, blocked }: TargetPlan): ExitCode => {
@@ -150,10 +152,10 @@ export async function buildPlan(
     projects: [],
     ...built.get(outcome.group),
   }));
-  const notCompared = [...built.values()]
-    .flatMap((group) => [...group.groups, ...group.projects])
-    .reduce((total, plan) => total + plan.notCompared, 0);
+  const targets = [...built.values()].flatMap((group) => [...group.groups, ...group.projects]);
+  const notCompared = targets.reduce((total, plan) => total + plan.notCompared, 0);
   const notes = [
+    ...new Set(targets.flatMap((plan) => plan.notes)),
     ...(notCompared > 0
       ? [`${notCompared} value(s) were not compared: their environment variables are absent.`]
       : []),

@@ -2,7 +2,7 @@
 
 import { redact } from './format.js';
 
-/** Fields that hold a word of Kitsuform, a version, a date or a digest. */
+/** Fields that hold a word of Kitsuform, a version, a date, an id or a digest. */
 const FIXED = new Set([
   'action',
   'code',
@@ -11,6 +11,7 @@ const FIXED = new Set([
   'createdAt',
   'edition',
   'expiresAt',
+  'identity',
   'kind',
   'kitsuformVersion',
   'risk',

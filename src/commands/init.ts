@@ -63,13 +63,14 @@ function writeNew(path: string, yaml: string): void {
 
 /** `init`: a policy that asks for what a group holds now. */
 export async function runInit(args: CliArguments, runtime: Runtime): Promise<CommandResult> {
-  const { host, reader, notes, client } = await openSession({
+  const { host, reader, notes, client, instance } = await openSession({
     host: args.host,
     concurrency: args.concurrency,
     env: runtime.env,
     now: runtime.now,
   });
-  const snapshot = await snapshotGroup(reader, args.groups[0] ?? '', client.token);
+  const premium = instance.edition !== 'CE';
+  const snapshot = await snapshotGroup(reader, args.groups[0] ?? '', client.token, premium);
   checkLoads(snapshot.yaml, (runtime.now ?? Date.now)());
   if (args.out !== undefined) writeNew(args.out, snapshot.yaml);
 

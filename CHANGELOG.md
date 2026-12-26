@@ -7,6 +7,34 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
+It now manages the push rules, approvals and protected environments of GitLab Premium, and users
+and groups in protected branches and tags. These were developed against the API reference of
+GitLab 19.7 and tried on GitLab EE 19.7 without a license and against a local stand-in for the
+Premium endpoints, not on Premium.
+
+### Added
+
+- `push_rules` and `approvals` for projects, in every project layer.
+- `approval_rules` and `protected_environments` for projects.
+- Lists of roles, users and groups in `push` and `merge` of `protected_branches`, and in
+  `create` of `protected_tags`.
+- `init` writes these from a project that has them.
+
+Protected branches, tags and environments only take groups invited to the project itself.
+Approval rules also take the groups above it.
+
+### Changed
+
+- An access entry is only read as a role when GitLab describes it as one, so a group or deploy
+  key that the token cannot see is left alone.
+- A new branch rule with one level per side is created with that level.
+- A saved plan keeps the ids of the users and groups, and the fingerprints of the deploy keys,
+  that protections name, and is refused when they differ.
+- When a tag rule is not left as asked, the message says what GitLab holds.
+- A user search that answers with another user finds nobody.
+
 ## [0.4.0] - 2026-12-25
 
 It now manages CI/CD variables, webhooks and deploy keys, without any secret in the policy or

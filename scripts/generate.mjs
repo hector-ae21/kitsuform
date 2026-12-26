@@ -9,6 +9,7 @@ import {
   GROUP_SETTINGS,
   LISTS,
   PROJECT_FIELDS,
+  PROJECT_MAPS,
   SETTINGS,
 } from '../dist/config/shape.js';
 import { outputSchema, planSchema } from '../dist/report/schema.js';
@@ -64,6 +65,13 @@ function values(shape) {
       : 'list of texts';
   }
   if (shape.kind === 'list') return 'list of entries';
+  if (shape.kind === 'branches') return '`all protected`, or a list of branch names';
+  if (shape.kind === 'access') {
+    const counted = shape.counted ? ', each with `required`' : '';
+    const list = `list of \`level\`, \`user\` or \`group\` entries${counted}`;
+    const roles = shape.levels.map((value) => `\`${value}\``).join(', ');
+    return shape.single ? `${roles}, or a ${list}` : list;
+  }
   if (shape.kind === 'text') {
     return shape.maxLength ? `text, at most ${shape.maxLength} characters` : 'text';
   }
@@ -111,6 +119,9 @@ function tables() {
     table('Group settings', groupSettings(), true),
     ...Object.entries(SETTINGS).map(([section, fields]) =>
       table(`Settings: \`${section}\``, fields, true),
+    ),
+    ...Object.entries(PROJECT_MAPS).map(([name, fields]) =>
+      table(`Settings: \`${name}\``, fields, true),
     ),
     ...Object.entries(LISTS).map(([name, shape]) => table(`Entries of \`${name}\``, shape.fields)),
     '',

@@ -70,6 +70,9 @@ Besides settings, a policy can declare
 [CI/CD variables, webhooks and deploy keys](docs/secrets.md), whose secrets stay out of the file
 and out of every output.
 
+With GitLab Premium, it can also declare
+[push rules, approvals and protected environments](docs/approvals-and-environments.md).
+
 To run it from GitLab CI/CD, see [run in CI](docs/run-in-ci.md).
 
 To start from what a group has now instead of writing the file by hand:

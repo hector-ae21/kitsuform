@@ -6,6 +6,7 @@
 
 import { normalizeColor } from '../../src/resources/labels/colors.js';
 import type { Forced, Received } from './fake-gitlab.js';
+import type { Premium } from './fake-premium.js';
 import { secretRoute } from './fake-secrets.js';
 import type { Hook, Variable } from './fake-secrets.js';
 
@@ -13,7 +14,8 @@ type Body = Record<string, unknown>;
 
 /** One entry of an access level list. */
 export interface Access {
-  access_level: number;
+  id?: number;
+  access_level?: number;
   user_id?: number | null;
   group_id?: number | null;
   deploy_key_id?: number;
@@ -58,6 +60,8 @@ export interface Resources {
   hooks: Hook[];
   /** Branches of the repository. */
   refs: string[];
+  /** Present when the project has GitLab Premium. */
+  premium?: Premium;
 }
 
 export const missing = (): Forced => ({ status: 404, body: { message: '404 Not Found' } });

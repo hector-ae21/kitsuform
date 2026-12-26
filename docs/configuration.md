@@ -109,8 +109,11 @@ the project that have write access; `[]` removes them all.
 
 ### Protected tags
 
-`create` says who may create a tag that matches the name. A rule that allows users, groups or
-several roles is not replaced.
+`create` says who may create a tag that matches the name. With one level, a rule that allows
+users, groups or several roles is not replaced.
+
+With GitLab Premium, `push`, `merge` and `create` also take a list of
+[roles, users and groups](approvals-and-environments.md#users-and-groups-in-protected-branches-and-tags).
 
 ### Labels
 
@@ -281,13 +284,42 @@ subgroups.
 | `keep_latest_artifact` | `keep_latest_artifact` | `true`, `false` | Keep the latest artifacts. |
 | `auto_devops` | `auto_devops_enabled` | `true`, `false` | Auto DevOps. |
 
+### Settings: `push_rules`
+
+| Key | GitLab attribute | Values | Meaning |
+| --- | --- | --- | --- |
+| `deny_delete_tag` | `deny_delete_tag` | `true`, `false` | Tags cannot be deleted by a push. |
+| `member_check` | `member_check` | `true`, `false` | Commit authors must be users of GitLab. |
+| `prevent_secrets` | `prevent_secrets` | `true`, `false` | Refuse files that are likely to hold secrets. |
+| `commit_message` | `commit_message_regex` | text | Expression commit messages must match. |
+| `commit_message_not` | `commit_message_negative_regex` | text | Expression commit messages must not match. |
+| `branch_name` | `branch_name_regex` | text | Expression branch names must match. |
+| `author_email` | `author_email_regex` | text | Expression author emails must match. |
+| `file_name_not` | `file_name_regex` | text | Expression file names must not match. |
+| `max_file_size` | `max_file_size` | 0 to 2147483647 | Largest file in MB; 0 is no limit. |
+| `committer_check` | `commit_committer_check` | `true`, `false` | Committers use a verified email. |
+| `committer_name_check` | `commit_committer_name_check` | `true`, `false` | The author name matches the GitLab account. |
+| `reject_unsigned_commits` | `reject_unsigned_commits` | `true`, `false` | Refuse unsigned commits. |
+| `reject_non_dco_commits` | `reject_non_dco_commits` | `true`, `false` | Refuse commits without a sign-off. |
+
+### Settings: `approvals`
+
+| Key | GitLab attribute | Values | Meaning |
+| --- | --- | --- | --- |
+| `reset_on_push` | `reset_approvals_on_push` | `true`, `false` | A push removes the approvals. |
+| `author_approval` | `merge_requests_author_approval` | `true`, `false` | Authors may approve. |
+| `committer_approval` | `merge_requests_disable_committers_approval` | `true`, `false` | Committers may approve. |
+| `overrides_per_merge_request` | `disable_overriding_approvers_per_merge_request` | `true`, `false` | Approvers can be changed in each merge request. |
+| `require_reauthentication` | `require_reauthentication_to_approve` | `true`, `false` | Approving asks to sign in again. |
+| `reset_code_owners` | `selective_code_owner_removals` | `true`, `false` | A push removes the approvals of the code owners of what changed. Needs reset_on_push off. |
+
 ### Entries of `protected_branches`
 
 | Key | Values | Meaning |
 | --- | --- | --- |
 | `name` | text | Name; `*` is a wildcard. |
-| `push` | `no one`, `developers`, `maintainers`, `administrators` | Who may push. Needed to protect a new branch. |
-| `merge` | `no one`, `developers`, `maintainers`, `administrators` | Who may merge. Needed to protect a new branch. |
+| `push` | `no one`, `developers`, `maintainers`, `administrators`, or a list of `level`, `user` or `group` entries | Who may push. Needed to protect a new branch. |
+| `merge` | `no one`, `developers`, `maintainers`, `administrators`, or a list of `level`, `user` or `group` entries | Who may merge. Needed to protect a new branch. |
 | `allow_force_push` | `true`, `false` | Force push. A new protection defaults to `false`. |
 | `deploy_keys` | list of texts | Titles of the deploy keys that may push. |
 | `state` | `present`, `absent` | `absent` removes it. Default `present`. |
@@ -297,7 +329,7 @@ subgroups.
 | Key | Values | Meaning |
 | --- | --- | --- |
 | `name` | text | Name; `*` is a wildcard. |
-| `create` | `no one`, `developers`, `maintainers`, `administrators` | Who may create a matching tag. |
+| `create` | `no one`, `developers`, `maintainers`, `administrators`, or a list of `level`, `user` or `group` entries | Who may create a matching tag. |
 | `state` | `present`, `absent` | `absent` removes it. Default `present`. |
 
 ### Entries of `labels`
@@ -344,6 +376,27 @@ subgroups.
 | `key` | text | The public key. |
 | `title` | text, at most 255 characters | Title, needed to add it. |
 | `can_push` | `true`, `false` | Write access to the repository. A new key defaults to `false`. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
+
+### Entries of `approval_rules`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `name` | text, at most 1024 characters | Name of the rule. |
+| `required` | 0 to 100 | Approvals needed. |
+| `users` | list of texts | Usernames of members who may approve. |
+| `groups` | list of texts | Full paths of groups who may approve. |
+| `branches` | `all protected`, or a list of branch names | Protected branches it applies to; an empty list is every branch. |
+| `any` | `true`, `false` | The one rule any eligible user can fulfil; it takes no users or groups. |
+| `state` | `present`, `absent` | `absent` removes it. Default `present`. |
+
+### Entries of `protected_environments`
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `name` | text, at most 255 characters | Name of the environment. |
+| `deploy` | list of `level`, `user` or `group` entries | Who may deploy. Needed to protect a new environment. |
+| `approvals` | list of `level`, `user` or `group` entries, each with `required` | Who approves a deployment, and how many approvals of each. |
 | `state` | `present`, `absent` | `absent` removes it. Default `present`. |
 
 <!-- keys:end -->

@@ -22,11 +22,39 @@ function digestOf(config: Config): string {
 
 /** The groups of a plan as they are saved. */
 function groupsOf(plan: BuiltPlan): SavedPlan['groups'] {
-  return plan.groups.map(({ outcome, id }) => ({
-    path: outcome.group,
-    id: id ?? 0,
-    changes: outcome.result?.changes ?? [],
-    blocked: outcome.result?.blocked ?? [],
+  return plan.groups.map(({ outcome, id, groups, projects }) => {
+    const pins = new Map(
+      [...groups, ...projects]
+        .flatMap((target) => target.parts.flatMap((part) => part.planned))
+        .flatMap(({ change, pinned }) => (pinned?.length ? [[change.id, pinned] as const] : [])),
+    );
+    const changes = (outcome.result?.changes ?? []).map((change) => {
+      const identity = pins.get(change.id);
+      return identity ? { ...change, identity } : change;
+    });
+    return { path: outcome.group, id: id ?? 0, changes, blocked: outcome.result?.blocked ?? [] };
+  });
+}
+
+/** Whether an id of a change is that of a person or a group. */
+const personal = (pin: string): boolean => /^[a-z.]+\.(user|group):/.test(pin);
+
+/**
+ * The fresh groups as a saved plan can vouch for them: a change saved without
+ * identity is compared without one only when it names no person nor group.
+ */
+function comparable(saved: SavedPlan, fresh: BuiltPlan): SavedPlan['groups'] {
+  const bare = new Set(
+    saved.groups.flatMap(({ changes }) =>
+      changes.flatMap(({ id, identity }) => (identity ? [] : [id])),
+    ),
+  );
+  return groupsOf(fresh).map((group) => ({
+    ...group,
+    changes: group.changes.map((change) => {
+      const { identity, ...rest } = change;
+      return bare.has(change.id) && !identity?.some(personal) ? rest : change;
+    }),
   }));
 }
 
@@ -146,7 +174,7 @@ export function checkSavedSession(saved: SavedPlan, session: Session): void {
  * changes and blocked differences.
  */
 export function compareSaved(saved: SavedPlan, fresh: BuiltPlan): void {
-  if (!isComplete(fresh) || canonical(saved.groups) !== canonical(groupsOf(fresh))) {
+  if (!isComplete(fresh) || canonical(saved.groups) !== canonical(comparable(saved, fresh))) {
     throw stale('no longer matches GitLab, so nothing was applied.', 'plan.stale');
   }
 }

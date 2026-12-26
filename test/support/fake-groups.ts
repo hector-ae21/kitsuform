@@ -134,6 +134,14 @@ export function memberRoute(
   const sent = (body ?? {}) as Attributes;
   const held = contents.members.get(target['id']) ?? [];
   contents.members.set(target['id'], held);
+  if (method === 'GET' && key === 'all' && user === undefined) {
+    const wanted = query.get('user_ids')?.split(',').map(Number);
+    const every = lineOf(contents, target)
+      .concat(target)
+      .flatMap((entry) => contents.members.get(entry['id']) ?? []);
+    const once = new Map(every.map((member) => [member.id, member]));
+    return { list: [...once.values()].filter((member) => !wanted || wanted.includes(member.id)) };
+  }
   if (method === 'GET' && key === 'all') {
     const found = lineOf(contents, target)
       .concat(target)

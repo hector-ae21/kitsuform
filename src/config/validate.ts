@@ -62,8 +62,25 @@ export function validate(
         typeof value === 'string' && shape.values.includes(value),
         `one of ${shape.values.join(', ')}`,
       );
+    case 'access':
+      return validateAccess(shape, value, path);
+    case 'branches':
+      return expect(
+        value === 'all protected' ||
+          (Array.isArray(value) &&
+            value.every((item) => typeof item === 'string' && FORMATS.name.holds(item))),
+        '"all protected" or a list of branch names',
+      );
     case 'texts': {
       const { values } = shape;
+      const rule = shape.format && FORMATS[shape.format];
+      if (rule) {
+        return expect(
+          Array.isArray(value) &&
+            value.every((item) => typeof item === 'string' && rule.holds(item)),
+          `a list, each ${rule.what}`,
+        );
+      }
       if (values) {
         return expect(
           Array.isArray(value) && value.every((item) => values.includes(item as string)),
@@ -115,6 +132,15 @@ export function validate(
 const addressable = (text: string): boolean => text !== '.' && text !== '..';
 
 const FORMATS = {
+  username: {
+    holds: (text: string) => text !== '' && !/[\s/]/.test(text) && addressable(text),
+    what: 'a username, without spaces or "/", and not "." or ".."',
+  },
+  path: {
+    holds: (text: string) =>
+      text.split('/').every((part) => part !== '' && part.trim() === part && addressable(part)),
+    what: 'a path without empty parts, spaces around them, "." or ".."',
+  },
   name: {
     holds: (text: string) => text !== '' && text.trim() === text && addressable(text),
     what: 'a name without spaces at either end, and not "." or ".."',
@@ -159,17 +185,7 @@ function isWebhookUrl(text: string): boolean {
 }
 
 /** The names a map takes as keys. None may change the address of a request. */
-const NAMES = {
-  username: {
-    holds: (text: string) => !/[\s/]/.test(text) && addressable(text),
-    what: 'a username, without spaces or "/", and not "." or ".."',
-  },
-  path: {
-    holds: (text: string) =>
-      text.split('/').every((part) => part !== '' && part.trim() === part && addressable(part)),
-    what: 'a path without empty parts, spaces around them, "." or ".."',
-  },
-};
+const NAMES = { username: FORMATS.username, path: FORMATS.path };
 
 /** Whether a text is a day of the calendar, as `YYYY-MM-DD`. */
 function isDate(text: string): boolean {
@@ -215,6 +231,46 @@ function validateGrant(
   return problems;
 }
 
+type AccessShape = Extract<Shape, { kind: 'access' }>;
+
+const TARGETS = ['level', 'user', 'group'] as const;
+
+/** One role where it is allowed, or a list with one role, user or group in each entry. */
+function validateAccess(shape: AccessShape, value: unknown, path: readonly string[]): Problem[] {
+  const name = quote(path.join('.'));
+  const wrong = (at: readonly string[], message: string): Problem => ({ path: at, message });
+  const roles = shape.levels.join(', ');
+  if (shape.single && typeof value === 'string' && shape.levels.includes(value)) return [];
+  if (!Array.isArray(value) || (value.length === 0 && !shape.empty)) {
+    const alone = shape.single ? `one of ${roles}, or ` : '';
+    return [wrong(path, `${name} must be ${alone}a list of roles, users and groups`)];
+  }
+  const fields: Record<string, Shape> = {
+    level: { kind: 'choice', values: shape.levels },
+    user: { kind: 'text', format: 'username' },
+    group: { kind: 'text', format: 'path' },
+    ...(shape.counted ? { required: { kind: 'integer', minimum: 1, maximum: 100 } } : {}),
+  };
+  const seen = new Set<string>();
+  return value.flatMap((entry, index) => {
+    const at = [...path, String(index)];
+    const found = validate({ kind: 'object', fields }, entry, at);
+    if (!isMapping(entry) || found.length > 0) return found;
+    const targets = TARGETS.filter((key) => Object.hasOwn(entry, key));
+    const where = quote(at.join('.'));
+    if (targets.length !== 1) {
+      return [wrong(at, `${where} needs exactly one of "level", "user" and "group"`)];
+    }
+    if (shape.counted && !Object.hasOwn(entry, 'required')) {
+      return [wrong(at, `${where} needs "required"`)];
+    }
+    const claim = `${targets[0]}:${String(entry[targets[0]!]).toLowerCase()}`;
+    const again = seen.has(claim);
+    seen.add(claim);
+    return again ? [wrong(at, `${name} names one of them twice`)] : [];
+  });
+}
+
 type ListShape = Extract<Shape, { kind: 'list' }>;
 type Entry = Readonly<Record<string, unknown>>;
 
@@ -240,6 +296,17 @@ const NAMED: Identity = {
 };
 
 const IDENTITIES: Readonly<Record<NonNullable<ListShape['entries']>, Identity>> = {
+  approval_rule: {
+    keys: ['name'],
+    claims: ({ name, any }) => [
+      ...(text(name)
+        ? [{ key: 'name', claim: `name:${name}`, message: `names ${quote(name)} twice` }]
+        : []),
+      ...(any === true
+        ? [{ key: 'any', claim: 'any', message: 'declares more than one rule with "any"' }]
+        : []),
+    ],
+  },
   variable: {
     keys: ['key', 'environment'],
     clear: ['value', 'value_from'],
@@ -290,6 +357,10 @@ function validateEntries(
     if (absent && extra.length > 0) {
       const only = keys.map((key) => `"${key}"`).join(' and ');
       const message = `${quote(at.join('.'))} is "state: absent", so it takes only ${only}`;
+      problems.push({ path: at, message });
+    }
+    if (entry['any'] === true && ('users' in entry || 'groups' in entry)) {
+      const message = `${quote(at.join('.'))} is the rule of "any" user, so it takes no "users" or "groups"`;
       problems.push({ path: at, message });
     }
     if (entry['hidden'] === true && entry['masked'] === false) {

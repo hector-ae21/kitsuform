@@ -4,12 +4,16 @@
  */
 
 import type { ResourceAdapter, TargetKind } from '../types/index.js';
+import { approvalRulesAdapter } from './approval-rules/adapter.js';
+import { approvalsAdapter } from './approvals/adapter.js';
 import { deployKeysAdapter } from './deploy-keys/adapter.js';
 import { groupSettingsAdapter } from './group-settings/adapter.js';
 import { labelsAdapter } from './labels/adapter.js';
 import { membersAdapter } from './members/adapter.js';
 import { protectedBranchesAdapter } from './protected-branches/adapter.js';
+import { protectedEnvironmentsAdapter } from './protected-environments/adapter.js';
 import { protectedTagsAdapter } from './protected-tags/adapter.js';
+import { pushRulesAdapter } from './push-rules/adapter.js';
 import { settingsAdapter } from './settings/adapter.js';
 import { variablesAdapter } from './variables/adapter.js';
 import type { SecretOptions } from './variables/adapter.js';
@@ -47,6 +51,10 @@ export function createAdapters(
       webhooksAdapter(secrets),
       members,
       shares,
+      pushRulesAdapter(),
+      approvalsAdapter(),
+      approvalRulesAdapter(),
+      protectedEnvironmentsAdapter(),
     ] as ResourceAdapter<unknown>[],
   };
 }

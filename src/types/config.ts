@@ -7,11 +7,25 @@ export type Level = 'no one' | 'developers' | 'maintainers' | 'administrators';
 /** Whether an entry of a list should exist. */
 export type State = 'present' | 'absent';
 
+/** One who may do something: a role, a user or a group. */
+export interface AccessEntry {
+  readonly level?: Level;
+  /** Username. */
+  readonly user?: string;
+  /** Full path of the group. */
+  readonly group?: string;
+  /** Approvals needed from it, for those who approve a deployment. */
+  readonly required?: number;
+}
+
+/** A single role, or the roles, users and groups one by one. */
+export type AccessRule = Level | readonly AccessEntry[];
+
 /** A protected branch. A key left out is not managed. */
 export interface BranchRule {
   readonly name: string;
-  readonly push?: Level;
-  readonly merge?: Level;
+  readonly push?: AccessRule;
+  readonly merge?: AccessRule;
   readonly allow_force_push?: boolean;
   /** Titles of the deploy keys that may push. */
   readonly deploy_keys?: readonly string[];
@@ -21,7 +35,30 @@ export interface BranchRule {
 /** A protected tag. */
 export interface TagRule {
   readonly name: string;
-  readonly create?: Level;
+  readonly create?: AccessRule;
+  readonly state?: State;
+}
+
+/** A merge request approval rule. A key left out is not managed. */
+export interface ApprovalRule {
+  readonly name: string;
+  readonly required?: number;
+  /** Usernames. */
+  readonly users?: readonly string[];
+  /** Full paths. */
+  readonly groups?: readonly string[];
+  /** The protected branches it applies to; an empty list means every branch. */
+  readonly branches?: 'all protected' | readonly string[];
+  /** The rule that any eligible user can fulfil. */
+  readonly any?: boolean;
+  readonly state?: State;
+}
+
+/** A protected environment. A key left out is not managed. */
+export interface EnvironmentRule {
+  readonly name: string;
+  readonly deploy?: readonly AccessEntry[];
+  readonly approvals?: readonly AccessEntry[];
   readonly state?: State;
 }
 
@@ -103,6 +140,8 @@ export interface ResourceLists {
   readonly variables?: readonly VariableRule[];
   readonly webhooks?: readonly WebhookRule[];
   readonly deploy_keys?: readonly DeployKeyRule[];
+  readonly approval_rules?: readonly ApprovalRule[];
+  readonly protected_environments?: readonly EnvironmentRule[];
 }
 
 /**
