@@ -519,18 +519,6 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
               ...(merge.length > 0 ? { allowed_to_merge: merge } : {}),
             }),
           );
-        } else if (change.action === 'create' && after) {
-          failure = await attempt(() =>
-            writer.post(base, {
-              name,
-              push_access_level: allowing(after.push.roles)[0] ?? 0,
-              merge_access_level: allowing(after.merge.roles)[0] ?? 0,
-              allow_force_push: after.force,
-              ...(after.push.keys.length === 0
-                ? {}
-                : { allowed_to_push: after.push.keys.map((id) => ({ deploy_key_id: id })) }),
-            }),
-          );
         } else if (after) {
           ids ??= await ruleIds(writer, target.resource.fullPath).catch((error: unknown) => {
             if (!(error instanceof GitLabError)) throw error;

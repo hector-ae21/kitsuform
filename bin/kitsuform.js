@@ -37,6 +37,7 @@ function refuse(message, exitCode, code) {
           host: null,
           exitCode,
           groups: [],
+          warnings: [],
           error: { code, message },
         },
         null,

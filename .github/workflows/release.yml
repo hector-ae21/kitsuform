@@ -192,7 +192,7 @@ jobs:
           node -e '
             const [pack] = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
             const packed = new Set(pack.files.map((file) => file.path));
-            const required = ["bin/kitsuform.js", "dist/index.js", "dist/index.d.ts", "CHANGELOG.md", "schema/config.schema.json", "schema/output.schema.json"];
+            const required = ["bin/kitsuform.js", "dist/index.js", "dist/index.d.ts", "CHANGELOG.md", "schema/config.schema.json", "schema/output.schema.json", "schema/plan.schema.json"];
             const missing = required.filter((path) => !packed.has(path));
             if (missing.length > 0) {
               console.error("::error::The package is missing " + missing.join(", "));
@@ -267,10 +267,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION_TAG: ${{ github.ref_name }}
         run: |
-          (cd schema && sha256sum config.schema.json output.schema.json) > "$RUNNER_TEMP/SHA256SUMS"
+          (cd schema && sha256sum config.schema.json output.schema.json plan.schema.json) > "$RUNNER_TEMP/SHA256SUMS"
           gh release upload "$VERSION_TAG" --clobber \
             schema/config.schema.json \
             schema/output.schema.json \
+            schema/plan.schema.json \
             "$RUNNER_TEMP/SHA256SUMS"
 
       - name: Published summary

@@ -221,14 +221,18 @@ describe('exit codes and diagnostic codes', () => {
     assert.deepEqual(compareCodes(before, [...CODES, 'conflict.new']), []);
   });
 
-  /** The literals of the source that have the form of a code. */
+  /** The literals of the source and the executable that have the form of a code. */
   function written(): Set<string> {
-    const source = resolve(root, 'src');
     const found = new Set<string>();
     const areas = [...new Set(CODES.map((code) => code.slice(0, code.indexOf('.'))))].join('|');
-    for (const file of readdirSync(source, { recursive: true, encoding: 'utf8' })) {
-      if (!file.endsWith('.ts') || file === 'codes.ts') continue;
-      const text = readFileSync(join(source, file), 'utf8');
+    const files = ['src', 'bin'].flatMap((name) => {
+      const folder = resolve(root, name);
+      const held = readdirSync(folder, { recursive: true, encoding: 'utf8' });
+      return held.map((file) => join(folder, file));
+    });
+    for (const file of files) {
+      if (!/\.[jt]s$/.test(file) || file.endsWith('codes.ts')) continue;
+      const text = readFileSync(file, 'utf8');
       for (const [, code] of text.matchAll(new RegExp(`['[]((?:${areas})\\.[a-z-]+)['\\]]`, 'g'))) {
         found.add(code!);
       }
@@ -242,7 +246,7 @@ describe('exit codes and diagnostic codes', () => {
     return found;
   }
 
-  test('the registry lists exactly the codes of the source', () => {
+  test('the registry lists exactly the codes of the source and the executable', () => {
     assert.deepEqual([...written()].sort(), [...CODES].sort());
   });
 });

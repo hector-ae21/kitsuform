@@ -47,6 +47,19 @@ npm run generate   # refreshes the JSON schemas and the tables of the documentat
    After an addition, record it with `UPDATE_CONTRACT=1 npm run test:unit` when a later
    version has to keep it.
 
+## Releasing
+
+A version that reaches `v1.x` is tagged, and `.github/workflows/release.yml` publishes it to npm
+with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is stored.
+The package on npmjs.com needs a trusted publisher for GitHub Actions with these values:
+
+| Field | Value |
+| --- | --- |
+| Organization or user | `hector-ae21` |
+| Repository | `kitsuform` |
+| Workflow filename | `release.yml` |
+| Environment name | `npm` |
+
 ## Security
 
 See [SECURITY.md](.github/SECURITY.md). Please do not open a public issue for a
