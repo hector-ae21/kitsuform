@@ -16,7 +16,7 @@ import type {
   WriteFailure,
 } from '../../types/index.js';
 import { blockedOf, changeOf } from '../change.js';
-import { LEVELS, levelName, sideOf, width } from '../levels.js';
+import { LEVELS, hasPeople, levelName, sideOf, width } from '../levels.js';
 import { VISIBILITY, observe, sameValue } from '../settings/compare.js';
 import { attempt } from '../write.js';
 
@@ -53,7 +53,9 @@ const isLevels = (part: string): boolean => part.startsWith('allowed_to_');
 /** Who may, in the words of the file, or `undefined` when it cannot express it. */
 function levelWord(entries: unknown): string | undefined {
   const side = sideOf(entries);
-  if (side.other || side.keys.length > 0 || side.roles.length !== 1) return undefined;
+  if (side.other || hasPeople(side) || side.keys.length > 0 || side.roles.length !== 1) {
+    return undefined;
+  }
   const name = levelName(side.roles);
   return Object.hasOwn(LEVELS, name) ? name : undefined;
 }
@@ -151,7 +153,7 @@ function protectionProblem(
     }
     if (!isLevels(part) || held === undefined) continue;
     const side = sideOf(held);
-    if (side.other || (asked && levelWord(held) === undefined)) {
+    if (side.other || hasPeople(side) || (asked && levelWord(held) === undefined)) {
       const reason =
         'The protection allows users, groups or several roles, which cannot be sent back. Change it by hand.';
       return { code: 'conflict.access-levels', reason };

@@ -42,6 +42,29 @@ function schemaOf(shape: Shape): Record<string, unknown> {
         type: 'array',
         items: shape.values ? { enum: shape.values } : { type: 'string', minLength: 1 },
       });
+    case 'access': {
+      const entry = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          level: { enum: shape.levels },
+          user: { type: 'string', minLength: 1 },
+          group: { type: 'string', minLength: 1 },
+          ...(shape.counted ? { required: { type: 'integer', minimum: 1, maximum: 100 } } : {}),
+        },
+        oneOf: [{ required: ['level'] }, { required: ['user'] }, { required: ['group'] }],
+        ...(shape.counted ? { required: ['required'] } : {}),
+      };
+      const list = { type: 'array', items: entry, ...(shape.empty ? {} : { minItems: 1 }) };
+      return nullable(shape.single ? { anyOf: [{ enum: shape.levels }, list] } : list);
+    }
+    case 'branches':
+      return nullable({
+        anyOf: [
+          { const: 'all protected' },
+          { type: 'array', items: { type: 'string', minLength: 1 } },
+        ],
+      });
     case 'grant':
       return nullable({
         anyOf: [
@@ -64,7 +87,11 @@ function schemaOf(shape: Shape): Record<string, unknown> {
           type: 'object',
           additionalProperties: false,
           required: [
-            shape.entries === undefined ? 'name' : shape.entries === 'webhook' ? 'url' : 'key',
+            shape.entries === undefined || shape.entries === 'approval_rule'
+              ? 'name'
+              : shape.entries === 'webhook'
+                ? 'url'
+                : 'key',
           ],
           properties: Object.fromEntries(
             Object.entries(shape.fields).map(([key, field]) => [key, schemaOf(field)]),

@@ -1,5 +1,11 @@
 import { GitLabError } from './errors.js';
 
+/** Whether an entry of a user search is the user that was asked for. */
+export function isNamed(body: Record<string, unknown>, username: string): boolean {
+  const found = String(body['username']).toLowerCase();
+  return Number.isInteger(body['id']) && found === username.toLowerCase();
+}
+
 /**
  * Require an answer to be a mapping, and drop the secrets GitLab puts in it,
  * such as `runners_token`, so that they never travel further.

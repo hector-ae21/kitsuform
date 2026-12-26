@@ -9,6 +9,7 @@ import {
   object,
   targetKind,
   text,
+  savedChange,
 } from './schema-parts.js';
 import type { Schema } from './schema-parts.js';
 
@@ -112,7 +113,7 @@ export function planSchema(): Schema {
       ['project', 'type', 'rotateSecrets'],
     ),
     groups: list(
-      object({ path: text, id: integer, changes: list(change), blocked: list(blocked) }),
+      object({ path: text, id: integer, changes: list(savedChange), blocked: list(blocked) }),
     ),
   };
   return {

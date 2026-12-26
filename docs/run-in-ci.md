@@ -67,7 +67,7 @@ or include the file itself with `include: remote`, or copy the job.
 | --- | --- | --- |
 | `stage` | `test` | Stage of the job. |
 | `config` | `kitsuform.yml` | Policy file. |
-| `version` | `0.4.0` | Version of the package. |
+| `version` | `0.5.0` | Version of the package. |
 | `image` | Node 24, pinned by digest | Image of the job. |
 | `args` | none | Further options of `plan`, separated by spaces. Quotes are not read. |
 
@@ -86,7 +86,7 @@ kitsuform-apply:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: manual
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@0.4.0
+    - npm install --global --ignore-scripts @hector21/kitsuform@0.5.0
     - kitsuform apply --yes
 ```
 
@@ -106,7 +106,7 @@ kitsuform-enforce:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@0.4.0
+    - npm install --global --ignore-scripts @hector21/kitsuform@0.5.0
     - kitsuform apply --yes
 ```
 

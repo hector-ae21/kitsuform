@@ -7,8 +7,9 @@ export const VISIBILITY = ['private', 'internal', 'public'];
 
 /**
  * Read one setting from the attributes of a project, in the terms of the
- * policy file. An absent attribute is `unavailable`; a `null` boolean is
- * `false`; content that cannot be compared is `unreadable`.
+ * policy file. An absent attribute is `unavailable`; a `null` boolean reads as
+ * `false` sent by GitLab, so as `true` where the policy says the opposite;
+ * content that cannot be compared is `unreadable`.
  */
 export function observe(
   attributes: Readonly<Record<string, unknown>>,
@@ -21,7 +22,7 @@ export function observe(
     reason: `GitLab returned "${shape.attribute}" in an unexpected form`,
   };
   if (shape.kind === 'boolean') {
-    if (raw === null) return { state: 'value', value: false };
+    if (raw === null) return { state: 'value', value: shape.encoding?.on === false };
     const { on, off } = shape.encoding ?? { on: true, off: false };
     return raw === on || raw === off ? { state: 'value', value: raw === on } : unreadable;
   }

@@ -25,20 +25,26 @@ export const targetKind: Schema = { enum: ['group', 'project'] };
 /** What identifies a difference. */
 export const address = { id: text, group: text, kind: targetKind, path: text, key: text };
 
-/** One change, in a report and in a saved plan. */
-export const change: Schema = object(
-  {
-    ...address,
-    targetId: integer,
-    subjectId: integer,
-    action: { enum: ['create', 'update', 'delete'] },
-    from: {},
-    to: {},
-    risk: { enum: ['normal', 'sensitive', 'destructive'] },
-    note: text,
-  },
-  ['note', 'subjectId'],
-);
+const changeProperties: Schema = {
+  ...address,
+  targetId: integer,
+  subjectId: integer,
+  action: { enum: ['create', 'update', 'delete'] },
+  from: {},
+  to: {},
+  risk: { enum: ['normal', 'sensitive', 'destructive'] },
+  note: text,
+};
+
+/** One change in a report. */
+export const change: Schema = object(changeProperties, ['note', 'subjectId']);
+
+/** One change in a saved plan, which also keeps the ids of those it names. */
+export const savedChange: Schema = object({ ...changeProperties, identity: list(text) }, [
+  'note',
+  'subjectId',
+  'identity',
+]);
 
 /** One difference that is not applied, in a report and in a saved plan. */
 export const blocked: Schema = object({
@@ -49,6 +55,9 @@ export const blocked: Schema = object({
       'unavailable.setting',
       'conflict.visibility',
       'conflict.access-levels',
+      'conflict.rule-type',
+      'conflict.not-member',
+      'unknown.branch',
       'conflict.inherited',
       'conflict.self',
       'conflict.last-owner',

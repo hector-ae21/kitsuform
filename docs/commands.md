@@ -100,6 +100,8 @@ file is never overwritten.
   groups, custom roles or anything else a plan cannot show: remove it by hand. Variables,
   webhooks and deploy keys add `missing.value`,
   `conflict.hidden`, `conflict.masked`, `conflict.duplicate` and `conflict.shared-title`.
+  [Approvals and environments](approvals-and-environments.md) adds `conflict.rule-type`,
+  `conflict.not-member` and `unknown.branch`.
 - **Not read**: a project that could not be read.
 - **Skipped**: a project that is archived, marked for deletion or has `manage: false`.
 - **Excluded**: projects left out by `exclude`. Only their number is shown.
@@ -131,7 +133,7 @@ standard error.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "0.4.0",
+  "kitsuformVersion": "0.5.0",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,

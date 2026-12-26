@@ -7,20 +7,24 @@ import type {
   Blocked,
   BranchRule,
   DeployKeyRule,
+  People,
   Planned,
   Reader,
+  Refusal,
   ResourceAdapter,
   Risk,
   Target,
   WriteFailure,
   Writer,
 } from '../../types/index.js';
-import { blockedOf, changeOf } from '../change.js';
+import { blockedOf, changeOf, pinsOf } from '../change.js';
 import { deployKeyOf, listKeys } from '../deploy-keys/adapter.js';
 import type { DeployKey } from '../deploy-keys/adapter.js';
 import { fingerprintOf } from '../deploy-keys/public-key.js';
-import { LEVELS, allowing, levelName, sideOf, width } from '../levels.js';
+import { accessBody, accessChanges, formOfSide, namedIn, premiumNeed, sideFor } from '../access.js';
+import { LEVELS, allowing, hasPeople, rolesOnly, sameSide, sideOf, widened } from '../levels.js';
 import type { Side } from '../levels.js';
+import { NOBODY, readPeople } from '../people.js';
 import { attempt } from '../write.js';
 
 /** A protected branch as GitLab holds it, or as it should be. */
@@ -39,6 +43,7 @@ export interface Rule {
 export interface BranchState {
   readonly rules: readonly Rule[];
   readonly keys: readonly DeployKey[];
+  readonly people: People;
 }
 
 /** What a change of a rule needs. */
@@ -46,6 +51,8 @@ export interface BranchWrite {
   readonly name: string;
   /** Absent when the rule is removed. */
   readonly after?: Rule;
+  /** Present when lists of access are written, which changes the entries one by one. */
+  readonly listed?: { readonly before?: Rule };
 }
 
 const UPDATE = `mutation($input: BranchRuleUpdateInput!) {
@@ -68,13 +75,21 @@ const ruleFamily = 'protected_branches';
 function restricts(body: Record<string, unknown>): boolean {
   const held = body['unprotect_access_levels'];
   if (held === undefined) return false;
-  const { roles, keys, other } = sideOf(held);
-  return other || keys.length > 0 || roles.some((role) => role !== LEVELS.maintainers);
+  const side = sideOf(held);
+  const { roles, keys, other } = side;
+  return (
+    other || hasPeople(side) || keys.length > 0 || roles.some((role) => role !== LEVELS.maintainers)
+  );
 }
 
 /** Whether removing a rule would lose something a report does not show. */
 const unshown = ({ push, merge, hidden }: Rule): boolean =>
-  push.other || merge.other || merge.keys.length > 0 || hidden === true;
+  push.other ||
+  merge.other ||
+  hasPeople(push) ||
+  hasPeople(merge) ||
+  merge.keys.length > 0 ||
+  hidden === true;
 
 /** The fingerprints of the keys that may push, so that a key is not another by its title. */
 const fingerprints = (rule: Rule, keys: readonly DeployKey[]): string[] =>
@@ -96,23 +111,25 @@ export async function listRules(reader: Reader, id: number): Promise<Rule[]> {
   });
 }
 
-const sameSet = (left: readonly number[], right: readonly number[]): boolean =>
-  left.length === right.length && left.every((item) => right.includes(item));
+/** The users, groups and keys of one state of a rule, by id. */
+const pins = (place: string, rule: Rule, keys: readonly DeployKey[]): string[] => [
+  ...pinsOf(`${place}.push`, { ...rule.push, keys: fingerprints(rule, keys) }),
+  ...pinsOf(`${place}.merge`, { users: rule.merge.users, groups: rule.merge.groups }),
+];
 
 function same(left: Rule, right: Rule): boolean {
   return (
-    sameSet(allowing(left.push.roles), allowing(right.push.roles)) &&
-    sameSet(allowing(left.merge.roles), allowing(right.merge.roles)) &&
-    sameSet(left.push.keys, right.push.keys) &&
+    sameSide(left.push, right.push) &&
+    sameSide(left.merge, right.merge) &&
     left.force === right.force
   );
 }
 
 /** The rule in the words of the policy file. */
-function formOf(rule: Rule, keys: readonly DeployKey[]): Record<string, unknown> {
+function formOf(rule: Rule, keys: readonly DeployKey[], people: People): Record<string, unknown> {
   return {
-    push: levelName(rule.push.roles),
-    merge: levelName(rule.merge.roles),
+    push: formOfSide(rule.push, people),
+    merge: formOfSide(rule.merge, people),
     allow_force_push: rule.force,
     deploy_keys: rule.push.keys
       .map((id) => keys.find((key) => key.id === id)?.title ?? `#${id}`)
@@ -134,27 +151,44 @@ function creationRisk(after: Rule, rules: readonly Rule[]): Risk {
   return after.force || widens ? 'sensitive' : 'normal';
 }
 
-/** Whether a side the policy declares holds what cannot be compared nor sent back. */
+/** Whether any side of a rule is declared as a list. */
+const isListed = ({ push, merge }: BranchRule): boolean =>
+  Array.isArray(push) || Array.isArray(merge);
+
+/**
+ * Whether a side the policy declares holds what cannot be compared nor sent
+ * back: a member role, or users and groups where the policy gives one role.
+ */
 function declaresOther(declared: BranchRule, current: Rule): boolean {
   const push = declared.push !== undefined || declared.deploy_keys !== undefined;
-  return (push && current.push.other) || (declared.merge !== undefined && current.merge.other);
+  const alone = (side: Side, access: BranchRule['push']) =>
+    typeof access === 'string' && hasPeople(side);
+  return (
+    (push && current.push.other) ||
+    (declared.merge !== undefined && current.merge.other) ||
+    alone(current.push, declared.push) ||
+    alone(current.merge, declared.merge) ||
+    (push && !isListed(declared) && hasPeople(current.push))
+  );
+}
+
+/** Whether a rule holds what a change of it would lose. */
+function unsendable(declared: BranchRule, current: Rule): boolean {
+  const { push, merge } = current;
+  const held = hasPeople(push) || hasPeople(merge);
+  return (
+    push.other || merge.other || (held && (!isListed(declared) || declaresOther(declared, current)))
+  );
 }
 
 /** Whether a change lets more people or more things through. */
 function riskOf(before: Rule, after: Rule): Risk {
   const loosens =
-    width(after.push.roles) > width(before.push.roles) ||
-    width(after.merge.roles) > width(before.merge.roles) ||
-    (after.force && !before.force) ||
-    after.push.keys.some((id) => !before.push.keys.includes(id));
+    widened(before.push, after.push) ||
+    widened(before.merge, after.merge) ||
+    (after.force && !before.force);
   return loosens ? 'sensitive' : 'normal';
 }
-
-const level = (name: keyof typeof LEVELS): Side => ({
-  roles: [LEVELS[name]],
-  keys: [],
-  other: false,
-});
 
 /** The ids of the deploy keys with these titles, or why they cannot be used. */
 function keyIds(
@@ -219,15 +253,25 @@ function wanted(
   declared: BranchRule,
   current: Rule | undefined,
   ids: readonly number[] | undefined,
-): Rule {
-  const nothing: Side = { roles: [0], keys: [], other: false };
-  const push = declared.push ? level(declared.push) : (current?.push ?? nothing);
+  people: People,
+): { after: Rule } | Refusal {
+  const sides: Partial<Record<'push' | 'merge', Side>> = {};
+  for (const part of ['push', 'merge'] as const) {
+    const access = declared[part];
+    if (access === undefined) continue;
+    const found = sideFor(access, people);
+    if ('code' in found) return found;
+    sides[part] = found.side;
+  }
+  const push = sides.push ?? current?.push ?? rolesOnly([0]);
   return {
-    name: declared.name,
-    push: { ...push, keys: ids ?? current?.push.keys ?? [] },
-    merge: declared.merge ? level(declared.merge) : (current?.merge ?? nothing),
-    force: declared.allow_force_push ?? current?.force ?? false,
-    inherited: false,
+    after: {
+      name: declared.name,
+      push: { ...push, keys: ids ?? current?.push.keys ?? [] },
+      merge: sides.merge ?? current?.merge ?? rolesOnly([0]),
+      force: declared.allow_force_push ?? current?.force ?? false,
+      inherited: false,
+    },
   };
 }
 
@@ -236,6 +280,20 @@ function levelsInput(side: Side): Record<string, unknown>[] {
   const roles = allowing(side.roles);
   const keys = side.keys.map((id) => ({ deployKeyId: `gid://gitlab/DeployKey/${id}` }));
   return [...(roles.length > 0 ? roles : [0]).map((accessLevel) => ({ accessLevel })), ...keys];
+}
+
+/**
+ * One side of a new rule: the plain form for one role, which every tier takes,
+ * and a list of entries for users, groups or several roles.
+ */
+function creationBody(part: 'push' | 'merge', side: Side): Record<string, unknown> {
+  const roles = allowing(side.roles);
+  if (hasPeople(side) || roles.length > 1) return { [`allowed_to_${part}`]: accessBody(side) };
+  const keys = side.keys.map((id) => ({ deploy_key_id: id }));
+  return {
+    [`${part}_access_level`]: roles[0] ?? 0,
+    ...(keys.length > 0 ? { [`allowed_to_${part}`]: keys } : {}),
+  };
 }
 
 /** The id of each rule in GraphQL, by name. */
@@ -291,17 +349,27 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
 
     async read(reader, { resource: project, policy }) {
       const declared = policy.protected_branches ?? [];
-      if (declared.length === 0) return { rules: [], keys: [] };
+      if (declared.length === 0) return { rules: [], keys: [], people: NOBODY };
       const rules = await listRules(reader, project.id);
       const needsKeys = declared.some(
         (entry) =>
           entry.deploy_keys ||
           rules.some((rule) => rule.name === entry.name && rule.push.keys.length > 0),
       );
-      return { rules, keys: needsKeys ? await listKeys(reader, project.id) : [] };
+      const sides = rules
+        .filter((rule) => declared.some((entry) => entry.name === rule.name))
+        .flatMap((rule) => [rule.push, rule.merge]);
+      const named = namedIn(declared.flatMap((entry) => [entry.push, entry.merge]));
+      const people = await readPeople(reader, project.id, {
+        ...named,
+        shares: policy.shared_with?.entries.map((entry) => entry.name),
+        userIds: sides.flatMap((side) => side.users),
+        groupIds: sides.flatMap((side) => side.groups),
+      });
+      return { rules, keys: needsKeys ? await listKeys(reader, project.id) : [], people };
     },
 
-    plan(target: Target, { rules, keys }) {
+    plan(target: Target, { rules, keys, people }, instance) {
       const planned: Planned<BranchWrite>[] = [];
       const blocked: Blocked[] = [];
       const future = keysToBe(keys, target.policy.deploy_keys ?? []);
@@ -326,9 +394,11 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
             );
             continue;
           }
-          const change = changeOf(target, key, 'delete', formOf(current, keys), null, 'sensitive');
+          const from = formOf(current, keys, people);
+          const change = changeOf(target, key, 'delete', from, null, 'sensitive');
           const identity = [current, fingerprints(current, keys)];
-          planned.push({ change, data: { name }, removal: true, identity });
+          const pinned = pins('from', current, keys);
+          planned.push({ change, data: { name }, removal: true, identity, pinned });
           continue;
         }
         const resolved = declared.deploy_keys && keyIds(declared.deploy_keys, future);
@@ -340,10 +410,22 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
           stop('incomplete.rule', 'Protecting a new branch needs both "push" and "merge".');
           continue;
         }
-        const after = wanted(declared, current, resolved?.ids);
+        const listed = isListed(declared);
+        const unlicensed =
+          instance.edition === 'CE' ? premiumNeed([declared.push, declared.merge]) : undefined;
+        if (unlicensed) {
+          stop('unavailable.setting', unlicensed);
+          continue;
+        }
+        const asked = wanted(declared, current, resolved?.ids, people);
+        if ('code' in asked) {
+          stop(asked.code, asked.reason);
+          continue;
+        }
+        const { after } = asked;
         const unchanged = current !== undefined && same(current, after);
         if (unchanged && !declaresOther(declared, current)) continue;
-        if (current && (current.push.other || current.merge.other)) {
+        if (current && unsendable(declared, current)) {
           stop(
             'conflict.access-levels',
             'The rule allows users, groups or roles that Kitsuform cannot send back. Change it by hand, or remove them.',
@@ -355,17 +437,32 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
               target,
               key,
               'update',
-              formOf(current, keys),
-              formOf(after, named),
+              formOf(current, keys, people),
+              formOf(after, named, people),
               riskOf(current, after),
             )
-          : changeOf(target, key, 'create', null, formOf(after, named), creationRisk(after, rules));
+          : changeOf(
+              target,
+              key,
+              'create',
+              null,
+              formOf(after, named, people),
+              creationRisk(after, rules),
+            );
         const needs = keyChanges(target.resource.fullPath, resolved?.ids ?? [], keys, future);
-        const identity = [current ? fingerprints(current, keys) : [], fingerprints(after, named)];
+        const pinned = [
+          ...(current ? pins('from', current, keys) : []),
+          ...pins('to', after, named),
+        ];
         planned.push({
           change,
-          data: { name, after },
-          identity,
+          data: {
+            name,
+            after,
+            ...(listed ? { listed: current ? { before: current } : {} } : {}),
+          },
+          identity: pinned,
+          pinned,
           ...(needs.length > 0 ? { needs } : {}),
         });
       }
@@ -378,10 +475,30 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
       const base = `/projects/${target.resource.id}/protected_branches`;
       let ids: Map<string, string> | WriteFailure | undefined;
       for (const { change, data } of planned) {
-        const { name, after } = data;
+        const { name, after, listed } = data;
         let failure: WriteFailure | undefined;
         if (change.action === 'delete') {
           failure = await attempt(() => writer.delete(`${base}/${encodeURIComponent(name)}`));
+        } else if (change.action === 'create' && after) {
+          failure = await attempt(() =>
+            writer.post(base, {
+              name,
+              allow_force_push: after.force,
+              ...creationBody('push', after.push),
+              ...creationBody('merge', after.merge),
+            }),
+          );
+        } else if (after && listed?.before) {
+          const { before } = listed;
+          const push = accessChanges(before.push, after.push);
+          const merge = accessChanges(before.merge, after.merge);
+          failure = await attempt(() =>
+            writer.patch(`${base}/${encodeURIComponent(name)}`, {
+              allow_force_push: after.force,
+              ...(push.length > 0 ? { allowed_to_push: push } : {}),
+              ...(merge.length > 0 ? { allowed_to_merge: merge } : {}),
+            }),
+          );
         } else if (change.action === 'create' && after) {
           failure = await attempt(() =>
             writer.post(base, {
@@ -420,7 +537,7 @@ export function protectedBranchesAdapter(): ResourceAdapter<BranchState, BranchW
         const held = rules.find((rule) => rule.name === data.name);
         const asked = held && !held.push.other && !held.merge.other;
         if (data.after ? asked && same(held, data.after) : !held) continue;
-        const form = held ? printable(JSON.stringify(formOf(held, []))) : 'no rule';
+        const form = held ? printable(JSON.stringify(formOf(held, [], NOBODY))) : 'no rule';
         mismatches.set(change.id, `GitLab holds ${form}.`);
       }
       return mismatches;
