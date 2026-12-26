@@ -7,7 +7,7 @@ spec:
       default: kitsuform.yml
       description: Policy file, from the root of the repository or absolute.
     version:
-      default: 1.0.0
+      default: 1.0.1
       regex: ^\d+\.\d+\.\d+$
       description: Version of the Kitsuform package.
     image:

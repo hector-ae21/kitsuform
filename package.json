@@ -1,6 +1,6 @@
 {
   "name": "@hector21/kitsuform",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Declarative plan/apply governance for GitLab: groups, projects and protected branches, from one YAML file",
   "keywords": [
     "gitlab",

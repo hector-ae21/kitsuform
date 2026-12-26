@@ -7,6 +7,20 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+### Added
+
+- The codes `run.unsupported-node` and `run.stale-build`, which the command already reported,
+  are registered and documented.
+- `plan.schema.json` is attached to the GitHub release, with its checksum, like the other
+  schemas.
+
+### Fixed
+
+- With `--format json`, the document of a run that cannot start now has `warnings`, which the
+  published output schema requires.
+
 ## [1.0.0] - 2026-12-26
 
 The first stable version. [What stays the same in `1.x`](docs/compatibility.md) is written

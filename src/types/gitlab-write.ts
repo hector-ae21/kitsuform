@@ -7,8 +7,9 @@ export type GraphQLQuery = `query${string}`;
 export type GraphQLMutation = `mutation${string}`;
 
 /**
- * Write access to the GitLab API. No request is ever retried: after a failure
- * that leaves the outcome unknown, the caller reads again.
+ * Write access to the GitLab API. A request is sent again only when GitLab
+ * answers 429, which says that it was not carried out. After a failure that
+ * leaves the outcome unknown it is not resent: the caller reads again.
  *
  * `query` is the one read that is sent by POST, because branch rule ids only
  * exist in GraphQL.

@@ -163,6 +163,8 @@ The `error` of the run or of a group, and the projects that could not be read.
 | `plan.unwritable`, `plan.invalid` | A plan cannot be saved, or a saved one cannot be read. |
 | `plan.mismatch`, `plan.expired`, `plan.stale` | A saved plan is for another run, too old, or no longer matches GitLab. |
 | `init.exists`, `init.unwritable` | `init` cannot write its file. |
+| `run.unsupported-node` | Node.js is older than the supported version. |
+| `run.stale-build` | In a checkout of the repository, `src/` is newer than the build the command runs. |
 | `run.unexpected` | Anything else. |
 
 ### Warnings
@@ -203,7 +205,7 @@ also go to standard error. `init` writes a policy and has no `--format`.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "1.0.0",
+  "kitsuformVersion": "1.0.1",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,
