@@ -32,6 +32,7 @@ export interface Connection {
   readonly host?: string | undefined;
   /** Access token; `KITSUFORM_TOKEN` or `GITLAB_TOKEN` when absent. */
   readonly token?: string | undefined;
+  /** Requests at once, a whole number from 1 to 16; 4 when absent. */
   readonly concurrency?: number | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
 }

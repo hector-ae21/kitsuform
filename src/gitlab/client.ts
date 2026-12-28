@@ -7,6 +7,8 @@ import { ALREADY_TAKEN, GitLabError } from './errors.js';
 
 /** Requests in flight at once when nothing says otherwise. */
 export const DEFAULT_CONCURRENCY = 4;
+/** The most requests in flight a connection may ask for. */
+export const MAX_CONCURRENCY = 16;
 
 const ATTEMPTS = 4;
 const TIMEOUT_MS = 30_000;

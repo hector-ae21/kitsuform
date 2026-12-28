@@ -33,6 +33,21 @@ test('what the library returns holds neither the token nor a value of the policy
   assert.ok(!returned.includes('held-value-0123') && !returned.includes(TOKEN), returned);
 });
 
+test('the library refuses a concurrency it cannot keep to', { timeout: 10_000 }, async () => {
+  const { fake } = await world();
+  const config = loadConfig(defaults('merge: { method: ff }'));
+  const connection = { config, host: fake.url, token: TOKEN, env: {} };
+  for (const concurrency of [0, -1, 1.5, 17, Number.NaN, Number.POSITIVE_INFINITY]) {
+    await assert.rejects(planGroups({ ...connection, concurrency }), {
+      name: 'KitsuformError',
+      code: 'usage.invalid-value',
+      message: '"concurrency" must be a whole number from 1 to 16.',
+    });
+  }
+  assert.equal(fake.requests.length, 0);
+  for (const concurrency of [1, 16]) await planGroups({ ...connection, concurrency });
+});
+
 test('a run that fails after connecting keeps its warnings', async () => {
   const { fake } = await world();
   fake.metadata = { version: '17.0.0', enterprise: false };
