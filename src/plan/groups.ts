@@ -1,5 +1,6 @@
 /** The public way to plan. */
 
+import { policySecrets } from '../config/policy-secrets.js';
 import { TOKEN_VARIABLES } from '../config/secrets.js';
 import { checkHostStatements } from '../gitlab/address.js';
 import { concealIn } from '../report/conceal.js';
@@ -24,7 +25,8 @@ export interface GroupPlans {
  */
 export async function planGroups(options: RunOptions): Promise<GroupPlans> {
   const config = options.config as LoadedConfig;
-  const session = await openSession(options, (address) =>
+  const read = policySecrets(config, options.env ?? process.env);
+  const session = await openSession({ ...options, secrets: read }, (address) =>
     checkHostStatements(config.hosts, address),
   );
   const { groups, warnings } = await buildPlan(session, config, options);

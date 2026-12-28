@@ -7,6 +7,33 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- `url_from` in a webhook names the environment variable that holds its address, for receivers
+  whose address is itself a secret, such as chat webhooks. An entry has exactly one of `url` and
+  `url_from`. Reports, saved plans and errors show the name of the variable and nothing of the
+  address. When the value changes, the plan creates the new webhook and leaves the former one.
+  A change of one that is sent over plain `http` says so in its note.
+- The warning `webhooks.not-compared`: with `--allow-missing-values`, it names each webhook
+  left out of the plan because its `url_from` variable is absent. The CI/CD component prints
+  the warnings of the plan in the job log and in the merge request comment.
+
+### Changed
+
+- Secrets read from the environment are also removed from output in their URL-encoded forms,
+  and `plan`, `apply` and `audit` take them from the whole policy before asking GitLab
+  anything.
+- `config.schema.json` no longer requires `url` in a webhook. `config validate` and every
+  command that loads the policy require exactly one of `url` and `url_from`.
+
+### Fixed
+
+- A webhook address that starts with `HTTP://` is treated as sent over `http`.
+- `value_from`, `url_from` and `token_from` only read variables the environment has, not names
+  such as `constructor` that any object inherits.
+
 ## [1.0.1] - 2026-12-26
 
 ### Added

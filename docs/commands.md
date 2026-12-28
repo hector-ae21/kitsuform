@@ -178,6 +178,7 @@ A warning does not change the exit code. It goes to standard error and, in the J
 | `instance.unsupported-version` | GitLab is older than the oldest supported version. |
 | `missing.not-compared` | Values were not compared: their environment variables are absent. |
 | `secret.too-short` | A value is too short to be hidden safely. |
+| `webhooks.not-compared` | A webhook was left out of the plan: its `url_from` variable is absent. |
 | `environment.inherited-members` | A group in a protected environment also lets in the members it inherits. |
 | `audit.no-rules` | A group audited declares no rule. |
 | `plan.not-saved` | The plan was not saved: something could not be read. |
@@ -205,7 +206,7 @@ also go to standard error. `init` writes a policy and has no `--format`.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "1.0.1",
+  "kitsuformVersion": "1.1.0",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,

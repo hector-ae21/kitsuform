@@ -362,7 +362,8 @@ use the YAML language server can read it from a first line such as:
 
 | Key | Values | Meaning |
 | --- | --- | --- |
-| `url` | text | The exact address, which identifies the webhook. |
+| `url` | text | The exact address, which identifies the webhook. An entry has exactly one of `url` and `url_from`. |
+| `url_from` | text | Environment variable that holds the address, for one that is itself a secret. An entry has exactly one of `url` and `url_from`. |
 | `events` | list of `push`, `tag_push`, `merge_requests`, `issues`, `confidential_issues`, `notes`, `confidential_notes`, `pipelines`, `jobs`, `wiki_pages`, `deployments`, `feature_flags`, `releases`, `milestones`, `emoji`, `access_tokens` | The events that send it. A new webhook defaults to `push`. |
 | `branch_filter` | text | Branches whose push events are sent. |
 | `ssl_verification` | `true`, `false` | Verify the certificate of the receiver. |

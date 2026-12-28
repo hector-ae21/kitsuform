@@ -400,7 +400,12 @@ export const LISTS = {
       url: {
         kind: 'text',
         format: 'url',
-        doc: 'The exact address, which identifies the webhook.',
+        doc: 'The exact address, which identifies the webhook. An entry has exactly one of `url` and `url_from`.',
+      },
+      url_from: {
+        kind: 'text',
+        format: 'env',
+        doc: 'Environment variable that holds the address, for one that is itself a secret. An entry has exactly one of `url` and `url_from`.',
       },
       events: {
         kind: 'texts',

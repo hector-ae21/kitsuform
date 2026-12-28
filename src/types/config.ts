@@ -91,9 +91,14 @@ export interface VariableRule {
   readonly state?: State;
 }
 
-/** A webhook, identified by its exact URL. A key left out is not managed. */
+/**
+ * A webhook, identified by its exact URL. It holds exactly one of `url` and
+ * `url_from`. Any other key left out is not managed.
+ */
 export interface WebhookRule {
-  readonly url: string;
+  readonly url?: string;
+  /** The environment variable that holds the URL, when the URL is a secret. */
+  readonly url_from?: string;
   /** The events that send it; every other one is off. */
   readonly events?: readonly string[];
   readonly branch_filter?: string;

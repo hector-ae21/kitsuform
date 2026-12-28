@@ -86,13 +86,14 @@ function schemaOf(shape: Shape): Record<string, unknown> {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: [
-            shape.entries === undefined || shape.entries === 'approval_rule'
-              ? 'name'
-              : shape.entries === 'webhook'
-                ? 'url'
-                : 'key',
-          ],
+          /** A webhook has `url` or `url_from`, which the loader checks. */
+          ...(shape.entries === 'webhook'
+            ? {}
+            : {
+                required: [
+                  shape.entries === undefined || shape.entries === 'approval_rule' ? 'name' : 'key',
+                ],
+              }),
           properties: Object.fromEntries(
             Object.entries(shape.fields).map(([key, field]) => [key, schemaOf(field)]),
           ),

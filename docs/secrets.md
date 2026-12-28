@@ -2,8 +2,9 @@
 
 No secret is written in the policy. The file names the environment variable that holds it, where
 Kitsuform runs, and Kitsuform sends what it finds there to GitLab as the value of a variable, or
-as the token of a webhook, which GitLab sends to the address of the webhook. No command prints,
-saves or puts in an error the value of a variable or the token of a webhook.
+as the address or the token of a webhook. GitLab sends the token to the address of the webhook. No
+command prints, saves or puts in an error the value of a variable, the token of a webhook or an
+address read from the environment.
 
 The three families are lists. Each identifies its entries in its own way and leaves alone
 everything it does not name. A key left out of an entry is not managed.
@@ -58,8 +59,8 @@ An entry is the variable with that `key` and that `environment` scope (`*` when 
 - A missing or empty environment variable blocks the entry (`missing.value`), unless
   `allow_empty: true`, which then writes an empty value.
 - `value_from` cannot name `KITSUFORM_TOKEN` or `GITLAB_TOKEN`, in any case of letters.
-- A name in `value_from` or `token_from` that is not written in capitals, digits and `_` may be a
-  secret written by mistake: it is shown as `not shown`.
+- A name in `value_from`, `url_from` or `token_from` that is not written in capitals, digits and `_`
+  may be a secret written by mistake: it is shown as `not shown`.
 - **Writing over a value is `destructive`**: GitLab does not keep the one it replaces. It needs
   `--allow-destructive`, or the path of the group typed. So does a removal.
 - Taking off `masked` or `protected` is `sensitive`. So is a new variable whose environment scope
@@ -91,15 +92,17 @@ webhooks:
     token_from: ACME_HOOK_TOKEN
 ```
 
-A webhook is the one with exactly this `url`; Kitsuform never changes the URL of one. A URL with
-a user or a password is refused. `events` lists every event that sends it, and the others are
+A webhook is the one with exactly this address; Kitsuform never changes the address of one. An
+entry has exactly one of `url` and `url_from`. A URL with a user or a password is refused.
+`events` lists every event that sends it, and the others are
 turned off.
 
 - **What is shown** of a URL is its origin and the parts of its path that are ordinary words in
   lowercase (or `v1`, `v2` and so on). Every other part is `...`, the query is `?...` and the
   fragment `#...`. Webhooks that look the same once shown are told apart by their id in GitLab.
   A secret made of lowercase words would be shown: do not use one.
-- The same URL declared twice, or held twice by GitLab, is `conflict.duplicate`.
+- An address declared twice with exactly the same text, through `url` or `url_from`, or held
+  twice by GitLab, is `conflict.duplicate`.
 - **The token** comes from `token_from`. GitLab only says whether there is one, so it is written
   when the webhook is created, when it has none, or with `--rotate-secrets`. Writing over one is
   `destructive`, and the first one of an existing webhook is `sensitive`. When GitLab does not
@@ -108,12 +111,39 @@ turned off.
 - **Events an older GitLab lacks.** `milestones` needs GitLab 18.2 for a project and 18.3 for a
   group. Before that, a webhook that asks for it is `unavailable.setting` and nothing of it is
   written.
-- A webhook address that is itself a secret has to be written in the policy. There is no other
-  way yet, so do not manage such a webhook with Kitsuform.
+- An address that is itself a secret is not written in the policy. See
+  [addresses that are secrets](#addresses-that-are-secrets).
 - A new webhook is `sensitive`, because it sends data out. So is a change that adds events,
   changes the branch filter, or leaves it sent over `http` or without `ssl_verification`.
 - GitLab limits how often webhooks are created. Kitsuform waits as long as GitLab asks, at most
   60 seconds, and says so on standard error.
+
+### Addresses that are secrets
+
+Some receivers, such as chat webhooks, put the credential in the address. `url_from` names the
+environment variable that holds it, where Kitsuform runs:
+
+```yaml
+webhooks:
+  - url_from: ACME_CHAT_HOOK_URL
+    events: [pipelines]
+```
+
+- Reports, saved plans, ids and errors show the name of the variable in place of the address. Not
+  even its origin is shown.
+- The value has to be an address that `url` would accept. When the variable is missing, empty or
+  holds anything else, the entry is `missing.value`, also with `state: absent`.
+- **The address is the only thing that identifies the webhook.** When the value of the variable
+  changes, the webhook with the former address is no longer recognized: the plan creates a new one
+  and leaves the old one in GitLab. To remove the old one, keep its address in a second variable
+  and declare it with `state: absent`, or delete it by hand.
+- With `--allow-missing-values`, an entry whose variable is absent is left out of the plan. It
+  counts as one value that was not compared, and a `webhooks.not-compared` warning names the
+  webhook, its group or project, its state, events and `ssl_verification`, never its address.
+- A change of a webhook whose address is sent over plain `http` says so in its note.
+- A saved plan does not hold the address either. `apply --plan` plans again with the value the
+  variable has then: a new webhook is created at that address, and a plan that changed or removed
+  a webhook which that address no longer identifies is refused.
 
 ## Deploy keys
 
@@ -155,7 +185,9 @@ is `failed`, because nothing can tell whether it happened: run it again.
 kitsuform plan --allow-missing-values
 ```
 
-A value whose environment variable is absent is not compared and does not block its entry. An
+A value whose environment variable is absent is not compared and does not block its entry. A
+webhook whose `url_from` variable is absent is not compared at all: it is not part of the plan,
+whether it would be created, changed or removed, and a warning says so for each one. An
 entry that differs only in what cannot be known is not a change. One that would be created, or
 whose attributes differ, is shown with `"value": "not compared"`, or `"token"` for a webhook.
 The run says how many values were not compared. An empty variable is not absent. The option
@@ -163,12 +195,15 @@ cannot be used with `--out`, and `apply` does not accept it.
 
 ## What is hidden in output
 
-The values that `value_from` and `token_from` name in the entries that apply to the run, if they
-have at least 4 characters, are replaced with `[redacted]` in free text: messages, notes, names
-and the values of a change. A value such as `main` is therefore hidden in every such text. Fields
-that a program reads, such as `action`, `risk`, `code` and `status`, are never changed. An `id`
-or `key` that contains a value is redacted too, and ids that would become equal end in `~2`,
-`~3` and so on.
+The values that `value_from`, `url_from` and `token_from` name, if they have at least 4 characters,
+are replaced with `[redacted]`, also in their URL-encoded and JSON-escaped forms, in free text:
+messages, notes, names and the values of a change. `plan`, `apply` and `audit` take them from every
+group and project of the policy, before asking GitLab anything, and `inspect config` from the one it
+shows. Of an address from `url_from`, the normalized form, the path with the query (when at least 8
+characters long) and the forms with lowercase percent-encoding are removed too. A value such as
+`main` is therefore hidden in every such text. Fields that a program reads, such as `action`,
+`risk`, `code` and `status`, are never changed. An `id` or `key` that contains a value is redacted
+too, and ids that would become equal end in `~2`, `~3` and so on.
 
 A value shorter than 8 characters is too short to be hidden safely, and the run says so. Hiding a
 value that can be guessed can confirm it: whoever sees `[redacted]` where they wrote a guess

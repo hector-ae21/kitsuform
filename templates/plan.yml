@@ -7,7 +7,7 @@ spec:
       default: kitsuform.yml
       description: Policy file, from the root of the repository or absolute.
     version:
-      default: 1.0.1
+      default: 1.1.0
       regex: ^\d+\.\d+\.\d+$
       description: Version of the Kitsuform package.
     image:
@@ -87,11 +87,15 @@ kitsuform-plan:
       const all = (field) => plan.groups.flatMap(({ result }) => result?.[field] ?? []);
       const [changes, blocked, unread] = [all('changes'), all('blocked'), all('errors')];
       const failed = plan.groups.filter(({ error }) => error);
+      const warnings = (plan.warnings ?? []).map(
+        ({ code, message }) => `Warning [${code}]: ${message}`,
+      );
       const count = (risk) => changes.filter((change) => change.risk === risk).length;
       const errors = unread.length + failed.length + (plan.error ? 1 : 0);
       console.log(
         `Plan: ${changes.length} changes (${count('destructive')} destructive, ${count('sensitive')} sensitive), ${blocked.length} blocked, ${errors} errors.`,
       );
+      for (const line of warnings) console.log(escaped(line));
 
       if (env.KITSUFORM_COMMENT_TOKEN && env.CI_MERGE_REQUEST_IID) await comment();
 
@@ -99,11 +103,15 @@ kitsuform-plan:
         const rank = { destructive: 0, sensitive: 1 };
         const sorted = [...changes].sort((a, b) => (rank[a.risk] ?? 2) - (rank[b.risk] ?? 2));
         const failure = (what, message) => String(message).split('\n').map((line) => `${what}: ${line}`);
+        const risky = sorted.filter(({ risk }) => risk in rank).length;
+        const changed = sorted.map(
+          ({ id, action, risk, from, to }) =>
+            `${action} ${id} [${risk}] ${JSON.stringify(from)} -> ${JSON.stringify(to)}`,
+        );
         const lines = [
-          ...sorted.map(
-            ({ id, action, risk, from, to }) =>
-              `${action} ${id} [${risk}] ${JSON.stringify(from)} -> ${JSON.stringify(to)}`,
-          ),
+          ...changed.slice(0, risky),
+          ...warnings,
+          ...changed.slice(risky),
           ...blocked.map(({ id, code, reason }) => `blocked ${id} [${code}] ${reason}`),
           ...unread.flatMap(({ path, message }) => failure(`not read ${path}`, message)),
           ...failed.flatMap(({ group, error }) => failure(`error ${group}`, error.message)),

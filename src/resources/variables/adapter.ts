@@ -4,7 +4,7 @@
  */
 
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { shownSource } from '../../config/secrets.js';
+import { readVariable, shownSource } from '../../config/secrets.js';
 import { record } from '../../gitlab/body.js';
 import { mayBeOlderThan } from '../../gitlab/instance.js';
 import { MINIMUM_GITLAB_VERSION } from '../../gitlab/minimum-version.js';
@@ -90,7 +90,7 @@ const keyOf = (rule: VariableRule): string => {
  */
 function valueOf(rule: VariableRule, env: SecretOptions['env']): string | null | undefined {
   if (rule.value_from === undefined) return undefined;
-  const found = env[rule.value_from] ?? '';
+  const found = readVariable(env, rule.value_from) ?? '';
   if (found !== '') return found;
   return rule.allow_empty ? '' : null;
 }
@@ -263,7 +263,9 @@ export function variablesAdapter({
           blocked.push(blockedOf(target, key, formOf(environment, after), code, reason));
         const after = wanted(rule, current);
         const unseen =
-          allowMissing && rule.value_from !== undefined && env[rule.value_from] === undefined;
+          allowMissing &&
+          rule.value_from !== undefined &&
+          readVariable(env, rule.value_from) === undefined;
         if (unseen) notCompared += 1;
         const value = unseen ? undefined : valueOf(rule, env);
         if (value === null || (!current && value === undefined && !unseen)) {
