@@ -7,6 +7,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-28
+
+### Fixed
+
+- The CI/CD component installs by default the version it is published with. The one of 1.1.1
+  installed 1.1.0.
+
 ## [1.1.1] - 2026-12-28
 
 ### Fixed
