@@ -3,7 +3,7 @@
 import { TOKEN_VARIABLES } from '../config/secrets.js';
 import { KitsuformError } from '../errors.js';
 import { resolveAddress } from '../gitlab/address.js';
-import { createClient } from '../gitlab/client.js';
+import { createClient, DEFAULT_CONCURRENCY, MAX_CONCURRENCY } from '../gitlab/client.js';
 import { expiryWarning, readInstance, readToken, versionWarning } from '../gitlab/instance.js';
 import type { Address, ClientOptions, Session, SessionConnection } from '../types/index.js';
 
@@ -31,23 +31,33 @@ function tokenOf(
   return token;
 }
 
+/** Refuse a number of requests at once that would never let one start, or is too many. */
+function checkConcurrency(concurrency = DEFAULT_CONCURRENCY): void {
+  if (Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= MAX_CONCURRENCY) return;
+  throw new KitsuformError(
+    `"concurrency" must be a whole number from 1 to ${MAX_CONCURRENCY}.`,
+    'usage.invalid-value',
+  );
+}
+
 /**
  * Connect, check the token and read what the instance is.
  *
  * @param connection - Where to connect and with what.
  * @param check - Run with the address before the token is even looked for.
  * @param writes - Require a token that can write.
- * @throws KitsuformError when the address or the token is refused.
+ * @throws KitsuformError when the concurrency, the address or the token is refused.
  */
 export async function openSession(
   connection: SessionConnection,
   check: (address: Address) => void = () => {},
   writes = false,
 ): Promise<Session> {
+  const { concurrency } = connection;
+  checkConcurrency(concurrency);
   const env = connection.env ?? process.env;
   const address = resolveAddress(connection.host, env);
   check(address);
-  const { concurrency } = connection;
   const secrets = connection.secrets ?? [];
   const client: ClientOptions = {
     address,

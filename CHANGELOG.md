@@ -7,6 +7,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-28
+
+### Fixed
+
+- `planGroups` refuses a `concurrency` that is not a whole number from 1 to 16, the limits of
+  `--concurrency`, with a `KitsuformError` of code `usage.invalid-value`. With `0`, a negative
+  number or `NaN` it never finished.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

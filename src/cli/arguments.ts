@@ -1,12 +1,11 @@
 /** The command line, declared as data. */
 
 import { KitsuformError } from '../errors.js';
-import { DEFAULT_CONCURRENCY } from '../gitlab/client.js';
+import { DEFAULT_CONCURRENCY, MAX_CONCURRENCY } from '../gitlab/client.js';
 import { quote } from '../report/format.js';
 import type { CliArguments, CommandName, OptionName } from '../types/index.js';
 
-/** The most requests `--concurrency` takes. */
-export const MAX_CONCURRENCY = 16;
+export { MAX_CONCURRENCY };
 /** The longest `--expires-in` takes. */
 export const MAX_EXPIRY_MINUTES = 10_080;
 /** How long a saved plan is valid without `--expires-in`. */
