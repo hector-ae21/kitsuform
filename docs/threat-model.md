@@ -3,7 +3,7 @@
 ## What is protected
 
 - The token Kitsuform runs with.
-- The secrets the policy names: values of CI/CD variables and tokens of webhooks.
+- The secrets the policy names: values of CI/CD variables, and tokens and addresses of webhooks.
 - The configuration of the groups: changes nobody reviewed, and losses that cannot be undone.
 
 ## Who is trusted
@@ -12,7 +12,7 @@
   the environment.
 - **Whoever writes the policy that is applied.** The policy decides where secrets go: it can
   name any environment variable of the run, other than the two of the token, as the value of a
-  variable or as the token of a webhook of its choice.
+  variable, as the token of a webhook of its choice or as the address of one.
 - **The GitLab instance** the address points to. It receives the token.
 
 Names, descriptions and other texts that GitLab returns are not trusted.
@@ -21,7 +21,7 @@ Names, descriptions and other texts that GitLab returns are not trusted.
 
 | Area | Refused |
 | --- | --- |
-| Policy | Unknown keys and values, a GitLab token written in it, a secret written in clear, a private key, a URL with a user or a password, an import outside its directory, a `value_from` that names the token. |
+| Policy | Unknown keys and values, a GitLab token written in it, a secret written in clear, a private key, a URL with a user or a password, an import outside its directory, a `value_from`, `url_from` or `token_from` that names the token. |
 | Address | Redirects, a next page on another origin, a path that would reach another address, a policy that names another host. |
 | Output | Control and invisible characters are written as escapes. The token and the values read from the environment are replaced with `[redacted]` in free text. |
 | Errors | What GitLab answers about variables, webhooks and deploy keys is not quoted. |
@@ -43,8 +43,8 @@ Names, descriptions and other texts that GitLab returns are not trusted.
   changes are compared as they are written.
 - The groups an approval rule keeps because the policy leaves out `groups` are sent back without
   checking that they still reach the project.
-- A webhook address that is itself a secret has to be written in the policy. Do not manage such
-  a webhook with Kitsuform until there is another way.
+- A webhook address that is itself a secret is kept out of the policy only with `url_from`.
+  Whoever can read the webhooks of a group or project in GitLab sees the address.
 - A value that changes in the environment between `plan` and `apply` is written as it is then.
 - A change made in GitLab between the check just before a write and the write itself is
   overwritten.

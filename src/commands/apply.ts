@@ -1,5 +1,6 @@
 import { executePlan } from '../apply/execute.js';
 import { readPolicy } from '../config/load.js';
+import { policySecrets } from '../config/policy-secrets.js';
 import { worstExit } from '../exit.js';
 import { checkHostStatements } from '../gitlab/address.js';
 import { buildPlan } from '../plan/build.js';
@@ -22,6 +23,8 @@ export async function runApply(
   const config = readPolicy(args.config);
   const saved = args.plan === undefined ? undefined : readSavedPlan(args.plan);
   if (saved) checkSavedConfig(saved, config, (runtime.now ?? Date.now)());
+  const secrets = runtime.secrets ?? [];
+  secrets.push(...policySecrets(config, runtime.env));
 
   const session = await openSession(
     {
@@ -29,7 +32,7 @@ export async function runApply(
       concurrency: args.concurrency,
       env: runtime.env,
       now: runtime.now,
-      secrets: runtime.secrets,
+      secrets,
       warnings: runtime.warnings,
     },
     (address) => checkHostStatements(config.hosts, address),

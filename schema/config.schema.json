@@ -350,12 +350,13 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "url"
-              ],
               "properties": {
                 "url": {
-                  "description": "The exact address, which identifies the webhook.",
+                  "description": "The exact address, which identifies the webhook. An entry has exactly one of `url` and `url_from`.",
+                  "type": "string"
+                },
+                "url_from": {
+                  "description": "Environment variable that holds the address, for one that is itself a secret. An entry has exactly one of `url` and `url_from`.",
                   "type": "string"
                 },
                 "events": {
@@ -733,12 +734,13 @@
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": [
-                      "url"
-                    ],
                     "properties": {
                       "url": {
-                        "description": "The exact address, which identifies the webhook.",
+                        "description": "The exact address, which identifies the webhook. An entry has exactly one of `url` and `url_from`.",
+                        "type": "string"
+                      },
+                      "url_from": {
+                        "description": "Environment variable that holds the address, for one that is itself a secret. An entry has exactly one of `url` and `url_from`.",
                         "type": "string"
                       },
                       "events": {
@@ -2272,12 +2274,13 @@
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": [
-                        "url"
-                      ],
                       "properties": {
                         "url": {
-                          "description": "The exact address, which identifies the webhook.",
+                          "description": "The exact address, which identifies the webhook. An entry has exactly one of `url` and `url_from`.",
+                          "type": "string"
+                        },
+                        "url_from": {
+                          "description": "Environment variable that holds the address, for one that is itself a secret. An entry has exactly one of `url` and `url_from`.",
                           "type": "string"
                         },
                         "events": {
@@ -4040,12 +4043,13 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": [
-                          "url"
-                        ],
                         "properties": {
                           "url": {
-                            "description": "The exact address, which identifies the webhook.",
+                            "description": "The exact address, which identifies the webhook. An entry has exactly one of `url` and `url_from`.",
+                            "type": "string"
+                          },
+                          "url_from": {
+                            "description": "Environment variable that holds the address, for one that is itself a secret. An entry has exactly one of `url` and `url_from`.",
                             "type": "string"
                           },
                           "events": {
@@ -5818,12 +5822,13 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": [
-                          "url"
-                        ],
                         "properties": {
                           "url": {
-                            "description": "The exact address, which identifies the webhook.",
+                            "description": "The exact address, which identifies the webhook. An entry has exactly one of `url` and `url_from`.",
+                            "type": "string"
+                          },
+                          "url_from": {
+                            "description": "Environment variable that holds the address, for one that is itself a secret. An entry has exactly one of `url` and `url_from`.",
                             "type": "string"
                           },
                           "events": {

@@ -4,7 +4,7 @@ import { secretsOf, shownSource } from '../config/secrets.js';
 import { LISTS } from '../config/shape.js';
 import { KitsuformError } from '../errors.js';
 import { quote } from '../report/format.js';
-import { shownUrl } from '../resources/webhooks/url.js';
+import { addressOf, shownUrl } from '../resources/webhooks/url.js';
 import type {
   CliArguments,
   CommandResult,
@@ -37,17 +37,30 @@ function layerOf([first, second]: readonly string[]): string {
   return named ? `${first}.${second ?? ''}` : 'group';
 }
 
-/** A list as written, with the URLs of webhooks shown as reports show them. */
-function shownList(family: keyof ResourceLists, policy: ResolvedPolicy): unknown {
+/**
+ * A list as written, with the URLs of webhooks shown as reports show them. A
+ * URL that is also the value of a `url_from` is not shown at all.
+ */
+function shownList(
+  family: keyof ResourceLists,
+  policy: ResolvedPolicy,
+  env: Runtime['env'],
+): unknown {
   if (family === 'variables') {
     return policy.variables?.map((rule) =>
       rule.value_from === undefined ? rule : { ...rule, value_from: shownSource(rule.value_from) },
     );
   }
   if (family !== 'webhooks') return policy[family];
+  const secret = new Set(
+    policy.webhooks?.flatMap((rule) => (rule.url_from === undefined ? [] : [addressOf(rule, env)])),
+  );
   return policy.webhooks?.map((rule) => ({
     ...rule,
-    url: shownUrl(rule.url),
+    ...(rule.url === undefined
+      ? {}
+      : { url: secret.has(rule.url) ? '[redacted]' : shownUrl(rule.url) }),
+    ...(rule.url_from === undefined ? {} : { url_from: shownSource(rule.url_from) }),
     ...(rule.token_from === undefined ? {} : { token_from: shownSource(rule.token_from) }),
   }));
 }
@@ -57,6 +70,7 @@ function entriesOf(
   config: LoadedConfig,
   group: GroupConfig,
   policy: ResolvedPolicy,
+  env: Runtime['env'],
 ): PolicyEntry[] {
   const entry = (key: string, value: unknown): PolicyEntry => {
     const origin = policy.origins.get(key) ?? [];
@@ -64,7 +78,7 @@ function entriesOf(
     return { key, value, layer: layerOf(origin), at };
   };
   const lists = (Object.keys(LISTS) as (keyof ResourceLists)[]).flatMap((family) =>
-    policy[family] === undefined ? [] : [entry(family, shownList(family, policy))],
+    policy[family] === undefined ? [] : [entry(family, shownList(family, policy, env))],
   );
   const access = (['members', 'shared_with'] as const).flatMap((family) => {
     const mode = `${family}_mode`;
@@ -103,7 +117,7 @@ function reportOf(config: LoadedConfig, args: CliArguments, runtime: Runtime): P
       group: group.path,
       ...(policy.type === undefined ? {} : { type: policy.type }),
       managed: policy.manage && !isExcluded(group.exclude, below),
-      entries: entriesOf(config, group, policy),
+      entries: entriesOf(config, group, policy, runtime.env),
     };
   }
   if (!place) {
@@ -119,7 +133,7 @@ function reportOf(config: LoadedConfig, args: CliArguments, runtime: Runtime): P
     path: wanted,
     group: group.path,
     managed: true,
-    entries: policy ? entriesOf(config, group, conceal(policy)) : [],
+    entries: policy ? entriesOf(config, group, conceal(policy), runtime.env) : [],
   };
 }
 

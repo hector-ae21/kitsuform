@@ -1,4 +1,5 @@
 import { readPolicy } from '../config/load.js';
+import { policySecrets } from '../config/policy-secrets.js';
 import { KitsuformError } from '../errors.js';
 import { worstExit } from '../exit.js';
 import { checkHostStatements } from '../gitlab/address.js';
@@ -18,12 +19,15 @@ import type {
 /** `audit`: which projects do not meet the rules of their group. */
 export async function runAudit(args: CliArguments, runtime: Runtime): Promise<CommandResult> {
   const config = readPolicy(args.config);
+  const secrets = runtime.secrets ?? [];
+  secrets.push(...policySecrets(config, runtime.env));
   const { host, reader, warnings } = await openSession(
     {
       host: args.host,
       concurrency: args.concurrency,
       env: runtime.env,
       now: runtime.now,
+      secrets,
       warnings: runtime.warnings,
     },
     (address) => checkHostStatements(config.hosts, address),

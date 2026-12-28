@@ -3,6 +3,7 @@
 import { quote } from '../report/format.js';
 import { fingerprintOf } from '../resources/deploy-keys/public-key.js';
 import { normalizeColor } from '../resources/labels/colors.js';
+import { isWebhookUrl } from '../resources/webhooks/url.js';
 import type { Shape } from '../types/index.js';
 import { TOKEN_VARIABLES } from './secrets.js';
 
@@ -173,17 +174,6 @@ const FORMATS = {
   },
 };
 
-/** Whether a text is an address a webhook can have, written as it is sent. */
-function isWebhookUrl(text: string): boolean {
-  if (!/^https?:\/\/[^\s\\]+$/i.test(text) || /^[a-z]+:\/\/[^/?#]*@/i.test(text)) return false;
-  try {
-    const { username, password } = new URL(text);
-    return username === '' && password === '';
-  } catch {
-    return false;
-  }
-}
-
 /** The names a map takes as keys. None may change the address of a request. */
 const NAMES = { username: FORMATS.username, path: FORMATS.path };
 
@@ -278,6 +268,8 @@ type Entry = Readonly<Record<string, unknown>>;
 interface Identity {
   /** The first is required; an absent entry takes these and `state` only. */
   readonly keys: readonly string[];
+  /** A key that stands in for the first one. An entry has exactly one of the two. */
+  readonly alternative?: string;
   /** A key that would hold a secret, and the one to use instead. */
   readonly clear?: readonly [string, string];
   /** What one entry claims, so that no other may claim it too. */
@@ -317,7 +309,12 @@ const IDENTITIES: Readonly<Record<NonNullable<ListShape['entries']>, Identity>> 
     },
   },
   /** Two webhooks with one URL are a difference the plan reports, not a broken file. */
-  webhook: { keys: ['url'], clear: ['token', 'token_from'], claims: () => [] },
+  webhook: {
+    keys: ['url'],
+    alternative: 'url_from',
+    clear: ['token', 'token_from'],
+    claims: () => [],
+  },
   deploy_key: {
     keys: ['key'],
     claims: ({ key }) => {
@@ -338,7 +335,7 @@ function validateEntries(
 ): Problem[] {
   return entries.flatMap((entry, index) => {
     const at = [...path, String(index)];
-    const { keys, clear } = identityOf(shape);
+    const { keys, alternative, clear } = identityOf(shape);
     const found = validate({ kind: 'object', fields: shape.fields }, entry, at);
 
     if (!isMapping(entry)) return found;
@@ -349,13 +346,23 @@ function validateEntries(
       problems.push({ path: [...at, clear[0]], message });
     }
     const absent = entry['state'] === 'absent';
+    const stands = alternative !== undefined && Object.hasOwn(entry, alternative);
     for (const key of [...keys.slice(0, 1), ...(absent ? [] : shape.needs)]) {
-      if (Object.hasOwn(entry, key)) continue;
-      problems.push({ path: at, message: `${quote(at.join('.'))} needs "${key}"` });
+      if (Object.hasOwn(entry, key) || (key === keys[0] && stands)) continue;
+      const other = key === keys[0] && alternative !== undefined ? ` or "${alternative}"` : '';
+      problems.push({ path: at, message: `${quote(at.join('.'))} needs "${key}"${other}` });
     }
-    const extra = Object.keys(entry).filter((key) => !keys.includes(key) && key !== 'state');
+    if (stands && Object.hasOwn(entry, keys[0]!)) {
+      const message = `${quote(at.join('.'))} takes only one of "${keys[0]}" and "${alternative}"`;
+      problems.push({ path: [...at, alternative], message });
+    }
+    const taken = alternative === undefined ? keys : [...keys, alternative];
+    const extra = Object.keys(entry).filter((key) => !taken.includes(key) && key !== 'state');
     if (absent && extra.length > 0) {
-      const only = keys.map((key) => `"${key}"`).join(' and ');
+      const only =
+        alternative === undefined
+          ? keys.map((key) => `"${key}"`).join(' and ')
+          : `"${keys[0]}" or "${alternative}"`;
       const message = `${quote(at.join('.'))} is "state: absent", so it takes only ${only}`;
       problems.push({ path: at, message });
     }

@@ -37,7 +37,7 @@ const change = (id: string, risk: string, to: unknown = 'x') => ({
 });
 
 /** Run the script of the comment as the job does, against notes that already exist. */
-async function report(changes: unknown[], notes: unknown[] = []) {
+async function report(changes: unknown[], notes: unknown[] = [], warnings: unknown[] = []) {
   const sent: Sent[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -52,7 +52,8 @@ async function report(changes: unknown[], notes: unknown[] = []) {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   after(() => server.close());
-  const plan = { exitCode: 1, groups: [{ group: 'g', result: { changes, blocked: [] } }] };
+  const groups = [{ group: 'g', result: { changes, blocked: [] } }];
+  const plan = { exitCode: 1, groups, warnings };
   const root = directory({ 'kitsuform-plan.json': JSON.stringify(plan) });
   writeFileSync(join(root, 'report.mjs'), shipped);
   const child = spawn(process.execPath, [join(root, 'report.mjs')], {
@@ -92,6 +93,17 @@ test('the comment fences what it shows and escapes what cannot be seen', async (
     [...at].sort((left, right) => left - right),
   );
   assert.equal(output.trim(), 'Plan: 3 changes (1 destructive, 1 sensitive), 0 blocked, 0 errors.');
+});
+
+test('the warnings of the plan are in the comment and in the job log', async () => {
+  const warning = { code: 'webhooks.not-compared', message: 'A webhook\u202e was not compared.' };
+  const changes = [change('p#plain', 'normal'), change('p#gone', 'destructive')];
+  const { written, output } = await report(changes, [], [warning]);
+  const line = 'Warning [webhooks.not-compared]: A webhook\\u{202e} was not compared.';
+  const body = written[0]?.body ?? '';
+  const at = ['p#gone', line, 'p#plain'].map((text) => body.indexOf(text));
+  assert.ok(at[0]! >= 0 && at[0]! < at[1]! && at[1]! < at[2]!, body);
+  assert.ok(output.includes(line), output);
 });
 
 test('a comment that does not fit is cut on a line and keeps what matters', async () => {

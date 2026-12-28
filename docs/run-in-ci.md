@@ -25,22 +25,24 @@ can change `.gitlab-ci.yml` and make the job print or send any variable it recei
 
 ## Secrets of the policy
 
-The secrets that the policy names with `value_from` and `token_from` belong to the jobs that
-apply it, and only to them. **Declare them as protected variables. Never make them available to
-merge request jobs**: whoever pushes to the branch can print them. The plan of a merge request
-runs without them, with `--allow-missing-values`, and says how many values it did not compare.
+The secrets that the policy names with `value_from`, `url_from` and `token_from` belong to the jobs
+that apply it, and only to them. **Declare them as protected variables. Never make them available to
+merge request jobs**: whoever pushes to the branch can print them. The plan of a merge request runs
+without them, with `--allow-missing-values`, and says how many values it did not compare. A webhook
+whose `url_from` variable is absent is not part of that plan: a warning, in the job log and in the
+comment, names each one.
 
 Whoever can change the policy that is applied can have any variable of the apply job sent to
-GitLab as the value of a variable, or to any address as the token of a webhook. Protect the
-default branch and review its changes.
+GitLab as the value of a variable, to any address as the token of a webhook, or used as the
+address of one. Protect the default branch and review its changes.
 
 ## Plan in merge requests
 
 [`templates/plan.yml`](../templates/plan.yml) is a CI/CD component. It installs the package in a
-directory of its own, runs `plan --allow-missing-values`, prints the counts, keeps the JSON as an
-artifact, and fails when the exit code is 2 or higher (wrong policy, refused token, blocked or
-unread, GitLab failed). Pending changes, exit code 1, do not fail it. `npm install` gets no
-variable of the job other than `PATH`, `HOME` and those of a proxy, of a registry and of a
+directory of its own, runs `plan --allow-missing-values`, prints the counts and the warnings, keeps
+the JSON as an artifact, and fails when the exit code is 2 or higher (wrong policy, refused token,
+blocked or unread, GitLab failed). Pending changes, exit code 1, do not fail it. `npm install` gets
+no variable of the job other than `PATH`, `HOME` and those of a proxy, of a registry and of a
 certificate authority (`NODE_EXTRA_CA_CERTS` and npm's `cafile`).
 
 The artifact holds names and settings of the groups, so only members with the Developer role or
@@ -68,7 +70,7 @@ or include the file itself with `include: remote`, or copy the job.
 | --- | --- | --- |
 | `stage` | `test` | Stage of the job. |
 | `config` | `kitsuform.yml` | Policy file. |
-| `version` | `1.0.1` | Version of the package. |
+| `version` | `1.1.0` | Version of the package. |
 | `image` | Node 24, pinned by digest | Image of the job. |
 | `args` | none | Further options of `plan`, separated by spaces. Quotes are not read. |
 
@@ -101,7 +103,7 @@ kitsuform-apply:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: manual
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@1.0.1
+    - npm install --global --ignore-scripts @hector21/kitsuform@1.1.0
     - kitsuform apply --yes
 ```
 
@@ -121,7 +123,7 @@ kitsuform-enforce:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@1.0.1
+    - npm install --global --ignore-scripts @hector21/kitsuform@1.1.0
     - kitsuform apply --yes
 ```
 

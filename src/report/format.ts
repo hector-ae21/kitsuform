@@ -61,11 +61,18 @@ export function quote(value: string): string {
 
 const inJson = (text: string): string => JSON.stringify(text).slice(1, -1);
 
-/** Every way a secret may be written in a text: as it is, escaped and JSON-escaped. */
+/**
+ * Every way a secret may be written in a text: as it is, escaped, JSON-escaped
+ * and URL-encoded.
+ */
 function formsOf(secret: string): string[] {
   const json = inJson(secret);
+  /** A lone surrogate cannot be encoded in a URL. */
+  const encodable = secret.replace(/\p{Surrogate}/gu, '\ufffd');
   return [
     secret,
+    encodeURIComponent(encodable),
+    encodeURI(encodable),
     json,
     escapeJson(json),
     printable(secret),

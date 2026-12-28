@@ -58,6 +58,7 @@ export const CODES = [
   'run.unexpected',
   'run.unsupported-node',
   'secret.too-short',
+  'webhooks.not-compared',
   'unavailable.graphql',
   'unavailable.setting',
   'unknown.branch',
