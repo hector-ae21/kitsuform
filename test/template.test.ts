@@ -18,6 +18,12 @@ const template = readFileSync(
   fileURLToPath(new URL('../../templates/plan.yml', import.meta.url)),
   'utf8',
 );
+const [inputs] = parseAllDocuments(template).map((document) => document.toJS() as unknown) as [
+  { readonly spec: { readonly inputs: { readonly version: { readonly default: string } } } },
+];
+const manifest = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),
+) as { readonly version: string };
 const job = parseAllDocuments(template)[1]?.toJS() as Record<'kitsuform-plan', Job>;
 const { script, artifacts } = job['kitsuform-plan'];
 const [, shipped = ''] = /<<'SCRIPT'\n([\s\S]*?)\nSCRIPT\n/.exec(script[0] ?? '') ?? [];
@@ -34,6 +40,10 @@ const change = (id: string, risk: string, to: unknown = 'x') => ({
   risk,
   from: null,
   to,
+});
+
+test('installs by default the version it is published with', () => {
+  assert.equal(inputs.spec.inputs.version.default, manifest.version);
 });
 
 /** Run the script of the comment as the job does, against notes that already exist. */
