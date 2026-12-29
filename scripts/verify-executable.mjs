@@ -72,7 +72,7 @@ try {
 
   console.log(`Verified ${target.archive}.`);
 } finally {
-  await rm(workspace, { recursive: true, force: true });
+  await rm(workspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 }
 
 function run(command, args, env) {
