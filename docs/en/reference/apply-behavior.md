@@ -138,7 +138,7 @@ is not saved. The values and
 messages come from the policy and from GitLab, and Kitsuform cannot know whether somebody wrote
 another secret in them, such as in a description. On Linux and macOS only its owner can read the
 file; Windows ignores that, so keep it in a folder only you can read. It follows
-[`schema/plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/plan.schema.json). It is valid for 60 minutes unless
+[`schema/plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/plan.schema.json). It is valid for 60 minutes unless
 `--expires-in` says otherwise. A plan that could not read every project is not saved.
 
 `apply --plan` checks all of that, reads GitLab again and plans again. If a change or a blocked

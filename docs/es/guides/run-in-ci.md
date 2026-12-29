@@ -56,7 +56,7 @@ cambios.
 ## Plan en las merge requests
 
 El componente es
-[`templates/plan.yml`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/templates/plan.yml).
+[`templates/plan.yml`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/templates/plan.yml).
 Instala el paquete en un directorio propio, ejecuta `plan --allow-missing-values`,
 imprime los recuentos y los avisos, guarda el JSON como artefacto y falla cuando el
 código de salida es 2 o mayor. Los cambios pendientes, código de salida 1, no lo hacen
@@ -67,7 +67,7 @@ En GitLab.com, inclúyelo desde el
 
 ```yaml title=".gitlab-ci.yml" file="_examples/ci/plan-catalog.gitlab-ci.yml"
 include:
-  - component: gitlab.com/hectorlazaroarrechea/kitsuform/plan@1.3.0
+  - component: gitlab.com/hectorlazaroarrechea/kitsuform/plan@1.3.1
     inputs:
       config: kitsuform.yml
 ```
@@ -89,7 +89,7 @@ También puedes incluir el propio fichero con `include: remote`, o copiar el job
 | --- | --- | --- |
 | `stage` | `test` | Etapa del job. |
 | `config` | `kitsuform.yml` | Fichero de política. |
-| `version` | `1.3.0` | Versión del paquete. |
+| `version` | `1.3.1` | Versión del paquete. |
 | `image` | Node 24, fijada por digest | Imagen del job. |
 | `args` | ninguno | Otras opciones de `plan`, separadas por espacios. Las comillas no se interpretan. |
 
@@ -128,7 +128,7 @@ kitsuform-apply:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: manual
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@1.3.0
+    - npm install --global --ignore-scripts @hector21/kitsuform@1.3.1
     - kitsuform apply --yes
 ```
 
@@ -145,7 +145,7 @@ ejecutar su script:
 ```yaml title=".gitlab-ci.yml"
 kitsuform-apply:
   image:
-    name: ghcr.io/hector-ae21/kitsuform:1.3.0
+    name: ghcr.io/hector-ae21/kitsuform:1.3.1
     entrypoint: [""]
   environment: governance
   resource_group: governance

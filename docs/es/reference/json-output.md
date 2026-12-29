@@ -11,7 +11,7 @@ que advertir. Las advertencias y otras notas van además a la salida de error.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "1.3.0",
+  "kitsuformVersion": "1.3.1",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,
@@ -84,8 +84,8 @@ y grupos y las huellas de las claves de despliegue que nombra una protección.
 
 | Esquema | Describe |
 | --- | --- |
-| [`config.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/config.schema.json) | El fichero de política. |
-| [`output.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/output.schema.json) | El documento JSON de una ejecución. |
-| [`plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/plan.schema.json) | Un plan guardado. Desde 0.2.0. |
+| [`config.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/config.schema.json) | El fichero de política. |
+| [`output.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/output.schema.json) | El documento JSON de una ejecución. |
+| [`plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/plan.schema.json) | Un plan guardado. Desde 0.2.0. |
 
 Los tres están también en el paquete npm, bajo `schema/`.

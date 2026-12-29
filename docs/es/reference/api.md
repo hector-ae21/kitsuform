@@ -7,7 +7,7 @@ El paquete `@hector21/kitsuform` es además una biblioteca. Carga una política 
 planifica. No exporta ninguna función que cambie GitLab.
 
 ```console
-npm install @hector21/kitsuform@1.3.0
+npm install @hector21/kitsuform@1.3.1
 ```
 
 Necesita Node.js 24 o posterior y es un módulo ES: usa `import`. `require()`
@@ -490,4 +490,4 @@ devuelve el objeto tal cual. El texto de los mensajes y las notas no está
 cubierto. Consulta
 [qué se mantiene en 1.x](../releases/compatibility.md#what-stays-the-same-in-1x).
 
-El punto de entrada es [`src/index.ts`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/src/index.ts).
+El punto de entrada es [`src/index.ts`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/src/index.ts).

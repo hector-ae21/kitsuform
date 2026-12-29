@@ -52,7 +52,7 @@ webhook, or used as the address of one. Protect the default branch and review it
 ## Plan in merge requests
 
 The component is
-[`templates/plan.yml`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/templates/plan.yml).
+[`templates/plan.yml`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/templates/plan.yml).
 It installs the package in a directory of its own, runs
 `plan --allow-missing-values`, prints the counts and the warnings, keeps the JSON as
 an artifact and fails when the exit code is 2 or higher. Pending changes, exit code 1,
@@ -63,7 +63,7 @@ On GitLab.com, include it from the
 
 ```yaml title=".gitlab-ci.yml" file="_examples/ci/plan-catalog.gitlab-ci.yml"
 include:
-  - component: gitlab.com/hectorlazaroarrechea/kitsuform/plan@1.3.0
+  - component: gitlab.com/hectorlazaroarrechea/kitsuform/plan@1.3.1
     inputs:
       config: kitsuform.yml
 ```
@@ -85,7 +85,7 @@ You can also include the file itself with `include: remote`, or copy the job.
 | --- | --- | --- |
 | `stage` | `test` | Stage of the job. |
 | `config` | `kitsuform.yml` | Policy file. |
-| `version` | `1.3.0` | Version of the package. |
+| `version` | `1.3.1` | Version of the package. |
 | `image` | Node 24, pinned by digest | Image of the job. |
 | `args` | none | Further options of `plan`, separated by spaces. Quotes are not read. |
 
@@ -121,7 +121,7 @@ kitsuform-apply:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: manual
   script:
-    - npm install --global --ignore-scripts @hector21/kitsuform@1.3.0
+    - npm install --global --ignore-scripts @hector21/kitsuform@1.3.1
     - kitsuform apply --yes
 ```
 
@@ -136,7 +136,7 @@ nothing. Clear the entry point of the image so that the job can run its script:
 ```yaml title=".gitlab-ci.yml"
 kitsuform-apply:
   image:
-    name: ghcr.io/hector-ae21/kitsuform:1.3.0
+    name: ghcr.io/hector-ae21/kitsuform:1.3.1
     entrypoint: [""]
   environment: governance
   resource_group: governance

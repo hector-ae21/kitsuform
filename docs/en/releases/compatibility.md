@@ -54,12 +54,12 @@ break it waits for the next major version.
 | Exit codes | `0` to `5` keep their meaning, and a situation keeps its exit code. |
 | [Diagnostic codes](../reference/codes.md), such as `config.invalid` | A code is never removed or used for something else. |
 | JSON output, `schemaVersion: 1` | A field keeps its name, type and meaning, and a list of values stays closed, except `code`. |
-| Saved plan, `schemaVersion: 1` | The fields of [`plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/plan.schema.json) stay. A saved plan of 1.0 is still read and validated, and applied only by the version that wrote it. |
+| Saved plan, `schemaVersion: 1` | The fields of [`plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/plan.schema.json) stay. A saved plan of 1.0 is still read and validated, and applied only by the version that wrote it. |
 | [Library](../reference/api.md) | What the package root exports keeps its name, its arguments and what it returns. Of a `Config`, only `version`, `path`, `hosts` and `sources` are for callers: pass the object back as it is. |
 | CI/CD component | Its inputs stay, and a new one is optional. The defaults of `stage`, `config` and `args` stay. |
 | Token | `read_api` is enough to read and `apply` needs `api`. |
 
-The contracts are recorded as files in [`test/fixtures/contract/1.0`](https://github.com/hector-ae21/kitsuform/tree/v1.3.0/test/fixtures/contract/1.0),
+The contracts are recorded as files in [`test/fixtures/contract/1.0`](https://github.com/hector-ae21/kitsuform/tree/v1.3.1/test/fixtures/contract/1.0),
 and a test compares every change with them.
 
 Since 1.3.0, running with no arguments shows the help with exit code `0`; before it was a usage
@@ -100,7 +100,7 @@ Three more changes can arrive without a major version:
 ## Support of versions
 
 The newest `1.x` gets features and fixes, from the branch `v1.x`. `0.x` gets no more fixes:
-[upgrade to 1.0](upgrading.md). A policy written for `0.5` keeps working. [SECURITY.md](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/.github/SECURITY.md)
+[upgrade to 1.0](upgrading.md). A policy written for `0.5` keeps working. [SECURITY.md](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/.github/SECURITY.md)
 says which versions are supported.
 
 ## GitLab Premium

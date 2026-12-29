@@ -86,7 +86,7 @@ and line.
 
 ## Editor support
 
-[`schema/config.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/config.schema.json)
+[`schema/config.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/config.schema.json)
 describes the file. Editors that use the YAML language server can read it from a
 first line such as:
 

@@ -4,7 +4,7 @@ description: Qué aporta cada versión de Kitsuform y el aviso de seguridad de 0
 nav: Introducción a las versiones
 ---
 
-Esta documentación cubre todas las `1.x` de Kitsuform, validada con `1.3.0`.
+Esta documentación cubre todas las `1.x` de Kitsuform, validada con `1.3.1`.
 
 > [!CAUTION]
 > **Seguridad: variables de grupo con ámbito creadas por 0.4.0 y 0.5.0**
@@ -19,6 +19,7 @@ Esta documentación cubre todas las `1.x` de Kitsuform, validada con `1.3.0`.
 
 | Versión | Fecha | Qué aporta |
 | --- | --- | --- |
+| `1.3.1` | 2026-12-29 | La documentación se ha trasladado a <https://docs.harrechea.dev/kitsuform/>, en inglés y en español, y los enlaces del paquete apuntan allí. |
 | `1.3.0` | 2026-12-29 | Sin argumentos, `kitsuform` muestra su ayuda y sale con 0. Antes salía con 2, así que un script que dependiera de ese fallo debe comprobar sus argumentos. |
 | `1.2.2` | 2026-12-29 | Una corrección de la línea de comandos: cuando quien lee cierra la salida antes de tiempo, como al enviar `kitsuform --help` a `head -1`, ya no se imprime un error `write EPIPE` sin capturar. El resto de la salida se descarta y el comando termina con su propio código de salida. |
 | `1.2.1` | 2026-12-29 | Una corrección de los [ejecutables de Linux](../getting-started/install.md#linux-executables): los de 1.2.0 necesitaban `libatomic`, que muchos sistemas no tienen, y allí no arrancaban. Todos los ejecutables se compilan ahora con Node.js 24.24.0. |
@@ -37,6 +38,6 @@ labels llegaron en `0.2.0`; los grupos, miembros, grupos compartidos e `init` en
 `0.3.0`; las variables, webhooks, claves de despliegue y el componente de CI/CD en
 `0.4.0`; y las familias de GitLab Premium en `0.5.0`. Todo está en `1.x`.
 
-El [registro de cambios](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/CHANGELOG.md) recoge todos los cambios.
+El [registro de cambios](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/CHANGELOG.md) recoge todos los cambios.
 
 Ejecuta `kitsuform --version` para ver cuál tienes.

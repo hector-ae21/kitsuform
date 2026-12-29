@@ -96,7 +96,7 @@ problemas se muestran a la vez, con fichero y línea.
 <a id="editor-support"></a>
 ## Ayuda del editor
 
-[`schema/config.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/config.schema.json)
+[`schema/config.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/config.schema.json)
 describe el fichero. Los editores que usan el servidor de lenguaje YAML pueden
 leerlo desde una primera línea como:
 
