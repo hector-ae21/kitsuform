@@ -7,6 +7,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
+### Changed
+
+- Without arguments, `kitsuform` prints its help and exits 0. It exited 2 before. A script that
+  relied on that failure must check its arguments.
+
 ## [1.2.2] - 2026-12-29
 
 ### Fixed

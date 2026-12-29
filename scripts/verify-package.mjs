@@ -87,6 +87,9 @@ try {
         throw new Error(`Packed CLI help does not expose README flag: ${flag}`);
     }
   }
+  if (run(process.execPath, [cli], installRoot) !== help) {
+    throw new Error('Packed CLI without arguments does not print its help');
+  }
   run(process.execPath, [cli, 'config', 'validate'], installRoot);
 
   console.log(

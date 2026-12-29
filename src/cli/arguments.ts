@@ -162,14 +162,14 @@ function split(argv: readonly string[]): {
 }
 
 /**
- * Parse the arguments.
+ * Parse the arguments. No argument at all asks for the help.
  *
  * @throws KitsuformError when one is unknown, lacks its value or is not used by the command.
  */
 export function parseArguments(argv: readonly string[]): CliArguments {
   const { words, values } = split(argv);
   const one = (name: OptionName): string | undefined => values.get(name)?.[0];
-  const help = values.has('help');
+  const help = argv.length === 0 || values.has('help');
   const version = values.has('version');
   const typed = words.join(' ');
   const command = (Object.keys(COMMANDS) as CommandName[]).find((name) => name === typed);
