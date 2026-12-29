@@ -52,7 +52,7 @@ jobs:
 
       - name: Wait until GitLab answers
         run: |
-          for attempt in $(seq 1 120); do
+          for _ in $(seq 1 120); do
             if curl --fail --silent --output /dev/null http://localhost:8080/users/sign_in; then
               exit 0
             fi
