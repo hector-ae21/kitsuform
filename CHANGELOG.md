@@ -7,6 +7,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-29
+
+### Fixed
+
+- The Linux executables of 1.2.0 needed `libatomic`, which many systems do not have, and
+  did not start there. They are now built with Node.js 24.24.0 and do not need it.
+
 ## [1.2.0] - 2026-12-29
 
 ### Added

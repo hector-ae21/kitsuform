@@ -1,6 +1,6 @@
 {
   "name": "@hector21/kitsuform",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Declarative plan/apply governance for GitLab: groups, projects and protected branches, from one YAML file",
   "keywords": [
     "gitlab",
@@ -77,6 +77,7 @@
     "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-tsdoc": "^0.5.2",
+    "postject": "1.0.0-alpha.6",
     "prettier": "3.10.3",
     "typescript": "^5.6.0"
   },
