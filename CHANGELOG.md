@@ -7,6 +7,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-29
+
+### Fixed
+
+- A reader that closed the output early, as in `kitsuform --help | head -1`, made the command
+  print an unhandled `write EPIPE` error. The rest of the output is now dropped and the
+  command ends with its own exit status.
+
 ## [1.2.1] - 2026-12-29
 
 ### Fixed

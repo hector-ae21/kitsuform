@@ -26,6 +26,7 @@ try {
     'CHANGELOG.md',
     'LICENSE',
     'README.md',
+    'bin/closed-pipe.js',
     'bin/kitsuform.js',
     'bin/refusal.js',
     'dist/index.d.ts',

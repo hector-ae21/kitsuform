@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ignoreClosedPipes } from './closed-pipe.js';
 import { EXIT_USAGE_ERROR, refuse, refuseUnexpected } from './refusal.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -10,6 +11,8 @@ const version = () => JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'
 
 /** The major version `engines` declares. npm only warns when it is not met. */
 const MINIMUM_NODE_MAJOR = 24;
+
+ignoreClosedPipes();
 
 /** The newest modification time below a directory. */
 function newestMtime(dir) {
