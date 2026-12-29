@@ -53,6 +53,9 @@ break it waits for the next major version.
 The contracts are recorded as files in [`test/fixtures/contract/1.0`](../test/fixtures/contract/1.0),
 and a test compares every change with them.
 
+Since 1.3.0, running with no arguments shows the help with exit code `0`; before it was a usage
+error, `2`.
+
 ### What can be added
 
 A minor version can add keys, commands, options, output fields, codes, component inputs,
