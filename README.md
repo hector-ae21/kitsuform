@@ -96,7 +96,8 @@ Each [release](https://github.com/hector-ae21/kitsuform/releases) has one archiv
 system (`linux`, `macos`, `windows`) and processor (`x64`, `arm64`), and a `SHA256SUMS`
 file to check it against. Unpack it and put `kitsuform` in a folder of your `PATH`. The
 Windows and macOS executables are not signed with a paid certificate, so the system may show
-a warning. The Linux ones need glibc: on Alpine, use the image. The executables ignore
+a warning. The Linux ones need glibc 2.28 or newer and `libstdc++` (GCC 5.1 or newer), as
+Debian 10, Ubuntu 20.04 and later have; on Alpine, use the image. The executables ignore
 `NODE_OPTIONS`; `NODE_EXTRA_CA_CERTS` works as with the npm package.
 
 ### Container image
@@ -114,7 +115,7 @@ In GitLab CI/CD, clear the entry point of the image so that the job can run its 
 ```yaml
 kitsuform-apply:
   image:
-    name: ghcr.io/hector-ae21/kitsuform:1.2.0
+    name: ghcr.io/hector-ae21/kitsuform:1.2.1
     entrypoint: ['']
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
