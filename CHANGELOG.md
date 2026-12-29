@@ -7,6 +7,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
+### Added
+
+- Single executables for Linux, macOS and Windows, on x64 and arm64, attached to each GitHub
+  release and listed in its `SHA256SUMS`. They run without Node.js. They ignore
+  `NODE_OPTIONS`, and the Windows and macOS ones are not signed with a paid certificate.
+- A container image for `linux/amd64` and `linux/arm64`, published as
+  `ghcr.io/hector-ae21/kitsuform` and `hectorarrechea/kitsuform` on Docker Hub. It runs as a
+  user that is not root and can be the image of a GitLab CI job.
+
 ## [1.1.2] - 2026-12-28
 
 ### Fixed

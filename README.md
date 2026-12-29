@@ -85,6 +85,46 @@ For gitlab.com nothing else is needed. For another instance add
 `--host https://gitlab.example.com`, or set `KITSUFORM_HOST`. In a GitLab CI job the
 address is taken from `CI_SERVER_URL`.
 
+## Install
+
+Besides the npm package above, which needs Node.js 24 or newer, there are two ways to run
+Kitsuform without Node.js.
+
+### Executable
+
+Each [release](https://github.com/hector-ae21/kitsuform/releases) has one archive for every
+system (`linux`, `macos`, `windows`) and processor (`x64`, `arm64`), and a `SHA256SUMS`
+file to check it against. Unpack it and put `kitsuform` in a folder of your `PATH`. The
+Windows and macOS executables are not signed with a paid certificate, so the system may show
+a warning. The Linux ones need glibc: on Alpine, use the image. The executables ignore
+`NODE_OPTIONS`; `NODE_EXTRA_CA_CERTS` works as with the npm package.
+
+### Container image
+
+```bash
+docker run --rm -v "$PWD:/work" -e KITSUFORM_TOKEN ghcr.io/hector-ae21/kitsuform plan
+```
+
+The same image is on Docker Hub as `hectorarrechea/kitsuform`. It runs as user 1000. To let
+`init --out` or `plan --out` write a file in your folder on Linux, add
+`--user "$(id -u):$(id -g)"`.
+
+In GitLab CI/CD, clear the entry point of the image so that the job can run its script:
+
+```yaml
+kitsuform-apply:
+  image:
+    name: ghcr.io/hector-ae21/kitsuform:1.2.0
+    entrypoint: ['']
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      when: manual
+  script:
+    - kitsuform apply --yes
+```
+
+Read [run in CI](docs/run-in-ci.md) first, to keep the token that writes where it belongs.
+
 ## The token
 
 Use a group access token with the `Maintainer` role. It covers the group and its

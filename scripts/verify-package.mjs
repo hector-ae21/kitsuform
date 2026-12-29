@@ -27,6 +27,7 @@ try {
     'LICENSE',
     'README.md',
     'bin/kitsuform.js',
+    'bin/refusal.js',
     'dist/index.d.ts',
     'dist/index.js',
     'package.json',

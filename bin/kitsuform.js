@@ -2,51 +2,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EXIT_USAGE_ERROR, refuse, refuseUnexpected } from './refusal.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/**
- * The published exit classes this file can reach on its own. They are written
- * out because the build that defines them is what may be missing.
- */
-const EXIT_USAGE_ERROR = 2;
-const EXIT_FAILED = 5;
+const version = () => JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 
 /** The major version `engines` declares. npm only warns when it is not met. */
 const MINIMUM_NODE_MAJOR = 24;
-
-/**
- * End a run that cannot reach the command line itself, keeping the one document
- * `--format json` promises on stdout.
- */
-function refuse(message, exitCode, code) {
-  console.error(message);
-  const argv = process.argv.slice(2);
-  if (
-    argv.some(
-      (arg, at) => arg === '--format=json' || (arg === '--format' && argv[at + 1] === 'json'),
-    )
-  ) {
-    const option = argv.findIndex((arg) => arg.startsWith('-'));
-    console.log(
-      JSON.stringify(
-        {
-          schemaVersion: 1,
-          kitsuformVersion: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version,
-          command: argv.slice(0, Math.min(option < 0 ? argv.length : option, 2)).join(' '),
-          host: null,
-          exitCode,
-          groups: [],
-          warnings: [],
-          error: { code, message },
-        },
-        null,
-        2,
-      ),
-    );
-  }
-  process.exitCode = exitCode;
-}
 
 /** The newest modification time below a directory. */
 function newestMtime(dir) {
@@ -81,12 +44,14 @@ if (Number(process.versions.node.split('.')[0]) < MINIMUM_NODE_MAJOR) {
     `kitsuform requires Node.js ${MINIMUM_NODE_MAJOR} or newer. This is Node.js ${process.versions.node}.`,
     EXIT_USAGE_ERROR,
     'run.unsupported-node',
+    version,
   );
 } else if (isStale()) {
   refuse(
     'src/ is newer than dist/, and this command runs dist/.\nRun `npm run build` first.',
     EXIT_USAGE_ERROR,
     'run.stale-build',
+    version,
   );
 } else {
   import('../dist/cli.js')
@@ -95,10 +60,6 @@ if (Number(process.versions.node.split('.')[0]) < MINIMUM_NODE_MAJOR) {
       process.exitCode = code;
     })
     .catch((error) => {
-      refuse(
-        `${error instanceof Error ? error.message : String(error)}\nThis is an unexpected error.`,
-        EXIT_FAILED,
-        'run.unexpected',
-      );
+      refuseUnexpected(error, version);
     });
 }
