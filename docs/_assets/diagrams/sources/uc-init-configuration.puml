@@ -1,0 +1,51 @@
+@startuml uc-init-configuration
+!include _theme.iuml
+
+state initConfiguration as "UC-04 initConfiguration()" {
+
+  state " " as NamingGroup
+  state " " as Reading
+  state " " as Composing
+  state " " as Proving
+
+  [*] --> NamingGroup
+  note on link
+  <b>Policy author</b> names one group that exists
+  end note
+
+  NamingGroup --> Reading
+  note on link
+  <b>Kitsuform</b> reads the group, its subgroups and
+  its projects with GET requests only
+  end note
+
+  Reading --> Composing
+  note on link
+  <b>Kitsuform</b> puts in defaults what more than half of the
+  projects share, and leaves out what may be a secret
+  end note
+
+  Composing --> Proving
+  note on link
+  <b>Kitsuform</b> loads the policy it wrote, as any other command
+  would, before it hands it over
+  end note
+
+  Proving --> [*]
+  note on link
+  <b>Policy author</b> receives a policy that asks for what GitLab
+  holds now, and the list of what was left out
+  end note
+}
+
+initConfiguration --> POLICY_VALIDATED
+note on link
+a new file, or standard output; exit 0
+end note
+
+initConfiguration -[#FF9A3D]-> NO_POLICY
+note on link
+the file exists or cannot be written, exit 2 ·
+GitLab could not be read: exit 3, 4 or 5
+end note
+@enduml

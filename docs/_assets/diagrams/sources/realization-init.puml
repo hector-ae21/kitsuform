@@ -1,0 +1,20 @@
+@startuml realization-init
+!include _theme.iuml
+hide footbox
+
+participant "commands/\ninit.ts" as Command
+participant "plan/\nsession.ts" as Session
+participant "plan/\nsnapshot.ts" as Snapshot
+participant "resources/\nreaders" as Resources
+participant "config/\nload.ts" as Load
+participant "File or\nstandard output" as Out
+
+Command -> Session : openSession(connection)
+Command -> Snapshot : read the group
+Snapshot -> Resources : settings, rules and labels
+Snapshot -> Snapshot : leave out what may be a secret
+Snapshot --> Command : YAML and what was omitted
+Command -> Load : load it from a temporary file
+Load --> Command : valid
+Command -> Out : write, never over a file that exists
+@enduml

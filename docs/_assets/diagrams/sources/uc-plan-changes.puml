@@ -1,0 +1,53 @@
+@startuml uc-plan-changes
+!include _theme.iuml
+
+state planChanges as "UC-06 planChanges()" {
+
+  state " " as ChoosingScope
+  state " " as Connecting
+  state " " as Observing
+  state " " as Comparing
+
+  [*] --> ChoosingScope
+  note on link
+  <b>Group operator</b> asks what differs, for every declared
+  group or for a selection
+  end note
+
+  ChoosingScope --> Connecting
+  note on link
+  <b>Kitsuform</b> loads the policy as in UC-01, then checks
+  the address, the token and the instance
+  end note
+
+  Connecting --> Observing
+  note on link
+  <b>Kitsuform</b> finds the groups and projects and reads
+  only the families that the policy declares
+  end note
+
+  Observing --> Comparing
+  note on link
+  <b>Kitsuform</b> turns each difference into a change with
+  a risk, or into a blocked difference with a reason
+  end note
+
+  Comparing --> [*]
+  note on link
+  <b>Group operator</b> reads the changes, what is blocked,
+  what was skipped and what could not be read
+  end note
+}
+
+planChanges --> PLAN_PRESENTED
+note on link
+nothing differs, exit 0 · changes, exit 1 ·
+blocked or unread, exit 4
+end note
+
+planChanges -[#FF9A3D]-> POLICY_VALIDATED
+note on link
+the run could not start or a group
+failed; exit 2, 3 or 5
+end note
+@enduml

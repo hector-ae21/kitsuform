@@ -1,0 +1,6 @@
+version: 1
+groups:
+  example-group:
+    defaults:
+      features:
+        wiki: disabled

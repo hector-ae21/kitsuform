@@ -1,0 +1,9 @@
+kitsuform-enforce:
+  image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+  environment: governance
+  resource_group: governance
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - npm install --global --ignore-scripts @hector21/kitsuform@1.3.0
+    - kitsuform apply --yes

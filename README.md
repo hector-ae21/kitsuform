@@ -65,15 +65,15 @@ kitsuform apply --plan plan.json
 ```
 
 Besides settings, a policy can declare
-[protected branches, protected tags and labels](docs/configuration.md#protected-branches-tags-and-labels),
-[group settings, members and sharing](docs/groups-and-members.md), and
-[CI/CD variables, webhooks and deploy keys](docs/secrets.md), whose secrets stay out of the file
+[protected branches, protected tags and labels](docs/en/reference/protected-branches-and-tags.md),
+[group settings, members and sharing](docs/en/reference/members-and-sharing.md), and
+[CI/CD variables, webhooks and deploy keys](docs/en/guides/secrets.md), whose secrets stay out of the file
 and out of every output.
 
 With GitLab Premium, it can also declare
-[push rules, approvals and protected environments](docs/approvals-and-environments.md).
+[push rules, approvals and protected environments](docs/en/guides/approvals-and-environments.md).
 
-To run it from GitLab CI/CD, see [run in CI](docs/run-in-ci.md).
+To run it from GitLab CI/CD, see [run in CI](docs/en/guides/run-in-ci.md).
 
 To start from what a group has now instead of writing the file by hand:
 
@@ -124,7 +124,7 @@ kitsuform-apply:
     - kitsuform apply --yes
 ```
 
-Read [run in CI](docs/run-in-ci.md) first, to keep the token that writes where it belongs.
+Read [run in CI](docs/en/guides/run-in-ci.md) first, to keep the token that writes where it belongs.
 
 ## The token
 
@@ -139,16 +139,17 @@ from the environment and never prints it.
 
 ## Documentation
 
-The documentation is published at <https://hector-ae21.github.io/kitsuform-docs/>.
+The documentation is published at <https://docs.harrechea.dev/kitsuform/>.
 
-- [Commands, exit codes and JSON output](docs/commands.md)
-- [The policy file](docs/configuration.md)
-- [Groups, members and sharing](docs/groups-and-members.md)
-- [Variables, webhooks and deploy keys](docs/secrets.md)
-- [Run in GitLab CI/CD](docs/run-in-ci.md)
-- [Threat model](docs/threat-model.md)
-- [How changes are applied](docs/how-changes-are-applied.md)
-- [Compatibility and what stays the same in 1.x](docs/compatibility.md)
+- [Commands](docs/en/reference/commands.md), [exit codes](docs/en/reference/exit-codes.md) and
+  [JSON output](docs/en/reference/json-output.md)
+- [The policy file](docs/en/reference/policy-file.md)
+- [Groups, members and sharing](docs/en/reference/members-and-sharing.md)
+- [Variables, webhooks and deploy keys](docs/en/guides/secrets.md)
+- [Run in GitLab CI/CD](docs/en/guides/run-in-ci.md)
+- [Threat model](docs/en/security/threat-model.md)
+- [How changes are applied](docs/en/reference/apply-behavior.md)
+- [Compatibility and what stays the same in 1.x](docs/en/releases/compatibility.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 

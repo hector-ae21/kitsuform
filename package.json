@@ -9,7 +9,7 @@
     "compliance",
     "infrastructure-as-code"
   ],
-  "homepage": "https://hector-ae21.github.io/kitsuform-docs/",
+  "homepage": "https://docs.harrechea.dev/kitsuform/",
   "bugs": {
     "url": "https://github.com/hector-ae21/kitsuform/issues"
   },
@@ -44,6 +44,8 @@
     "access": "public"
   },
   "scripts": {
+    "examples:check": "npm run build && node scripts/validate-examples.mjs",
+    "diagrams": "node scripts/render-diagrams.mjs",
     "clean": "node scripts/clean.mjs",
     "clean:build": "node scripts/clean.mjs build",
     "clean:test": "node scripts/clean.mjs test",
@@ -60,7 +62,7 @@
     "build:executable": "npm run build && node scripts/build-executable.mjs",
     "test:executable": "node scripts/verify-executable.mjs",
     "live-test": "npm run build && node scripts/live-test.mjs",
-    "verify": "npm run format:check && npm run lint && npm run test:source-policy && npm run verify:workflows && npm run typecheck && npm run generate:check && npm run test:unit && npm run test:package",
+    "verify": "npm run format:check && npm run lint && npm run test:source-policy && npm run verify:workflows && npm run typecheck && npm run generate:check && npm run examples:check && npm run test:unit && npm run test:package",
     "verify:workflows": "node scripts/verify-workflows.mjs",
     "generate": "npm run build && node scripts/generate.mjs",
     "generate:check": "npm run build && node scripts/generate.mjs --check",

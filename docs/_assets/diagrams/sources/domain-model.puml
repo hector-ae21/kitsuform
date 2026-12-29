@@ -1,0 +1,48 @@
+@startuml domain-model
+!include _theme.iuml
+hide methods
+hide circle
+
+class LoadedConfig {
+  version: 1
+  hosts
+  sources: file and sha256
+}
+class GroupConfig {
+  path
+  audit
+  exclude
+}
+class SubgroupDeclaration {
+  path
+}
+class ProjectDeclaration {
+  path
+  type
+  manage
+}
+class PolicyLayer {
+  sections, maps and lists
+  null removes a value
+}
+class ResolvedPolicy {
+  settings
+  members, shared_with
+  lists of entries
+  origins
+}
+class Target {
+  group
+  kind: group or project
+  bounds
+}
+
+LoadedConfig *-- "1..*" GroupConfig
+GroupConfig *-- "*" SubgroupDeclaration
+GroupConfig *-- "*" ProjectDeclaration
+GroupConfig *-- "*" PolicyLayer : own, defaults\nand types
+SubgroupDeclaration *-- "1" PolicyLayer
+ProjectDeclaration *-- "1" PolicyLayer
+PolicyLayer ..> ResolvedPolicy : resolved into
+Target o-- "1" ResolvedPolicy
+@enduml

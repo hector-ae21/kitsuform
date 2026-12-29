@@ -1,0 +1,23 @@
+@startuml ci-pipelines
+!include _theme.iuml
+top to bottom direction
+
+package "Merge request" {
+  component "kitsuform-plan\nread_api token" as Plan
+  file "kitsuform-plan.json\nartifact" as Artifact
+  rectangle "One comment,\noptional" as Comment
+}
+package "Default branch" {
+  component "apply, started by hand\napi token" as Apply
+}
+package "Schedule" {
+  component "apply, unattended\napi token" as Enforce
+}
+component "GitLab groups\nand projects" as GitLab
+
+Plan --> Artifact
+Plan --> Comment
+Plan --> GitLab : GET only
+Apply --> GitLab : writes
+Enforce --> GitLab : writes
+@enduml

@@ -43,7 +43,7 @@ npm run generate   # refreshes the JSON schemas and the tables of the documentat
 5. Open the pull request against `v1.x`, the default branch. While a version made of
    several changes is being prepared, a `release/X.Y.Z` branch collects them. Merging a
    new version into `v1.x` tags it and publishes it.
-6. A change keeps [what stays the same in 1.x](docs/compatibility.md#what-stays-the-same-in-1x).
+6. A change keeps [what stays the same in 1.x](docs/en/releases/compatibility.md#what-stays-the-same-in-1x).
    After an addition, record it with `UPDATE_CONTRACT=1 npm run test:unit` when a later
    version has to keep it.
 

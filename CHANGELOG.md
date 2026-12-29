@@ -98,7 +98,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [1.0.0] - 2026-12-26
 
-The first stable version. [What stays the same in `1.x`](docs/compatibility.md) is written
+The first stable version. [What stays the same in `1.x`](docs/en/releases/compatibility.md) is written
 down and checked against recorded files. A policy written for `0.5` keeps working, except
 for `project_creation: noone`.
 

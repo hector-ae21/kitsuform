@@ -1,0 +1,27 @@
+@startuml realization-plan
+!include _theme.iuml
+hide footbox
+
+participant "commands/\nplan.ts" as Command
+participant "plan/\nbuild.ts" as Build
+participant "plan/\nwalk.ts" as Walk
+participant "config/\nresolve.ts" as Resolve
+participant "resources/\nadapters" as Adapter
+participant "gitlab/\nclient.ts" as Client
+
+Command -> Build : buildPlan(session, config, selectors)
+Build -> Walk : go through each group
+Walk -> Client : the group and its projects
+loop each managed target
+  Walk -> Resolve : resolvePolicy(group, path)
+  Resolve --> Walk : ResolvedPolicy
+  Walk -> Build : visit the target
+  loop each family
+    Build -> Adapter : read(reader, target)
+    Adapter -> Client : GET
+    Build -> Adapter : plan(target, state, instance)
+    Adapter --> Build : planned and blocked
+  end
+end
+Build --> Command : BuiltPlan
+@enduml

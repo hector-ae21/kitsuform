@@ -1,0 +1,29 @@
+@startuml instance-detection
+!include _theme.iuml
+
+start
+:GET /metadata;
+if (Answered without data twice?) then (yes)
+  :gitlab.protocol, exit 5;
+  stop
+endif
+:Keep the version, or "unknown";
+if (enterprise is true, or the\nversion ends in -ee?) then (yes)
+  :Edition EE;
+elseif (enterprise is false?) then (yes)
+  :Edition CE;
+else (no)
+  :Edition unknown;
+endif
+if (GitLab names a plan?) then (yes)
+  :Keep it as the tier;
+else (no)
+  :Leave the tier absent;
+endif
+if (Not CE, and the plan is free?) then (yes)
+  :What needs a paid tier is\nblocked without trying;
+else (no)
+  :A family is blocked when\nGitLab refuses it;
+endif
+stop
+@enduml

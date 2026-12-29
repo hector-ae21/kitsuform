@@ -1,0 +1,35 @@
+version: 1
+groups:
+  example-group:
+    defaults:
+      push_rules:
+        prevent_secrets: true
+        member_check: true
+        max_file_size: 50
+      approvals:
+        reset_on_push: true
+        author_approval: false
+        committer_approval: false
+        overrides_per_merge_request: false
+      protected_branches:
+        - name: main
+          push: no one
+          merge: [{ level: maintainers }, { user: alex }]
+      protected_tags:
+        - name: v*
+          create: [{ user: alex }]
+      approval_rules:
+        - name: Security
+          required: 2
+          users: [alex]
+          groups: [example-security/reviewers]
+          branches: [main]
+        - name: Anyone
+          any: true
+          required: 1
+      shared_with:
+        example-release/managers: developer
+      protected_environments:
+        - name: production
+          deploy: [{ level: maintainers }, { user: alex }]
+          approvals: [{ group: example-release/managers, required: 1 }]

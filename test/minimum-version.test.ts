@@ -141,12 +141,14 @@ test('the one spelling of no one is named to who writes the old one', async () =
 });
 
 test('the documentation and the compatibility run use the one minimum version', () => {
-  assert.ok(read('docs/compatibility.md').includes(`${MINIMUM_GITLAB_VERSION} or newer`));
+  assert.ok(
+    read('docs/en/releases/compatibility.md').includes(`${MINIMUM_GITLAB_VERSION} or newer`),
+  );
   assert.ok(read('.github/workflows/compatibility.yml').includes('MINIMUM_GITLAB_VERSION'));
 });
 
-test('every code is listed in the documentation of the commands', () => {
-  const listed = read('docs/commands.md');
+test('every code is listed in the documentation of the codes', () => {
+  const listed = read('docs/en/reference/codes.md');
   assert.deepEqual(
     CODES.filter((code) => !listed.includes(`\`${code}\``)),
     [],

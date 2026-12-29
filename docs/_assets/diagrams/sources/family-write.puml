@@ -1,0 +1,28 @@
+@startuml family-write
+!include _theme.iuml
+
+start
+if (What it needs was applied?) then (no)
+  :blocked.prerequisite;
+  stop
+endif
+:Read the path and the family again,\nand plan them again;
+if (Same change as shown?) then (no)
+  :conflict.changed;
+  stop
+endif
+:Send the write;
+if (Answer of GitLab?) then (refused)
+  :failed, with the code\nof the request;
+  stop
+else (success or unknown)
+  :Read the family back;
+endif
+if (GitLab holds the change?) then (yes)
+  :applied;
+  stop
+else (no)
+  :failed;
+  stop
+endif
+@enduml

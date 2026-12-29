@@ -1,0 +1,4 @@
+include:
+  - component: $CI_SERVER_FQDN/<group>/kitsuform/plan@<version>
+    inputs:
+      config: kitsuform.yml

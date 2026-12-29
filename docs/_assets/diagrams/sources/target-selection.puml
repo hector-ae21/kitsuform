@@ -1,0 +1,26 @@
+@startuml target-selection
+!include _theme.iuml
+
+start
+:Take the declared groups,\nor those named by ~--group;
+while (Next group?) is (yes)
+  :Read the group by its path;
+  :List its projects, with those\nof its subgroups;
+  if (Every declared project exists?) then (no)
+    :The group fails:\nconfig.unknown-project;
+  else (yes)
+    while (Next project?) is (yes)
+      if (Matches ~--project and ~--type?) then (no)
+        :Leave out;
+      elseif (Matches exclude?) then (yes)
+        :Count as excluded;
+      elseif (Pending deletion, archived\nor manage: false?) then (yes)
+        :Report as skipped,\nwith the reason;
+      else (no)
+        :Visit;
+      endif
+    endwhile (no)
+  endif
+endwhile (no)
+stop
+@enduml

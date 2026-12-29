@@ -1,0 +1,17 @@
+@startuml saved-plan-lifecycle
+!include _theme.iuml
+hide empty description
+
+state "Valid" as Valid
+state "Expired" as Expired
+state "Mismatched" as Mismatched
+state "Stale" as Stale
+state "Applied" as Applied
+
+[*] --> Valid : plan ~--out, when\neverything was read
+Valid --> Applied : apply ~--plan
+Valid -[#FF9A3D]-> Expired : its time ends
+Valid -[#FF9A3D]-> Mismatched : another version, policy,\ninstance or user
+Valid -[#FF9A3D]-> Stale : a fresh plan differs
+Applied --> Stale : the changes were made
+@enduml

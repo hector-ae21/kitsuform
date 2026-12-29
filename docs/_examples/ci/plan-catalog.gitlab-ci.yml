@@ -1,0 +1,4 @@
+include:
+  - component: gitlab.com/hectorlazaroarrechea/kitsuform/plan@1.3.0
+    inputs:
+      config: kitsuform.yml

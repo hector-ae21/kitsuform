@@ -1,0 +1,24 @@
+version: 1
+groups:
+  example-group:
+    defaults:
+      protected_branches:
+        - name: main
+          push: no one
+          merge: maintainers
+          allow_force_push: false
+        - name: release/*
+          push: maintainers
+          merge: maintainers
+      protected_tags:
+        - name: v*
+          create: maintainers
+      labels:
+        - name: defect
+          color: "#d9534f"
+          description: Something is broken
+          renamed_from: bug
+        - name: feature
+          color: "#428bca"
+        - name: obsolete
+          state: absent

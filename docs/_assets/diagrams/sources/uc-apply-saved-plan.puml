@@ -1,0 +1,58 @@
+@startuml uc-apply-saved-plan
+!include _theme.iuml
+
+state applySavedPlan as "UC-09 applySavedPlan()" {
+
+  state " " as PresentingPlan
+  state " " as Verifying
+  state " " as Replanning
+  state " " as Confirming
+  state " " as Writing
+
+  [*] --> PresentingPlan
+  note on link
+  <b>Change reviewer</b> hands over a saved plan
+  end note
+
+  PresentingPlan --> Verifying
+  note on link
+  <b>Kitsuform</b> checks the shape of the file, its version, the
+  digest of the policy, its expiry, the instance and the user
+  end note
+
+  Verifying --> Replanning
+  note on link
+  <b>Kitsuform</b> plans the saved selection again and
+  compares the result with the file, change by change
+  end note
+
+  Replanning --> Confirming
+  note on link
+  <b>Kitsuform</b> shows the plan and asks as in UC-08
+  end note
+
+  Confirming --> Writing
+  note on link
+  <b>Kitsuform</b> writes as in UC-08, with the same check
+  just before each family
+  end note
+
+  Writing --> [*]
+  note on link
+  <b>Change reviewer</b> receives one outcome for each change
+  of the plan that was reviewed
+  end note
+}
+
+applySavedPlan --> CHANGES_APPLIED
+note on link
+every change made, exit 0 · blocked, exit 4 ·
+failed, exit 3 or 5
+end note
+
+applySavedPlan -[#FF9A3D]-> PLAN_SAVED
+note on link
+a check failed or GitLab moved: nothing
+is written, exit 2 · not confirmed, exit 1
+end note
+@enduml

@@ -1,0 +1,53 @@
+@startuml change-model
+!include _theme.iuml
+hide methods
+hide circle
+
+class BuiltPlan {
+  session
+  selectors
+  warnings
+}
+class BuiltGroup {
+  outcome
+}
+class TargetPlan {
+  target
+  ignoredBots
+  notCompared
+}
+class Planned {
+  needs, after, last
+  removal, phase
+  identity
+}
+class Change {
+  id, key
+  action: create, update, delete
+  from, to
+  risk: normal, sensitive, destructive
+}
+class Blocked {
+  id, key, to
+  code, reason
+}
+class SavedPlan {
+  kitsuformVersion, host, userId
+  configDigest, sources
+  createdAt, expiresAt
+  selectors
+}
+class Outcome {
+  status: applied, failed, blocked
+  code, reason
+}
+
+BuiltPlan *-- "*" BuiltGroup
+BuiltGroup *-- "*" TargetPlan
+TargetPlan *-- "*" Planned
+TargetPlan *-- "*" Blocked
+Planned *-- "1" Change
+BuiltPlan ..> SavedPlan : saved as
+Change ..> Outcome : ends in one
+Blocked ..> Outcome : ends in one
+@enduml

@@ -1,0 +1,23 @@
+@startuml policy-resolution
+!include _theme.iuml
+
+start
+if (Group or project?) then (group)
+  :Take the layer of the group\nor of that subgroup only;
+else (project)
+  :Start from defaults;
+  if (The entry names a type?) then (yes)
+    :Lay types.<type> over it;
+  endif
+  if (projects.<path> exists?) then (yes)
+    :Lay the entry of the project over it;
+  endif
+endif
+:Settings merge key by key;
+:Members and shares merge by name;
+:A later list replaces an earlier one;
+:null removes the value of earlier layers;
+:Keep the origin of each value;
+:Resolved policy of one target;
+stop
+@enduml

@@ -1,0 +1,25 @@
+@startuml actors-and-use-cases
+!include _theme.iuml
+left to right direction
+
+actor "Policy author" as Author
+actor "Group operator" as Operator
+
+rectangle "Without GitLab" {
+  usecase "UC-01\nvalidateConfiguration()" as UC01
+  usecase "UC-02\ninspectConfiguration()" as UC02
+}
+rectangle "Reading GitLab" {
+  usecase "UC-03\ninspectInstance()" as UC03
+  usecase "UC-04\ninitConfiguration()" as UC04
+  usecase "UC-05\nauditProjects()" as UC05
+}
+
+Author --> UC01
+Author --> UC02
+Author --> UC04
+Operator --> UC03
+Operator --> UC05
+UC02 ..> UC01 : <<include>>
+UC05 .up.> UC01 : <<include>>
+@enduml

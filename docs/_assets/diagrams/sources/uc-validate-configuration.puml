@@ -1,0 +1,45 @@
+@startuml uc-validate-configuration
+!include _theme.iuml
+
+state validateConfiguration as "UC-01 validateConfiguration()" {
+
+  state " " as PresentingPolicy
+  state " " as Loading
+  state " " as Checking
+
+  [*] --> PresentingPolicy
+  note on link
+  <b>Policy author</b> names a policy file, or takes
+  kitsuform.yml from the working directory
+  end note
+
+  PresentingPolicy --> Loading
+  note on link
+  <b>Kitsuform</b> reads the file and its imports, and looks
+  for a GitLab token in the raw text first
+  end note
+
+  Loading --> Checking
+  note on link
+  <b>Kitsuform</b> checks every key, value and reference,
+  and collects the problems instead of stopping at the first
+  end note
+
+  Checking --> [*]
+  note on link
+  <b>Policy author</b> receives the types and declared projects of
+  each group, or every problem with its file and line
+  end note
+}
+
+validateConfiguration --> POLICY_VALIDATED
+note on link
+the policy is valid; exit 0
+end note
+
+validateConfiguration -[#FF9A3D]-> NO_POLICY
+note on link
+the file cannot be read or has a problem;
+exit 2, config.unreadable or config.invalid
+end note
+@enduml

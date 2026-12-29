@@ -1,0 +1,272 @@
+{
+  "slug": "kitsuform",
+  "title": "Kitsuform",
+  "summary": {
+    "en": "Declarative plan and apply governance for GitLab groups and projects",
+    "es": "Gobernanza declarativa de grupos y proyectos de GitLab con plan y apply"
+  },
+  "package": "@hector21/kitsuform",
+  "brand": {
+    "mark": "brand/kitsuform-mark.png"
+  },
+  "theme": {
+    "light": {
+      "accent": "#6a26bd",
+      "accentSoft": "#f0e7fd",
+      "highlight": "#a81e5b",
+      "warm": "#ff9a3d"
+    },
+    "dark": {
+      "accent": "#c9a3ff",
+      "accentSoft": "#2c1d55",
+      "highlight": "#ff8fb8",
+      "warm": "#ff9a3d"
+    },
+    "gradient": [
+      "#8b3fe0",
+      "#f0457f",
+      "#ff9a3d"
+    ]
+  },
+  "nav": [
+    {
+      "label": {
+        "en": "Home",
+        "es": "Inicio"
+      },
+      "icon": "house",
+      "page": "index",
+      "items": []
+    },
+    {
+      "label": {
+        "en": "Get started",
+        "es": "Primeros pasos"
+      },
+      "icon": "rocket",
+      "page": "getting-started/index",
+      "items": [
+        "getting-started/install",
+        "getting-started/token",
+        "getting-started/first-policy",
+        "getting-started/first-plan",
+        "getting-started/first-apply"
+      ]
+    },
+    {
+      "label": {
+        "en": "Guides",
+        "es": "Guías"
+      },
+      "icon": "compass",
+      "page": "guides/index",
+      "items": [
+        "guides/review-a-plan",
+        "guides/adopt-a-group",
+        "guides/groups-and-members",
+        "guides/secrets",
+        "guides/approvals-and-environments",
+        "guides/run-in-ci",
+        "guides/correct-drift",
+        "guides/private-certificate-authority",
+        "guides/troubleshooting"
+      ]
+    },
+    {
+      "label": {
+        "en": "Reference",
+        "es": "Referencia"
+      },
+      "icon": "book-open",
+      "page": "reference/index",
+      "items": [
+        "reference/commands",
+        "reference/exit-codes",
+        "reference/policy-file",
+        "reference/project-settings",
+        "reference/group-settings",
+        "reference/protected-branches-and-tags",
+        "reference/labels",
+        "reference/members-and-sharing",
+        "reference/variables",
+        "reference/webhooks",
+        "reference/deploy-keys",
+        "reference/push-rules",
+        "reference/approvals",
+        "reference/protected-environments",
+        "reference/apply-behavior",
+        "reference/json-output",
+        "reference/codes",
+        "reference/api"
+      ]
+    },
+    {
+      "label": {
+        "en": "Examples",
+        "es": "Ejemplos"
+      },
+      "icon": "flask-conical",
+      "page": "examples/index",
+      "items": [
+        "examples/minimal",
+        "examples/project-baseline",
+        "examples/protection",
+        "examples/group-and-members",
+        "examples/secrets",
+        "examples/shared-presets",
+        "examples/approvals"
+      ]
+    },
+    {
+      "label": {
+        "en": "Architecture",
+        "es": "Arquitectura"
+      },
+      "icon": "network",
+      "page": "architecture/index",
+      "items": [
+        {
+          "label": {
+            "en": "Requirements",
+            "es": "Requisitos"
+          },
+          "page": "architecture/requirements/index",
+          "items": [
+            {
+              "label": {
+                "en": "Vision and context",
+                "es": "Visión y contexto"
+              },
+              "items": [
+                "architecture/requirements/vision",
+                "architecture/requirements/stakeholders",
+                "architecture/requirements/glossary",
+                "architecture/requirements/operator-context",
+                "architecture/requirements/system-context"
+              ]
+            },
+            "architecture/requirements/actors-and-use-cases",
+            {
+              "label": {
+                "en": "Use-case specifications",
+                "es": "Especificaciones de casos de uso"
+              },
+              "page": "architecture/requirements/use-cases/index",
+              "items": [
+                "architecture/requirements/use-cases/validate-configuration",
+                "architecture/requirements/use-cases/inspect-configuration",
+                "architecture/requirements/use-cases/inspect-instance",
+                "architecture/requirements/use-cases/init-configuration",
+                "architecture/requirements/use-cases/audit-projects",
+                "architecture/requirements/use-cases/plan-changes",
+                "architecture/requirements/use-cases/save-plan",
+                "architecture/requirements/use-cases/apply-plan",
+                "architecture/requirements/use-cases/apply-saved-plan"
+              ]
+            },
+            "architecture/requirements/supplementary-specification"
+          ]
+        },
+        {
+          "label": {
+            "en": "Software structure",
+            "es": "Estructura del software"
+          },
+          "items": [
+            "architecture/software/container-view",
+            "architecture/software/runtime-components",
+            "architecture/software/domain-model",
+            "architecture/software/deployment-view",
+            "architecture/software/use-case-realizations"
+          ]
+        },
+        {
+          "label": {
+            "en": "Behavior",
+            "es": "Comportamiento"
+          },
+          "items": [
+            "architecture/behavior/configuration-loading",
+            "architecture/behavior/policy-resolution",
+            "architecture/behavior/target-selection",
+            "architecture/behavior/plan-and-apply",
+            "architecture/behavior/secrets",
+            "architecture/behavior/instance-detection",
+            "architecture/behavior/state-models"
+          ]
+        },
+        {
+          "label": {
+            "en": "Trust and delivery",
+            "es": "Confianza y entrega"
+          },
+          "items": [
+            "architecture/trust/trust-and-data-flow",
+            "architecture/delivery/running-in-ci",
+            "architecture/delivery/release-pipeline"
+          ]
+        },
+        {
+          "label": {
+            "en": "Decisions and verification",
+            "es": "Decisiones y verificación"
+          },
+          "items": [
+            {
+              "label": {
+                "en": "Decision records",
+                "es": "Registro de decisiones"
+              },
+              "page": "architecture/decisions/index",
+              "items": [
+                "architecture/decisions/adr-001-omission-means-unmanaged",
+                "architecture/decisions/adr-002-no-local-state",
+                "architecture/decisions/adr-003-block-what-cannot-be-proven",
+                "architecture/decisions/adr-004-the-policy-never-chooses-the-host",
+                "architecture/decisions/adr-005-bind-a-saved-plan",
+                "architecture/decisions/adr-006-read-again-and-read-back",
+                "architecture/decisions/adr-007-name-secrets-by-variable",
+                "architecture/decisions/adr-008-one-adapter-per-family",
+                "architecture/decisions/adr-009-graphql-for-branch-rules",
+                "architecture/decisions/adr-010-removals-last-and-authorized",
+                "architecture/decisions/adr-011-no-rollback",
+                "architecture/decisions/adr-012-one-shape-for-the-policy",
+                "architecture/decisions/adr-013-prove-the-scope-first",
+                "architecture/decisions/adr-014-replace-tag-rules-under-a-lock",
+                "architecture/decisions/adr-015-compare-the-contract",
+                "architecture/decisions/adr-016-no-special-cases"
+              ]
+            },
+            "architecture/verification/traceability-matrix",
+            "architecture/verification/risks-and-limits"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "Security",
+        "es": "Seguridad"
+      },
+      "icon": "shield-check",
+      "page": "security/index",
+      "items": [
+        "security/threat-model",
+        "security/tokens"
+      ]
+    },
+    {
+      "label": {
+        "en": "Releases",
+        "es": "Versiones"
+      },
+      "icon": "tag",
+      "page": "releases/index",
+      "items": [
+        "releases/upgrading",
+        "releases/compatibility"
+      ]
+    }
+  ],
+  "redirects": {}
+}

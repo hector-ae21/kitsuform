@@ -1,0 +1,20 @@
+@startuml scoped-variable
+!include _theme.iuml
+hide footbox
+
+participant "variables/\nscoped-create.ts" as Kitsuform
+participant "GitLab" as GitLab
+
+Kitsuform -> GitLab : create the variable with a random\nplaceholder and the scope that was asked for
+GitLab --> Kitsuform : the variable, with the scope it was given
+alt the scope is the one asked for
+  Kitsuform -> GitLab : write the value from the environment
+  GitLab --> Kitsuform : done
+else GitLab gave another scope
+  Kitsuform -> GitLab : delete the placeholder
+  Kitsuform -> Kitsuform : verify.mismatch, value never sent
+else no readable answer
+  Kitsuform -> GitLab : look for the placeholder\nand delete it
+  Kitsuform -> Kitsuform : failed, value never sent
+end
+@enduml

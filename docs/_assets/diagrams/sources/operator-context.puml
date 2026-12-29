@@ -1,0 +1,22 @@
+@startuml operator-context
+!include _theme.iuml
+hide empty description
+
+state "NO_POLICY" as NoPolicy
+state "INSTANCE_KNOWN" as InstanceKnown
+state "POLICY_VALIDATED" as Validated
+state "FINDINGS_REPORTED" as Findings
+state "PLAN_PRESENTED" as Presented
+state "PLAN_SAVED" as Saved
+state "CHANGES_APPLIED" as Applied
+
+[*] --> NoPolicy
+NoPolicy -right-> InstanceKnown : inspectInstance()
+NoPolicy --> Validated : validateConfiguration()\ninitConfiguration()
+Validated -right-> Validated : inspectConfiguration()
+Validated --> Findings : auditProjects()
+Validated --> Presented : planChanges()
+Validated --> Saved : savePlan()
+Validated --> Applied : applyPlan()
+Saved --> Applied : applySavedPlan()
+@enduml

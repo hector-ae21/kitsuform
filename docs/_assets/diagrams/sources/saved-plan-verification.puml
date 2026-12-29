@@ -1,0 +1,30 @@
+@startuml saved-plan-verification
+!include _theme.iuml
+
+start
+:Read at most 5 MB as JSON;
+if (Matches the schema?) then (no)
+  :plan.invalid;
+  stop
+endif
+if (Same version and policy digest?) then (no)
+  :plan.mismatch;
+  stop
+endif
+if (Before expiresAt?) then (no)
+  :plan.expired;
+  stop
+endif
+:Open the session;
+if (Same instance and user?) then (no)
+  :plan.mismatch;
+  stop
+endif
+:Plan the saved selection again;
+if (Every target read, and the same\nchanges and blocked differences?) then (no)
+  :plan.stale;
+  stop
+endif
+:Show, ask and apply;
+stop
+@enduml
