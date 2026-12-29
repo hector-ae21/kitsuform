@@ -6,7 +6,7 @@ description: Cada cambio incompatible de Kitsuform 1.0 con su antes y después, 
 Una política escrita para `0.5` sigue funcionando, salvo `project_creation: noone`.
 
 ```console
-npm install --global @hector21/kitsuform@1.3.0
+npm install --global @hector21/kitsuform@1.3.1
 kitsuform --version
 kitsuform config validate
 ```

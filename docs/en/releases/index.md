@@ -4,7 +4,7 @@ description: What each Kitsuform version brings, and the security notice for 0.4
 nav: Releases overview
 ---
 
-This documentation covers every Kitsuform `1.x`, validated with `1.3.0`.
+This documentation covers every Kitsuform `1.x`, validated with `1.3.1`.
 
 > [!CAUTION]
 > **Security: scoped group variables created by 0.4.0 and 0.5.0**
@@ -19,6 +19,7 @@ This documentation covers every Kitsuform `1.x`, validated with `1.3.0`.
 
 | Version | Date | What it brings |
 | --- | --- | --- |
+| `1.3.1` | 2026-12-29 | The documentation moved to <https://docs.harrechea.dev/kitsuform/>, in English and Spanish, and the links of the package point there. |
 | `1.3.0` | 2026-12-29 | Without arguments, `kitsuform` prints its help and exits 0. It exited 2 before, so a script that relied on that failure must check its arguments. |
 | `1.2.2` | 2026-12-29 | A fix for the command line: when a reader closes the output early, as in `kitsuform --help` piped to `head -1`, no unhandled `write EPIPE` error is printed. The rest of the output is dropped and the command ends with its own exit code. |
 | `1.2.1` | 2026-12-29 | A fix for the [Linux executables](../getting-started/install.md#linux-executables): those of 1.2.0 needed `libatomic`, which many systems do not have, and did not start there. Every executable is now built with Node.js 24.24.0. |
@@ -37,6 +38,6 @@ groups, members, sharing and `init` in `0.3.0`; variables, webhooks, deploy keys
 and the CI/CD component in `0.4.0`; and the GitLab Premium families in `0.5.0`.
 All of it is in `1.x`.
 
-The [changelog](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/CHANGELOG.md) has every change.
+The [changelog](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/CHANGELOG.md) has every change.
 
 Run `kitsuform --version` to see which one you have.

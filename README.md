@@ -115,7 +115,7 @@ In GitLab CI/CD, clear the entry point of the image so that the job can run its 
 ```yaml
 kitsuform-apply:
   image:
-    name: ghcr.io/hector-ae21/kitsuform:1.3.0
+    name: ghcr.io/hector-ae21/kitsuform:1.3.1
     entrypoint: ['']
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"

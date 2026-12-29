@@ -13,7 +13,7 @@ You need GitLab 18.0 or newer. See
 You need Node.js 24 or newer.
 
 ```console
-npm install --global @hector21/kitsuform@1.3.0
+npm install --global @hector21/kitsuform@1.3.1
 kitsuform --version
 ```
 
@@ -68,7 +68,7 @@ and processor that you downloaded.
 
 ```console
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf kitsuform-1.3.0-linux-x64.tar.gz
+tar -xzf kitsuform-1.3.1-linux-x64.tar.gz
 ./kitsuform --version
 ```
 
@@ -76,14 +76,14 @@ tar -xzf kitsuform-1.3.0-linux-x64.tar.gz
 
 ```console
 shasum -a 256 --check --ignore-missing SHA256SUMS
-tar -xzf kitsuform-1.3.0-macos-arm64.tar.gz
+tar -xzf kitsuform-1.3.1-macos-arm64.tar.gz
 ./kitsuform --version
 ```
 
 #### Windows
 
 ```powershell
-$file = 'kitsuform-1.3.0-windows-x64.zip'
+$file = 'kitsuform-1.3.1-windows-x64.zip'
 $expected = (Select-String -Path SHA256SUMS -SimpleMatch $file).Line.Split(' ')[0]
 (Get-FileHash $file -Algorithm SHA256).Hash -eq $expected
 Expand-Archive $file -DestinationPath kitsuform
@@ -109,14 +109,14 @@ published as `ghcr.io/hector-ae21/kitsuform`, and as `hectorarrechea/kitsuform` 
 Docker Hub. Run it in the folder of your policy:
 
 ```console
-docker run --rm -v "$PWD:/work" -e KITSUFORM_TOKEN ghcr.io/hector-ae21/kitsuform:1.3.0 plan
+docker run --rm -v "$PWD:/work" -e KITSUFORM_TOKEN ghcr.io/hector-ae21/kitsuform:1.3.1 plan
 ```
 
 The image runs as user 1000. To let `init --out` or `plan --out` write a file in
 your folder on Linux, add `--user`:
 
 ```console
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -e KITSUFORM_TOKEN ghcr.io/hector-ae21/kitsuform:1.3.0 plan --out plan.json
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -e KITSUFORM_TOKEN ghcr.io/hector-ae21/kitsuform:1.3.1 plan --out plan.json
 ```
 
 In GitLab CI/CD the job needs an empty entry point. See

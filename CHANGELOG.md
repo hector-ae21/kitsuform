@@ -7,6 +7,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-29
+
+### Changed
+
+- The documentation moved to <https://docs.harrechea.dev/kitsuform/>, in English and Spanish. The links of
+  the package point there.
+
 ## [1.3.0] - 2026-12-29
 
 ### Changed

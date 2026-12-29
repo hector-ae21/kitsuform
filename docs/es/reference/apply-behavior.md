@@ -161,7 +161,7 @@ Los valores y los mensajes vienen de la política y de GitLab, y Kitsuform no pu
 saber si alguien escribió en ellos otro secreto, por ejemplo en una descripción. En
 Linux y macOS solo su propietario puede leer el fichero; Windows lo ignora, así que
 guárdalo en una carpeta que solo tú puedas leer. Sigue
-[`schema/plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.0/schema/plan.schema.json). Es válido durante 60 minutos salvo que
+[`schema/plan.schema.json`](https://github.com/hector-ae21/kitsuform/blob/v1.3.1/schema/plan.schema.json). Es válido durante 60 minutos salvo que
 `--expires-in` diga otra cosa. Un plan que no pudo leer todos los proyectos no se
 guarda.
 
