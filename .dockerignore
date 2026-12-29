@@ -1,0 +1,7 @@
+*
+!bin
+!dist
+!schema
+!package.json
+!package-lock.json
+!LICENSE

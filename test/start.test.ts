@@ -20,8 +20,13 @@ const validate = new Ajv({ allowUnionTypes: true }).compile(schema);
  */
 async function start(files: Record<string, string>, node: string[] = [], old?: string) {
   const manifest = readFileSync(join(root, 'package.json'), 'utf8');
-  const copy = directory({ 'package.json': manifest, 'bin/kitsuform.js': '', ...files });
-  copyFileSync(join(root, 'bin/kitsuform.js'), join(copy, 'bin/kitsuform.js'));
+  const program = ['bin/kitsuform.js', 'bin/refusal.js'];
+  const copy = directory({
+    'package.json': manifest,
+    ...Object.fromEntries(program.map((file) => [file, ''])),
+    ...files,
+  });
+  for (const file of program) copyFileSync(join(root, file), join(copy, file));
   if (old) utimesSync(join(copy, old), new Date(0), new Date(0));
   return new Promise<{ code: number | null; stdout: string }>((resolve) => {
     const child = execFile(

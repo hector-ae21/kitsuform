@@ -206,7 +206,7 @@ also go to standard error. `init` writes a policy and has no `--format`.
 ```json
 {
   "schemaVersion": 1,
-  "kitsuformVersion": "1.1.2",
+  "kitsuformVersion": "1.2.0",
   "command": "plan",
   "host": "https://gitlab.com",
   "exitCode": 1,

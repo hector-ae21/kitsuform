@@ -8,7 +8,7 @@ const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const root = resolve(process.argv[2] ?? defaultRoot);
 const codeRoots = ['src', 'bin', 'scripts'];
 const codeExtensions = new Set(['.ts', '.js', '.mjs']);
-const ignoredDirectories = new Set(['.git', '.test-build', 'dist', 'node_modules']);
+const ignoredDirectories = new Set(['.git', '.test-build', 'build', 'dist', 'node_modules']);
 const privateMarkers = ['codex', 'claude', 'perplexity'].map((tool) => `.${tool}`);
 const allowedDirectives = new Set();
 /**
