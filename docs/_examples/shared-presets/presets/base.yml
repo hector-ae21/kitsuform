@@ -1,0 +1,12 @@
+version: 1
+groups:
+  example-group:
+    defaults:
+      features:
+        wiki: disabled
+      merge:
+        pipelines_must_succeed: true
+  example-labs:
+    defaults:
+      features:
+        wiki: disabled

@@ -1,0 +1,52 @@
+@startuml uc-save-plan
+!include _theme.iuml
+
+state savePlan as "UC-07 savePlan()" {
+
+  state " " as ChoosingScope
+  state " " as Planning
+  state " " as Sealing
+  state " " as Screening
+
+  [*] --> ChoosingScope
+  note on link
+  <b>Group operator</b> asks for a plan and names the file
+  that will hold it, and how long it is valid
+  end note
+
+  ChoosingScope --> Planning
+  note on link
+  <b>Kitsuform</b> makes the plan as in UC-06
+  end note
+
+  Planning --> Sealing
+  note on link
+  <b>Kitsuform</b> adds the version, the address, the user, the
+  digest of the policy, the selection and the expiry
+  end note
+
+  Sealing --> Screening
+  note on link
+  <b>Kitsuform</b> refuses a plan whose texts hold the token or a
+  value read from the environment
+  end note
+
+  Screening --> [*]
+  note on link
+  <b>Group operator</b> receives the plan on screen and in a
+  file that only its owner can read where the system allows it
+  end note
+}
+
+savePlan --> PLAN_SAVED
+note on link
+the plan is complete and was written;
+exit 0, 1 or 4, as the plan
+end note
+
+savePlan -[#FF9A3D]-> PLAN_PRESENTED
+note on link
+a target was not read, so nothing is saved ·
+the file cannot be written, exit 2
+end note
+@enduml

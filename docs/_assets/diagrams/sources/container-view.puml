@@ -1,0 +1,29 @@
+@startuml container-view
+!include _theme.iuml
+top to bottom direction
+
+actor "Person or CI/CD job" as Operator
+component "Application" as Consumer
+
+package "Machine or runner that is trusted                                                                                               " {
+  file "Policy files\nentry file and imports" as Config
+  component "Kitsuform process\ncommand line and library" as Process
+  file "Saved plan\nJSON, not signed" as SavedPlan
+  rectangle "Environment\ntoken and named secrets" as Env
+  rectangle "Output\ntext or one JSON document" as Console
+}
+
+package "                                                  GitLab instance" {
+  component "REST API v4" as REST
+  component "GraphQL API" as GraphQL
+}
+
+Operator --> Process : command,\nanswers
+Consumer --> Process : ESM call
+Config -right-> Process : read
+Process -right-> SavedPlan : written and\nread back
+Env -up-> Process : read into\nmemory
+Process --> Console
+Process ---> REST : HTTPS
+Process ---> GraphQL : HTTPS, only\nduring apply
+@enduml

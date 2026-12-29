@@ -1,0 +1,43 @@
+@startuml uc-inspect-configuration
+!include _theme.iuml
+
+state inspectConfiguration as "UC-02 inspectConfiguration()" {
+
+  state " " as NamingTarget
+  state " " as Loading
+  state " " as Resolving
+
+  [*] --> NamingTarget
+  note on link
+  <b>Policy author</b> names one group or one project by its path
+  end note
+
+  NamingTarget --> Loading
+  note on link
+  <b>Kitsuform</b> loads the policy as in UC-01
+  end note
+
+  Loading --> Resolving
+  note on link
+  <b>Kitsuform</b> applies the layers to that target and
+  remembers which layer, file and line each value comes from
+  end note
+
+  Resolving --> [*]
+  note on link
+  <b>Policy author</b> reads each managed key with its
+  value, the layer that won and the place where it is written
+  end note
+}
+
+inspectConfiguration --> POLICY_VALIDATED
+note on link
+the policy of the target was shown; exit 0
+end note
+
+inspectConfiguration -[#FF9A3D]-> POLICY_VALIDATED
+note on link
+the path is in no declared group,
+or the options are wrong; exit 2
+end note
+@enduml

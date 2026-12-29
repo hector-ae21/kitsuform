@@ -1,0 +1,21 @@
+@startuml tag-replacement
+!include _theme.iuml
+hide footbox
+
+participant "protected-tags/\nadapter.ts" as Kitsuform
+participant "GitLab" as GitLab
+
+note over Kitsuform, GitLab : changing the rule v*
+Kitsuform -> GitLab : create v**, that lets no one create
+Kitsuform -> GitLab : read back
+Kitsuform -> GitLab : delete v*
+Kitsuform -> GitLab : read back
+Kitsuform -> GitLab : create v* with the new access
+Kitsuform -> GitLab : read back
+alt v* is as asked
+  Kitsuform -> GitLab : delete v**
+  Kitsuform -> GitLab : read back
+else v* is not as asked
+  Kitsuform -> Kitsuform : v** stays, and the outcome says so
+end
+@enduml

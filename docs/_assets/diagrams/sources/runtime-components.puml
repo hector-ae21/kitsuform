@@ -1,0 +1,28 @@
+@startuml runtime-components
+!include _theme.iuml
+top to bottom direction
+
+component "cli.ts, cli/\narguments, terminal, gate" as CLI
+component "index.ts\nlibrary entry" as Library
+component "commands/\none module a command" as Commands
+component "config/\nload, check, resolve" as Config
+component "plan/\nsession, walk, build, saved" as Plan
+component "apply/\nthe only holder of a writer" as Apply
+component "resources/\none adapter a family" as Resources
+component "gitlab/\nclient, address, facts" as GitLab
+component "report/\ntext, schema, concealment" as Report
+
+CLI --> Commands
+CLI -right-> Report
+Commands --> Config
+Commands --> Plan
+Commands --> Apply
+Library --> Plan
+Library --> Config
+Plan -left-> Config
+Plan --> Resources
+Plan --> GitLab
+Apply --> GitLab
+Resources --> GitLab
+Resources -[hidden]right- Apply
+@enduml

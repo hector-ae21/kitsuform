@@ -1,0 +1,18 @@
+@startuml change-order
+!include _theme.iuml
+
+start
+:Groups, from the top down:\nsettings, variables, webhooks,\nmembers, shares;
+:Wider visibility of each group,\nwhen all of the above was applied;
+while (Next project?) is (yes)
+  :Settings, then the default branch;
+  :Deploy keys that are added\nor given write access;
+  :Protected branches, protected tags, labels;
+  :Variables, webhooks, members, shares;
+  :Push rules, approval settings, approval rules,\nprotected environments;
+  :Write access taken from deploy keys,\nand keys that are removed;
+  :Wider visibility, when all of\nthe above was applied;
+endwhile (no)
+:Narrower visibility of the groups,\nfrom the bottom up;
+stop
+@enduml

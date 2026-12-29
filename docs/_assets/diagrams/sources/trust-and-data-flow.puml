@@ -1,0 +1,28 @@
+@startuml trust-and-data-flow
+!include _theme.iuml
+top to bottom direction
+
+actor "Person or job" as Operator
+
+package "Trusted: machine and policy" {
+  rectangle "Token" as Token
+  rectangle "Named secrets" as Secrets
+  file "Policy" as Policy
+  component "Kitsuform" as Kitsuform
+}
+package "Not trusted when read back" {
+  file "Saved plan" as Saved
+}
+package "Leaves the machine                                        " {
+  rectangle "Terminal, log\nand JSON" as Output
+  component "GitLab instance\nof the address" as GitLab
+}
+
+Operator --> Kitsuform : command and answers
+Token --> Kitsuform
+Secrets --> Kitsuform
+Policy --> Kitsuform
+Kitsuform <-right-> Saved : written without a secret,  \nchecked when read  
+Kitsuform --> Output : concealed\nand escaped
+Kitsuform --> GitLab : token, writes and secrets
+@enduml

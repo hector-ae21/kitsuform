@@ -1,0 +1,46 @@
+@startuml uc-audit-projects
+!include _theme.iuml
+
+state auditProjects as "UC-05 auditProjects()" {
+
+  state " " as ChoosingScope
+  state " " as Discovering
+  state " " as Checking
+
+  [*] --> ChoosingScope
+  note on link
+  <b>Group operator</b> asks for the audit of the declared
+  groups, or narrows it with a selector
+  end note
+
+  ChoosingScope --> Discovering
+  note on link
+  <b>Kitsuform</b> lists the projects of each group and
+  leaves out the excluded, archived and unmanaged ones
+  end note
+
+  Discovering --> Checking
+  note on link
+  <b>Kitsuform</b> checks each project against the
+  audit rules of its group
+  end note
+
+  Checking --> [*]
+  note on link
+  <b>Group operator</b> receives one finding for each rule that
+  a project misses, and the projects that could not be read
+  end note
+}
+
+auditProjects --> FINDINGS_REPORTED
+note on link
+no finding, exit 0 · findings, exit 1 ·
+a project was not read, exit 4
+end note
+
+auditProjects -[#FF9A3D]-> POLICY_VALIDATED
+note on link
+the run could not start or a group
+failed; exit 2, 3 or 5
+end note
+@enduml

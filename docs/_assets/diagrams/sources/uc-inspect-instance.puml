@@ -1,0 +1,43 @@
+@startuml uc-inspect-instance
+!include _theme.iuml
+
+state inspectInstance as "UC-03 inspectInstance()" {
+
+  state " " as NamingInstance
+  state " " as Authenticating
+  state " " as Measuring
+
+  [*] --> NamingInstance
+  note on link
+  <b>Group operator</b> names an instance, or takes the
+  address from the environment
+  end note
+
+  NamingInstance --> Authenticating
+  note on link
+  <b>Kitsuform</b> asks GitLab for the facts of the token
+  end note
+
+  Authenticating --> Measuring
+  note on link
+  <b>Kitsuform</b> asks for the version, the edition and the plan
+  end note
+
+  Measuring --> [*]
+  note on link
+  <b>Group operator</b> reads the version, the edition, the plan,
+  and the kind, scopes and expiry of the token
+  end note
+}
+
+inspectInstance --> INSTANCE_KNOWN
+note on link
+the facts were shown; exit 0
+end note
+
+inspectInstance -[#FF9A3D]-> NO_POLICY
+note on link
+no usable token, exit 3 · wrong
+address, exit 2 · GitLab failed, exit 5
+end note
+@enduml

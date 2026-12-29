@@ -14,7 +14,7 @@ LABEL org.opencontainers.image.title="Kitsuform" \
   org.opencontainers.image.description="Declarative plan/apply governance for GitLab, from one YAML file" \
   org.opencontainers.image.source="https://github.com/hector-ae21/kitsuform" \
   org.opencontainers.image.licenses="MIT" \
-  org.opencontainers.image.documentation="https://hector-ae21.github.io/kitsuform-docs/"
+  org.opencontainers.image.documentation="https://docs.harrechea.dev/kitsuform/"
 COPY --from=dependencies /opt/kitsuform/node_modules /opt/kitsuform/node_modules
 COPY --from=dependencies /opt/commands/ /usr/local/bin/
 COPY package.json LICENSE /opt/kitsuform/

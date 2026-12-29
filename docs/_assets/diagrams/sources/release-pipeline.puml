@@ -1,0 +1,27 @@
+@startuml release-pipeline
+!include _theme.iuml
+top to bottom direction
+
+rectangle "Pull request\nto v1.x" as PR
+component "ci.yml\nverify on Node.js 24 and 26,\ncoverage" as CI
+component "ci.yml on push\nchecks metadata, creates the tag" as Tag
+component "release.yml: validate\ntag, version, references" as Validate
+component "release.yml: build\ndist without publish rights" as Build
+component "release.yml: executables\nbuilt and tried on each platform" as Executables
+component "release.yml: publish\nOIDC, no stored token" as Publish
+component "release.yml: image\namd64 and arm64" as Image
+cloud "npm\nwith provenance" as Npm
+cloud "GitHub Release\nnotes, schemas, executables" as Release
+cloud "GHCR and\nDocker Hub" as Images
+
+PR --> CI
+CI --> Tag : merged
+Tag -right-> Validate : dispatches
+Validate --> Build
+Build --> Executables
+Executables --> Publish
+Publish --> Npm
+Publish --> Release
+Publish --> Image
+Image --> Images
+@enduml

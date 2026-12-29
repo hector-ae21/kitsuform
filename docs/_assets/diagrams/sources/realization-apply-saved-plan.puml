@@ -1,0 +1,23 @@
+@startuml realization-apply-saved-plan
+!include _theme.iuml
+hide footbox
+
+participant "commands/\napply.ts" as Command
+participant "plan/\nsaved.ts" as Saved
+participant "plan/\nsession.ts" as Session
+participant "plan/\nbuild.ts" as Build
+participant "cli/\nconfirm.ts" as Gate
+participant "apply/" as Apply
+
+Command -> Saved : readSavedPlan(path)
+Command -> Saved : checkSavedConfig(saved, config, now)
+Command -> Session : openSession(connection, check, writes)
+Command -> Saved : checkSavedSession(saved, session)
+Command -> Build : buildPlan(session, config, saved.selectors)
+Command -> Saved : compareSaved(saved, plan)
+note right of Saved : any check that fails ends\nthe run with exit 2
+Command -> Gate : show and ask
+Gate --> Command : Decision
+Command -> Apply : executePlan(plan, decision)
+Apply --> Command : outcomes
+@enduml

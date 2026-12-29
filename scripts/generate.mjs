@@ -16,19 +16,49 @@ import { outputSchema, planSchema } from '../dist/report/schema.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const check = process.argv.includes('--check');
-const start = '<!-- keys:start -->';
-const end = '<!-- keys:end -->';
-
-const documentation = await read('docs/configuration.md');
-const from = documentation.indexOf(start);
-const to = documentation.indexOf(end);
-if (from < 0 || to < from) throw new Error('docs/configuration.md has lost its key markers');
+/** The reference pages that hold key tables, with the tables each one holds. */
+const PAGES = {
+  'policy-file': ['file', 'group', 'audit', 'project'],
+  'group-settings': ['group_settings'],
+  'project-settings': ['general', 'features', 'merge', 'ci'],
+  'push-rules': ['push_rules'],
+  approvals: ['approvals', 'approval_rules'],
+  'protected-branches-and-tags': ['protected_branches', 'protected_tags'],
+  labels: ['labels'],
+  variables: ['variables'],
+  webhooks: ['webhooks'],
+  'deploy-keys': ['deploy_keys'],
+  'protected-environments': ['protected_environments'],
+};
+/** The version that added each key of a group. */
+const GROUP_SINCE = {
+  audit: '0.1.0',
+  exclude: '0.1.0',
+  defaults: '0.1.0',
+  types: '0.1.0',
+  projects: '0.1.0',
+  settings: '0.3.0',
+  members: '0.3.0',
+  members_mode: '0.3.0',
+  shared_with: '0.3.0',
+  shared_with_mode: '0.3.0',
+  subgroups: '0.3.0',
+  variables: '0.4.0',
+  webhooks: '0.4.0',
+};
+/** Text that a page adds to the meaning of a key. */
+const NOTES = {
+  settings: ' See [group settings](group-settings.md).',
+  url_from: ' Available since 1.1.0.',
+};
+/** Keys of a group whose meaning links to their page. */
+const LINKS = { variables: 'variables.md', webhooks: 'webhooks.md' };
 
 const outputs = {
   'schema/config.schema.json': `${JSON.stringify(configSchema(), null, 2)}\n`,
   'schema/output.schema.json': `${JSON.stringify(outputSchema(), null, 2)}\n`,
   'schema/plan.schema.json': `${JSON.stringify(planSchema(), null, 2)}\n`,
-  'docs/configuration.md': `${documentation.slice(0, from + start.length)}\n${tables()}\n${documentation.slice(to)}`,
+  ...(await pages()),
 };
 
 const stale = [];
@@ -78,15 +108,26 @@ function values(shape) {
   return 'mapping';
 }
 
-function table(title, fields, withAttribute = false) {
-  const head = withAttribute
-    ? ['| Key | GitLab attribute | Values | Meaning |', '| --- | --- | --- | --- |']
-    : ['| Key | Values | Meaning |', '| --- | --- | --- |'];
+/** The rows of a table of keys, with the attribute GitLab holds or the version that added each. */
+function table(fields, { attribute = false, since } = {}) {
+  const head = ['Key', ...(attribute ? ['GitLab attribute'] : []), 'Values', 'Meaning'];
+  if (since) head.push('Since');
   const rows = Object.entries(fields).map(([key, shape]) => {
-    const attribute = withAttribute ? ` \`${shape.attribute}\` |` : '';
-    return `| \`${key}\` |${attribute} ${values(shape)} | ${shape.doc} |`;
+    const link = since && LINKS[key];
+    const doc = link ? `[${shape.doc.replace(/\.$/, '')}](${link}).` : shape.doc;
+    const cells = [
+      `\`${key}\``,
+      ...(attribute ? [`\`${shape.attribute}\``] : []),
+      values(shape),
+      `${doc}${NOTES[key] ?? ''}`,
+    ];
+    if (since) {
+      if (!since[key]) throw new Error(`No version is recorded for the key ${key}`);
+      cells.push(since[key]);
+    }
+    return cells;
   });
-  return ['', `### ${title}`, '', ...head, ...rows].join('\n');
+  return [head, head.map(() => '---'), ...rows].map((row) => `| ${row.join(' | ')} |`).join('\n');
 }
 
 /** The group settings, one row each, with the attribute GitLab holds. */
@@ -111,19 +152,55 @@ function groupSettings() {
 }
 
 function tables() {
-  return [
-    table('Top of the file', FILE_FIELDS),
-    table('Group', GROUP_FIELDS),
-    table('`audit`', AUDIT_FIELDS),
-    table('Project entry, besides the settings', PROJECT_FIELDS),
-    table('Group settings', groupSettings(), true),
-    ...Object.entries(SETTINGS).map(([section, fields]) =>
-      table(`Settings: \`${section}\``, fields, true),
+  const attribute = true;
+  return {
+    file: table(FILE_FIELDS),
+    group: table(
+      Object.fromEntries(Object.keys(GROUP_SINCE).map((key) => [key, GROUP_FIELDS[key]])),
+      { since: GROUP_SINCE },
     ),
-    ...Object.entries(PROJECT_MAPS).map(([name, fields]) =>
-      table(`Settings: \`${name}\``, fields, true),
+    audit: table(AUDIT_FIELDS),
+    project: table(PROJECT_FIELDS),
+    group_settings: table(groupSettings(), { attribute }),
+    ...Object.fromEntries(
+      Object.entries({ ...SETTINGS, ...PROJECT_MAPS }).map(([name, fields]) => [
+        name,
+        table(fields, { attribute }),
+      ]),
     ),
-    ...Object.entries(LISTS).map(([name, shape]) => table(`Entries of \`${name}\``, shape.fields)),
-    '',
-  ].join('\n');
+    ...Object.fromEntries(
+      Object.entries(LISTS).map(([name, shape]) => [name, table(shape.fields)]),
+    ),
+  };
+}
+
+/** Every page of `PAGES` with its tables written between their markers. */
+async function pages() {
+  const generated = tables();
+  const missing = Object.keys(generated).filter(
+    (name) => !Object.values(PAGES).some((names) => names.includes(name)),
+  );
+  if (missing.length > 0) throw new Error(`No page holds the keys of ${missing.join(', ')}`);
+  const unknown = Object.keys(GROUP_FIELDS).filter((key) => !(key in GROUP_SINCE));
+  if (unknown.length > 0) {
+    throw new Error(`No version is recorded for the key ${unknown.join(', ')}`);
+  }
+
+  const written = {};
+  for (const [page, names] of Object.entries(PAGES)) {
+    const path = `docs/en/reference/${page}.md`;
+    let text = await read(path);
+    for (const name of names) {
+      const start = `<!-- keys:${name}:start -->`;
+      const end = `<!-- keys:${name}:end -->`;
+      const from = text.indexOf(start);
+      const to = text.indexOf(end);
+      if (!generated[name] || from < 0 || to < from) {
+        throw new Error(`${path} has lost the key markers of ${name}`);
+      }
+      text = `${text.slice(0, from + start.length)}\n${generated[name]}\n${text.slice(to)}`;
+    }
+    written[path] = text;
+  }
+  return written;
 }

@@ -1,0 +1,27 @@
+@startuml system-context
+!include _theme.iuml
+top to bottom direction
+
+actor "Policy author" as Author
+actor "Group operator" as Operator
+actor "Change reviewer" as Reviewer
+actor "CI/CD job" as Job
+component "Application\nusing the library" as App
+
+rectangle "Kitsuform\nNode.js process" as Kitsuform
+rectangle "Policy repository\nYAML files" as Policy
+
+package "                                                                      GitLab instance" {
+  component "REST API v4" as REST
+  component "GraphQL API" as GraphQL
+}
+
+Author --> Policy : writes
+Operator --> Kitsuform : runs
+Reviewer --> Kitsuform : applies a saved plan
+Job --> Kitsuform : runs
+App --> Kitsuform : loadConfig,\nplanGroups
+Policy -right-> Kitsuform : is read by
+Kitsuform --> REST : reads, and writes\nduring apply
+Kitsuform --> GraphQL : branch rules,\nonly during apply
+@enduml

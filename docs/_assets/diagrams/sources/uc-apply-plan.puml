@@ -1,0 +1,52 @@
+@startuml uc-apply-plan
+!include _theme.iuml
+
+state applyPlan as "UC-08 applyPlan()" {
+
+  state " " as ChoosingScope
+  state " " as Planning
+  state " " as Confirming
+  state " " as Writing
+
+  [*] --> ChoosingScope
+  note on link
+  <b>Group operator</b> asks to bring GitLab to the policy
+  end note
+
+  ChoosingScope --> Planning
+  note on link
+  <b>Kitsuform</b> makes the plan as in UC-06, and refuses a
+  token without the api scope
+  end note
+
+  Planning --> Confirming
+  note on link
+  <b>Kitsuform</b> shows the plan and asks. <b>Group operator</b>
+  answers, and types the path of each group with destructive changes
+  end note
+
+  Confirming --> Writing
+  note on link
+  <b>Kitsuform</b> reads and compares each family again,
+  writes it, and reads back what GitLab holds
+  end note
+
+  Writing --> [*]
+  note on link
+  <b>Group operator</b> receives one outcome for each change:
+  applied, failed or blocked
+  end note
+}
+
+applyPlan --> CHANGES_APPLIED
+note on link
+every change made, or nothing to do, exit 0 ·
+something blocked, exit 4 · something failed, exit 3 or 5
+end note
+
+applyPlan -[#FF9A3D]-> POLICY_VALIDATED
+note on link
+not confirmed, exit 1 ·
+the run could not start, exit 2, 3 or 5
+end note
+@enduml

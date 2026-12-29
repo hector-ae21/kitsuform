@@ -1,0 +1,30 @@
+@startuml change-lifecycle
+!include _theme.iuml
+hide empty description
+
+state "Compared" as Compared
+state "Blocked" as Blocked
+state "Planned" as Planned
+state "Confirmed" as Confirmed
+state "Rechecked" as Rechecked
+state "Written" as Written
+state "applied" as Applied
+state "failed" as Failed
+state "blocked" as BlockedOutcome
+
+[*] --> Compared
+Compared --> [*] : no difference
+Compared --> Planned : can be applied
+Compared --> Blocked : cannot be applied
+Planned --> Confirmed : confirmed, twice\nif destructive
+Confirmed --> Rechecked : still the same
+Rechecked --> Written : request sent
+Written --> Applied : GitLab holds it
+Written --> Failed : refused, or not held
+Planned -[#FF9A3D]-> BlockedOutcome : not confirmed
+Confirmed -[#FF9A3D]-> BlockedOutcome : changed, or its\nprerequisite failed
+Blocked -[#FF9A3D]-> BlockedOutcome
+Applied --> [*]
+Failed --> [*]
+BlockedOutcome --> [*]
+@enduml

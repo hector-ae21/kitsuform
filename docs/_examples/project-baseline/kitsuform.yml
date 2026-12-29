@@ -1,0 +1,38 @@
+version: 1
+groups:
+  example-group:
+    audit:
+      require_description: true
+      require_topics: true
+      require_type: true
+      max_topics: 8
+    exclude: [sandbox/**]
+    defaults:
+      general:
+        visibility: private
+      features:
+        wiki: disabled
+        snippets: disabled
+      merge:
+        method: ff
+        squash: default_on
+        delete_source_branch: true
+        pipelines_must_succeed: true
+        threads_must_be_resolved: true
+    types:
+      service:
+        ci:
+          timeout: 3600
+          auto_cancel_pending_pipelines: true
+      documentation:
+        features:
+          wiki: enabled
+        merge:
+          pipelines_must_succeed: null
+    projects:
+      platform/api:
+        type: service
+      platform/handbook:
+        type: documentation
+      platform/experiment:
+        manage: false

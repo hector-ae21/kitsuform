@@ -1,0 +1,32 @@
+@startuml plan-apply-sequence
+!include _theme.iuml
+hide footbox
+
+actor "Operator" as Operator
+participant "commands/\napply.ts" as Command
+participant "plan/\nsession.ts" as Session
+participant "plan/\nbuild.ts" as Build
+participant "cli/\nconfirm.ts" as Gate
+participant "apply/\nexecute.ts" as Execute
+participant "GitLab" as GitLab
+
+Operator -> Command : kitsuform apply
+Command -> Command : load the policy
+Command -> Session : open, for writing
+Session -> GitLab : token facts, metadata
+Session --> Command : reader and instance
+Command -> Build : plan the selection
+Build -> GitLab : GET only
+Build --> Command : changes and blocked
+Command -> Gate : show and ask
+Gate -> Operator : plan and question
+Operator --> Gate : answer
+Gate --> Command : what may be applied
+Command -> Execute : plan and decision
+loop each group, target and family
+  Execute -> GitLab : read again and compare
+  Execute -> GitLab : write
+  Execute -> GitLab : read back
+end
+Execute --> Operator : one outcome a change
+@enduml

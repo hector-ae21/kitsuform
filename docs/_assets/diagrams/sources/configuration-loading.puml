@@ -1,0 +1,29 @@
+@startuml configuration-loading
+!include _theme.iuml
+
+start
+while (File to load?) is (yes)
+  if (Regular file, at most 1 MB, and\nnot already being loaded?) then (no)
+    :Record a problem;
+  elseif (Text shaped like a GitLab token?) then (yes)
+    :Record a problem that\nnames only the line;
+  else (no)
+    :Parse one YAML document;
+    :Check keys, values and formats\nagainst the shape;
+    :Load its imports first, from inside\nthe directory of the entry file;
+    :Keep its path and SHA-256;
+  endif
+endwhile (no)
+if (Any problem?) then (yes)
+  :Report every problem,\nexit 2;
+  stop
+endif
+:Merge the files, each one\nover what it imports;
+:Check types, groups and other\nreferences between keys;
+if (Any problem?) then (yes)
+  :Report every problem,\nexit 2;
+  stop
+endif
+:Return the loaded policy;
+stop
+@enduml

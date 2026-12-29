@@ -1,0 +1,11 @@
+version: 1
+imports: [presets/base.yml]
+groups:
+  example-group:
+    defaults:
+      features:
+        wiki: enabled
+  example-labs:
+    defaults:
+      merge:
+        squash: always
