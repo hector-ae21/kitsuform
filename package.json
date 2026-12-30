@@ -18,7 +18,7 @@
     "url": "git+https://github.com/hector-ae21/kitsuform.git"
   },
   "license": "MIT",
-  "author": "Hector Arrechea <hectorlazaroarrechea@gmail.com> (https://github.com/hector-ae21)",
+  "author": "Hector Arrechea <me@harrechea.dev> (https://github.com/hector-ae21)",
   "type": "module",
   "exports": {
     ".": {
